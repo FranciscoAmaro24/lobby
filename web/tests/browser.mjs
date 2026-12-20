@@ -156,26 +156,35 @@ try {
   await press(g, 'new'); await g.until(`document.activeElement.id === 'editor' && document.getElementById('editor').classList.contains('blank')`);
   await write(g, '#'); await key(g, ' ', 0, 32); await write(g, 'Trip'); await enter(g);
   await write(g, 'Pack '); await press(g, 'bold'); await write(g, 'warm'); await press(g, 'bold'); await write(g, ' things'); await enter(g);
-  await press(g, 'section'); await write(g, 'List'); await enter(g);
+  await press(g, 'h2'); await write(g, 'List'); await enter(g);
   await write(g, '-'); await key(g, ' ', 0, 32); await write(g, 'socks'); await enter(g); await write(g, 'wool'); await key(g, 'Tab', 0, 9); await enter(g); await key(g, 'Tab', 8, 9); await write(g, 'hat'); await enter(g); await enter(g);
   await write(g, 'End');
   const text = '# Trip\nPack **warm** things\n## List\n- socks\n  - wool\n- hat\nEnd';
   assert.equal(await value(g), text);
   await press(g, 'bullets'); assert.equal(await value(g), text.replace('\nEnd', '\n- End')); await press(g, 'bullets'); assert.equal(await value(g), text);
-  await press(g, 'section'); assert.equal(await value(g), text.replace('\nEnd', '\n## End')); await press(g, 'section'); assert.equal(await value(g), text);
+  await press(g, 'h2'); assert.equal(await value(g), text.replace('\nEnd', '\n## End')); await press(g, 'h2'); assert.equal(await value(g), text);
   // The caret stays where it was when a line changes kind, and when the text is put in again.
   await g.run(`(() => { const e = document.getElementById('editor'); e.refresh(e.value); })()`);
   await write(g, '!'); assert.equal(await value(g), text + '!'); await key(g, 'Backspace', 0, 8); assert.equal(await value(g), text);
   await press(g, 'bullets'); await write(g, '?'); assert.equal(await value(g), text.replace('\nEnd', '\n- End?')); await key(g, 'Backspace', 0, 8); await press(g, 'bullets');
   assert.equal(await value(g), text);
-  step('formatting: sections, bold and bullets, by button and by typing');
+  const pressed = () => g.run(`['h1', 'h2', 'h3'].filter(h => document.getElementById(h).getAttribute('aria-pressed') === 'true').join()`);
+  for (const [h, marks] of [['h1', '#'], ['h3', '###'], ['h2', '##']]) { await press(g, h); assert.equal(await value(g), text.replace('\nEnd', `\n${marks} End`)); assert.equal(await pressed(), h); }
+  await write(g, '!'); assert.match(await value(g), /\n## End!$/); await key(g, 'Backspace', 0, 8); await press(g, 'h2'); assert.equal(await value(g), text); assert.equal(await pressed(), '');
+  await press(g, 'bullets'); await press(g, 'h1'); assert.equal(await value(g), text.replace('\nEnd', '\n# End')); await press(g, 'h1'); assert.equal(await value(g), text);
+  await write(g, ' '); await press(g, 'italic'); await write(g, 'soft'); await press(g, 'bold'); await write(g, 'loud'); await press(g, 'italic'); await press(g, 'bold'); await write(g, ' on');
+  assert.equal(await value(g), `${text} *soft**loud*** on`); await g.run(`(() => { const e = document.getElementById('editor'); e.refresh(e.value); })()`);
+  assert.equal(await value(g), `${text} *soft**loud*** on`); assert.equal(await g.run(`document.querySelector('#editor b i').textContent`), 'loud'); await g.shot('notebook-italic', 900, 560);
+  await key(g, 'i', 4, 73); assert.equal(await g.run(`document.getElementById('italic').getAttribute('aria-pressed')`), 'true'); await key(g, 'i', 4, 73);
+  await g.run(`(() => { const e = document.getElementById('editor'); e.refresh(${JSON.stringify(text)}); const s = getSelection(); s.selectAllChildren(e.lastChild); s.collapseToEnd(); })()`); assert.equal(await value(g), text);
+  step('formatting: headings 1 to 3, bold, italic and bullets, by button and by typing');
 
   // A real picture, with a photo's size.
   await g.run(`(async () => { const c = document.createElement('canvas'); c.width = 3000; c.height = 1500; const x = c.getContext('2d'); for (let i = 0; i < 300; i++) { x.fillStyle = 'hsl(' + i * 7 + ' 60% 60%)'; x.fillRect(i * 10, 0, 10, 1500); }
     const f = new File([await new Promise(r => c.toBlob(r, 'image/jpeg'))], 'my [cat].jpg', { type: 'image/jpeg' }), d = new DataTransfer(); d.items.add(f);
     document.getElementById('editor').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()`);
   await g.until(`document.querySelector('#editor img')?.naturalWidth === 1600`);
-  const withImage = await value(g); assert.match(withImage, /\nEnd!\[my  cat \]\(images\/[0-9a-f]{32}\.jpg\)$/);
+  const withImage = await value(g); assert.match(withImage, /\nEnd\n?!\[my  cat \]\(images\/[0-9a-f]{32}\.jpg\)$/);
   await g.until(`/^Saved/.test(document.getElementById('status').textContent)`); await g.shot('notebook-rich'); await g.shot('notebook-rich-phone', 390, 800);
   const h = await device(); await h.go('/dev/sign-in?user=amy'); await h.go('/notebook/', `document.querySelector('#editor img')?.naturalWidth === 1600`);
   assert.equal(await value(h), withImage); assert.equal(await h.run(`document.querySelectorAll('#editor h1, #editor h2, #editor li, #editor b').length`), 6);
@@ -188,6 +197,33 @@ try {
   assert.equal(await g.run(`window.hacked === undefined && !document.querySelector('#editor img, #editor script')`), true);
   step('pasted Markdown is formatted, and HTML stays harmless text');
   await g.run(`window.Notebook.save()`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('hacked'))`);
+  await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`);
+  await pasteText('Levels\n- one\n  - two\n    - three\n      - four');
+  assert.equal(await g.run(`new Set([...document.querySelectorAll('#editor li')].map(l => getComputedStyle(l).listStyleType)).size`), 4); await g.shot('notebook-levels', 900, 420);
+  await g.run(`window.Notebook.save()`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('Levels'))`);
+  step('each bullet level has its own mark');
+  // Comments on words, and Comic Sans.
+  await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`);
+  const at = (from, to = from) => g.run(`(() => { const e = document.getElementById('editor'), r = document.createRange(), w = document.createTreeWalker(e, 4); let n, i = 0, a, b; while ((n = w.nextNode())) { if (!a && i + n.length > ${from}) a = [n, ${from} - i]; if (!b && i + n.length >= ${to}) b = [n, ${to} - i]; i += n.length; } e.focus(); getSelection().setBaseAndExtent(...(a || b), ...b); })()`);
+  const comment = async t => { await press(g, 'comment'); await g.until(`!document.getElementById('comment-box').hidden && document.activeElement.closest('#comment-box')`); await g.run(`(() => { const b = document.getElementById('comment-box'); b.querySelector('input').value = ${JSON.stringify(t)}; b.requestSubmit(); })()`); };
+  await write(g, '猫が大好き and dogs'); await at(0); await comment('cat');
+  assert.equal(await value(g), '{==猫==}{>>cat<<}が大好き and dogs');
+  await g.run(`document.execCommand('undo')`); assert.equal(await value(g), '猫が大好き and dogs', 'undo'); await g.run(`document.execCommand('redo')`);
+  assert.equal(await value(g), '{==猫==}{>>cat<<}が大好き and dogs', 'redo');
+  await at(11); await comment('犬 "いぬ" <b>'); assert.equal(await value(g), '{==猫==}{>>cat<<}が大好き and {==dogs==}{>>犬 "いぬ" <b><<}');
+  await g.run(`(() => { const t = document.querySelectorAll('#editor mark')[1].lastChild; getSelection().collapse(t, t.length); })()`); await write(g, '!'); await write(g, '!');
+  assert.equal(await value(g), '{==猫==}{>>cat<<}が大好き and {==dogs==}{>>犬 "いぬ" <b><<}!!');
+  const spot = await g.run(`(() => { const r = document.querySelector('#editor mark').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`), mouse = (type, more = {}) => g.on('Input.dispatchMouseEvent', { type, ...spot, ...more });
+  await mouse('mouseMoved'); await g.until(`!document.getElementById('hint').hidden && document.getElementById('hint').textContent === 'cat'`); await g.shot('notebook-hint', 900, 420);
+  await mouse('mousePressed', { button: 'left', clickCount: 1 }); await mouse('mouseReleased', { button: 'left', clickCount: 1 });
+  await g.until(`!document.getElementById('comment-box').hidden && document.querySelector('#comment-box input').value === 'cat' && document.getElementById('hint').hidden`); await g.shot('notebook-comment', 900, 420);
+  await g.run(`(() => { const b = document.getElementById('comment-box'); b.querySelector('input').value = 'a cat'; b.requestSubmit(); })()`); assert.match(await value(g), /^\{==猫==\}\{>>a cat<<\}が/);
+  await g.run(`(() => { document.querySelector('#editor mark').click(); document.querySelector('#comment-box [type=button]').click(); })()`); assert.match(await value(g), /^猫が大好き/);
+  await at(6, 9); await press(g, 'comic'); assert.match(await value(g), / <font face="Comic Sans MS">and<\/font> /); assert.equal(await g.run(`document.getElementById('comic').getAttribute('aria-pressed')`), 'true'); await g.shot('notebook-comic', 900, 420);
+  const kept = await value(g); await g.run(`(() => { const e = document.getElementById('editor'); e.refresh(e.value); })()`); assert.equal(await value(g), kept);
+  await at(6, 9); await press(g, 'comic'); assert.match(await value(g), /^猫が大好き and \{==dogs/);
+  await g.run(`window.Notebook.save()`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('dogs'))`);
+  step('comments on words: add, undo, hover, change and remove; and Comic Sans');
   // The Japanese keyboard: typed romaji, and the keys on the screen.
   const letters = async (dev, t) => { for (const c of t) await write(dev, c); }, tap = t => g.run(`[...document.querySelectorAll('#keys button')].find(b => b.textContent === ${JSON.stringify(t)}).click()`);
   await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`);

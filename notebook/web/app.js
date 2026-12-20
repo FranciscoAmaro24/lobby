@@ -16,7 +16,7 @@
   }
   const noteUrl = id => `/api/notes/${encodeURIComponent(id)}`;
 
-  window.Rich.attach(editor, { bold: $('bold'), section: $('section'), bullets: $('bullets'), image: $('image') }, {
+  window.Rich.attach(editor, { bold: $('bold'), italic: $('italic'), comic: $('comic'), h1: $('h1'), h2: $('h2'), h3: $('h3'), bullets: $('bullets'), image: $('image') }, {
     tell: (text, error) => status(text, error),
     async upload(blob) {
       const r = await fetch('/api/images', { method: 'POST', headers: { 'Content-Type': blob.type, 'X-Notebook': '1' }, body: blob });
@@ -25,6 +25,7 @@
       return data.ref;
     },
   });
+  window.Comments.attach(editor, $('comment'), status);
   window.Japanese.attach(editor, $('japanese'), $('keys'));
 
   // ---------- list ----------

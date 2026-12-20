@@ -76,6 +76,7 @@
     function put(text, instead = 0) {
       busy = true;
       try {
+        if (text && !instead) editor.beforeTyping?.();
         const s = getSelection();
         for (let i = 0; i < instead; i++) s.modify('extend', 'backward', 'character');
         if (text) document.execCommand('insertText', false, text); else if (instead) document.execCommand('delete');

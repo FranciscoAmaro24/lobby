@@ -28,9 +28,14 @@
   </div>
   <div id="tools" role="toolbar" aria-label="Formatting">
     <button type="button" id="bold" aria-pressed="false"><b>Bold</b></button>
-    <button type="button" id="section" aria-pressed="false">Section</button>
+    <button type="button" id="italic" aria-pressed="false"><i>Italic</i></button>
+    <button type="button" id="comic" aria-pressed="false">Comic Sans</button>
+    <button type="button" id="h1" aria-pressed="false" aria-label="Heading 1" title="Heading 1 (⌥⌘1)">H1</button>
+    <button type="button" id="h2" aria-pressed="false" aria-label="Heading 2" title="Heading 2 (⌥⌘2)">H2</button>
+    <button type="button" id="h3" aria-pressed="false" aria-label="Heading 3" title="Heading 3 (⌥⌘3)">H3</button>
     <button type="button" id="bullets" aria-pressed="false">Bullets</button>
     <button type="button" id="image">Image</button>
+    <button type="button" id="comment">Comment</button>
     <button type="button" id="japanese" aria-pressed="false" aria-controls="keys">Japanese</button>
   </div>
   <div id="editor" role="textbox" aria-multiline="true" aria-label="Note" spellcheck="true" data-placeholder="The first line is the title."></div>
@@ -41,6 +46,7 @@
   </div>
 </main>
 <script src="rich.js"></script>
+<script src="comments.js"></script>
 <script src="japanese.js"></script>
 <script src="app.js"></script>
 </body>

@@ -10,9 +10,12 @@ python3 -m unittest -v         # tests
 
 The lobby runs it with `NOTEBOOK_DIR=~/Documents/Notebook` (see `../lobby/apps.json`).
 
-- **Formatting:** Bold (⌘B), Section, Bullets and Image buttons. Typing `- ` or `# ` at the start of a line works too, Tab
+- **Formatting:** Bold (⌘B), Italic (⌘I), H1 to H3 (⌥⌘1 to ⌥⌘3), Bullets and Image buttons. Typing `- ` or `# ` at the start of a line works too, Tab
   moves a bullet in, and images can be pasted or dropped in. The file holds Markdown; anything the editor does not know is
   left as it is.
+- **Comments on words:** put the caret in a word, or select some text in one line, and press Comment, for example to add a
+  translation. Hover to read it, click to change or remove it. The file holds it as `{==word==}{>>comment<<}`, which
+  CriticMarkup editors know. Comic Sans is kept as a `<font>` tag.
 - **Japanese:** the Japanese button opens a kana keyboard, and romaji typed while it is open becomes kana. It has no kanji; use
   the Japanese keyboard of the computer or phone for those.
 - Images are made smaller (1600 pixels at most) and saved in `images` inside the notes folder. Deleting a note keeps them.
@@ -28,5 +31,6 @@ The lobby runs it with `NOTEBOOK_DIR=~/Documents/Notebook` (see `../lobby/apps.j
 | `server.py` | The server and the note files. Standard library only |
 | `test_server.py` | Tests |
 | `web/rich.js` | The formatted editor. `rich.test.js` tests how it reads and writes Markdown: `node --test` |
+| `web/comments.js` | Comments on words |
 | `web/japanese.js` | The kana keyboard. `japanese.test.js` checks it, also against the Kana app's romaji |
 | `web/` | The page |

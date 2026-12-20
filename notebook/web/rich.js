@@ -1,20 +1,58 @@
-/* A formatted editor over Markdown: sections (#), bullets (-), bold (**) and images. One line of text is one block on the
+/* A formatted editor over Markdown: sections (#), bullets (-), bold (**), italic (*), Comic Sans, comments on words and images. One line of text is one block on the
    page; anything else in a note, such as a table, stays as the text it is. Nodes are made one by one, never from HTML in a note. */
 (function (root) {
   'use strict';
   const REF = /^images\/[0-9a-f]{32}\.(jpg|png|webp|gif)$/;
 
   // ---------- one line, without the DOM, so node can test it ----------
-  /** 'text **bold** ![alt](images/…)' as [{ text, bold } | { ref, alt }]. */
-  function parts(text) {
-    const out = [], token = /!\[([^\]\n]*)\]\((images\/[0-9a-f]{32}\.(?:jpg|png|webp|gif))\)|\*\*(?=[^\s*])((?:(?!\*\*|!\[).)*[^\s*])\*\*(?!\*)/g;
+  const STYLES = ['bold', 'italic'];
+  const NOTE_MAX = 300, NOTE = /\{==((?:(?!==\}|\{==).)+)==\}\{>>(?=\s*(?!\s|<<\})\S)((?:(?!<<\}).)+)<<\}/g;
+  const COMIC = 'Comic Sans MS', FONT = /<font face="Comic Sans MS">((?:(?!<\/?font).)+)<\/font>/g;
+  const cleanNote = text => String(text || '').replace(/\s+/g, ' ').replace(/<<\}/g, '').slice(0, NOTE_MAX).trim();
+  function split(text, pattern, props, inside) {
+    const out = [];
     let at = 0;
-    for (const m of text.matchAll(token)) {
-      if (m.index > at) out.push({ text: text.slice(at, m.index), bold: false });
-      out.push(m[2] ? { ref: m[2], alt: m[1] } : { text: m[3], bold: true });
+    for (const m of text.matchAll(pattern)) {
+      out.push(...inside(text.slice(at, m.index)), ...inside(m[1]).map(p => (p.ref === undefined ? { ...p, ...props(m) } : p)));
       at = m.index + m[0].length;
     }
-    if (at < text.length) out.push({ text: text.slice(at), bold: false });
+    return [...out, ...inside(text.slice(at))];
+  }
+  /** A line's text as [{ text, bold, italic, font?, note? } | { ref, alt }]. A comment on a word is {==word==}{>>comment<<}, as in CriticMarkup. */
+  const parts = text => merge(split(text, NOTE, m => ({ note: cleanNote(m[2]) }), t => split(t, FONT, () => ({ font: true }), withImages)));
+  /** 'text **bold** *italic* ![alt](images/…)' */
+  function withImages(text) {
+    const out = [], image = /!\[([^\]\n]*)\]\((images\/[0-9a-f]{32}\.(?:jpg|png|webp|gif))\)/g;
+    let at = 0;
+    for (const m of text.matchAll(image)) {
+      out.push(...styled(text.slice(at, m.index)), { ref: m[2], alt: m[1] });
+      at = m.index + m[0].length;
+    }
+    return [...out, ...styled(text.slice(at))];
+  }
+  /** One star switches italic, two bold, three both. Stars that do not pair up stay stars, and \* is always a star. */
+  function styled(text) {
+    const tokens = text.match(/\\\*|\*+|[^*\\]+|\\/g) || [], literal = new Set();
+    for (;;) {
+      const out = [], now = { bold: false, italic: false }, opened = {};
+      tokens.forEach((t, i) => {
+        const change = t[0] !== '*' || t.length > 3 || literal.has(i) ? [] : STYLES.filter((_, k) => t.length === 3 || t.length === 2 - k);
+        const before = (tokens[i - 1] || ' ').slice(-1), after = (tokens[i + 1] || ' ')[0];
+        const fits = change.length && change.every(k => /\S/.test(now[k] ? before : after)) && !(t === '*' && !now.italic && /\d/.test(before) && /\d/.test(after));
+        if (fits) for (const k of change) { now[k] = !now[k]; opened[k] = i; } else out.push({ text: t === '\\*' ? '*' : t, ...now });
+      });
+      const open = STYLES.filter(k => now[k]);
+      if (!open.length) return merge(out);
+      for (const k of open) literal.add(opened[k]);
+    }
+  }
+  const same = (a, b) => STYLES.every(k => Boolean(a[k]) === Boolean(b[k]));
+  function merge(list) {
+    const out = [];
+    for (const p of list) {
+      const last = out[out.length - 1];
+      if (p.ref === undefined && last && last.ref === undefined && same(last, p) && last.note === p.note && Boolean(last.font) === Boolean(p.font)) last.text += p.text; else out.push({ ...p });
+    }
     return out;
   }
   function parseLine(line) {
@@ -26,17 +64,33 @@
   }
   const prefix = (tag, depth = 0) => (tag === 'li' ? `${'  '.repeat(depth)}- ` : /^h[1-3]$/.test(tag) ? `${'#'.repeat(Number(tag[1]))} ` : '');
   function writeParts(list) {
-    const merged = [];
-    for (const p of list) {
-      const last = merged[merged.length - 1];
-      if (p.ref === undefined && last && last.ref === undefined && last.bold === p.bold) last.text += p.text; else merged.push({ ...p });
-    }
-    return merged.map(p => {
-      if (p.ref !== undefined) return `![${p.alt}](${p.ref})`;
-      // Markdown wants the spaces outside the stars.
-      const [, before, text, after] = /^(\s*)(.*?)(\s*)$/s.exec(p.text);
-      return p.bold && text ? `${before}**${text}**${after}` : p.text;
+    const groups = (items, key) => items.reduce((out, p) => { const k = key(p); if (out.length && out[out.length - 1].k === k) out[out.length - 1].items.push(p); else out.push({ k, items: [p] }); return out; }, []);
+    return groups(merge(list), p => p.note || '').map(({ k: note, items }) => {
+      const text = groups(items, p => Boolean(p.font)).map(({ k: font, items: run }) => (font ? `<font face="${COMIC}">${writeStyled(run)}</font>` : writeStyled(run))).join('');
+      return note ? `{==${text}==}{>>${note}<<}` : text;
     }).join('');
+  }
+  function writeStyled(list) {
+    // Markdown wants spaces outside the stars: a space at an edge keeps only the styles that both sides have.
+    const cut = merge(list).flatMap(p => (p.ref !== undefined ? [p] : p.text.split(/^(\s+)|(\s+)$/).filter(Boolean).map(text => ({ ...p, text }))));
+    const blank = p => p.ref === undefined && !p.text.trim(), none = {};
+    const pieces = merge(cut.map((p, i) => {
+      if (!blank(p)) return p;
+      const left = cut.slice(0, i).reverse().find(x => !blank(x)) || none, right = cut.slice(i + 1).find(x => !blank(x)) || none;
+      return { text: p.text, ...Object.fromEntries(STYLES.map(k => [k, Boolean(p[k] && left[k] && right[k])])) };
+    }));
+    const write = escape => {
+      let out = '', now = none;
+      for (const p of [...pieces, { text: '' }]) {
+        out += '*'.repeat((Boolean(now.bold) !== Boolean(p.bold) ? 2 : 0) + (Boolean(now.italic) !== Boolean(p.italic) ? 1 : 0));
+        now = p;
+        out += p.ref !== undefined ? `![${p.alt}](${p.ref})` : escape ? p.text.replace(/(?<=[A-Za-z0-9])\*(?=[A-Za-z0-9])/g, '\\*') : p.text;
+      }
+      return out;
+    };
+    // Stars inside a sum such as a*b*c are marked as stars if they would be read as italic.
+    const text = write(false), back = withImages(text);
+    return back.length === pieces.length && back.every((p, i) => p.ref === pieces[i].ref && p.text === pieces[i].text && same(p, pieces[i])) ? text : write(true);
   }
   const writeLine = l => prefix(l.tag, l.depth) + writeParts(l.parts);
   /** A line as plain words, for the list of notes. */
@@ -49,17 +103,28 @@
       img.src = `/api/${p.ref}`; img.alt = p.alt; img.dataset.ref = p.ref;
       return img;
     }
-    const text = document.createTextNode(p.text);
-    if (!p.bold) return text;
-    const b = document.createElement('b');
-    b.append(text);
-    return b;
+    let node = document.createTextNode(p.text);
+    for (const [k, tag] of [['italic', 'i'], ['bold', 'b'], ['font', 'font']]) if (p[k]) { const n = document.createElement(tag); if (k === 'font') n.setAttribute('face', COMIC); n.append(node); node = n; }
+    return node;
+  }
+  function inlines(list) {
+    const out = [];
+    for (const p of list) {
+      const node = inline(p), last = out[out.length - 1];
+      if (!p.note) { out.push(node); continue; }
+      if (last?.nodeName === 'MARK' && last.dataset.note === p.note) { last.append(node); continue; }
+      const mark = document.createElement('mark');
+      mark.dataset.note = p.note;
+      mark.append(node);
+      out.push(mark);
+    }
+    return out;
   }
   function build(markdown) {
     const out = document.createDocumentFragment();
     for (const line of markdown.split('\n').map(parseLine)) {
       const n = document.createElement(line.tag);
-      n.append(...line.parts.map(inline));
+      n.append(...inlines(line.parts));
       if (!line.parts.length) n.append(document.createElement('br'));
       if (line.tag !== 'li') { out.append(n); continue; }
       if (line.depth) n.dataset.depth = line.depth;
@@ -69,14 +134,26 @@
     return out;
   }
   const BLOCK = /^(P|DIV|H[1-6]|LI|UL|OL|BLOCKQUOTE)$/;
+  /** What an element does to the text in it. Browsers write some styles as tags and some as a style attribute. */
+  function styleIn(c, style) {
+    const out = { ...style }, css = c.style || {};
+    if (/^(B|STRONG)$/.test(c.nodeName)) out.bold = true;
+    if (/^(I|EM)$/.test(c.nodeName)) out.italic = true;
+    if (css.fontWeight) out.bold = css.fontWeight === 'bold' || Number(css.fontWeight) >= 600;
+    if (css.fontStyle) out.italic = css.fontStyle === 'italic';
+    const family = css.fontFamily || (c.nodeName === 'FONT' && c.getAttribute('face'));
+    if (family) { if (/comic sans/i.test(family)) out.font = true; else delete out.font; }
+    if (c.nodeName === 'MARK' && cleanNote(c.dataset.note)) out.note = cleanNote(c.dataset.note);
+    return out;
+  }
   /** The page back to Markdown. Copes with the nesting browsers make while editing. */
   function read(node) {
     const lines = [];
     let open = null;
     const add = (part, line) => { if (!open) lines.push(open = { ...line, parts: [] }); if (part) open.parts.push(part); };
-    function walk(n, line, bold) {
+    function walk(n, line, style) {
       for (const c of n.childNodes) {
-        if (c.nodeType === 3) { if (c.data) add({ text: c.data.replace(/[\n\u200b]/g, ''), bold }, line); }
+        if (c.nodeType === 3) { if (c.data) add({ text: c.data.replace(/[\n\u200b]/g, ''), ...style }, line); }
         else if (c.nodeName === 'IMG') { if (REF.test(c.dataset.ref || '')) add({ ref: c.dataset.ref, alt: c.alt }, line); }
         else if (c.nodeName === 'BR') {
           // The last break in a block only holds an empty line open.
@@ -85,13 +162,13 @@
           open = null;
           const tag = c.nodeName.toLowerCase(), count = lines.length;
           const own = tag === 'li' ? { tag, depth: Number(c.dataset.depth) || 0 } : /^h[1-6]$/.test(tag) && line.tag !== 'li' ? { tag: `h${Math.min(3, Number(tag[1]))}` } : line;
-          walk(c, own, false);
+          walk(c, own, { bold: false, italic: false });
           if (lines.length === count && tag !== 'ul' && tag !== 'ol') lines.push({ ...own, parts: [] });
           open = null;
-        } else walk(c, line, bold || c.nodeName === 'B' || c.nodeName === 'STRONG');
+        } else walk(c, line, styleIn(c, style));
       }
     }
-    walk(node, { tag: 'p' }, false);
+    walk(node, { tag: 'p' }, { bold: false, italic: false });
     return lines.map(writeLine).join('\n');
   }
 
@@ -170,7 +247,9 @@
       while (n && n !== editor && !/^(P|DIV|H[1-6]|LI)$/.test(n.nodeName)) n = n.parentNode;
       return n === editor ? null : n;
     }
-    const inList = () => Boolean(block()?.closest('li')), inSection = () => /^H[1-6]$/.test(block()?.nodeName || '');
+    const inList = () => Boolean(block()?.closest('li')), headingNow = () => /^H[1-6]$/.exec(block()?.nodeName || '')?.[0].toLowerCase();
+    /** Makes the line this heading, or plain text again if it already is. */
+    const heading = tag => keepingCaret(() => { const on = headingNow() === tag; if (inList()) run('insertUnorderedList'); run('formatBlock', on ? 'p' : tag); });
     /** Chrome moves the caret to the start of a line when its kind changes; this moves it forward again. */
     function keepingCaret(change) {
       const s = getSelection(), before = s.isCollapsed && caret();
@@ -186,14 +265,16 @@
         left -= t.length - from;
       }
     }
+    const comicNow = () => /comic sans/i.test(document.queryCommandValue('fontName'));
     const COMMANDS = {
-      bold: () => run('bold'),
-      section: (tag = 'h2') => keepingCaret(() => { const on = inSection(); if (inList()) run('insertUnorderedList'); run('formatBlock', on ? 'p' : tag); }),
-      bullets: () => keepingCaret(() => { if (inSection()) run('formatBlock', 'p'); run('insertUnorderedList'); }),
+      bold: () => run('bold'), italic: () => run('italic'),
+      comic: () => run('fontName', comicNow() ? getComputedStyle(editor).fontFamily : COMIC),
+      h1: () => heading('h1'), h2: () => heading('h2'), h3: () => heading('h3'),
+      bullets: () => keepingCaret(() => { if (headingNow()) run('formatBlock', 'p'); run('insertUnorderedList'); }),
     };
     function refreshButtons() {
       if (!editor.contains(getSelection().anchorNode)) return;
-      const on = { bold: document.queryCommandState('bold'), section: inSection(), bullets: inList() };
+      const on = { bold: document.queryCommandState('bold'), italic: document.queryCommandState('italic'), comic: comicNow(), h1: headingNow() === 'h1', h2: headingNow() === 'h2', h3: headingNow() === 'h3', bullets: inList() };
       for (const [k, b] of Object.entries(buttons)) if (k in on) b.setAttribute('aria-pressed', String(on[k]));
     }
     for (const [name, b] of Object.entries(buttons)) {
@@ -224,9 +305,11 @@
 
     // ---------- typing, pasting, dropping ----------
     editor.addEventListener('input', blank);
-    editor.addEventListener('beforeinput', e => { if (e.inputType.startsWith('format') && !/^format(Bold|Block)/.test(e.inputType)) e.preventDefault(); });
+    editor.addEventListener('beforeinput', e => { if (e.inputType.startsWith('format') && !/^format(Bold|Italic|Block)/.test(e.inputType)) e.preventDefault(); });
     editor.addEventListener('keydown', e => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') { e.preventDefault(); COMMANDS.bold(); refreshButtons(); return; }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && /^[bi]$/i.test(e.key)) { e.preventDefault(); COMMANDS[e.key.toLowerCase() === 'b' ? 'bold' : 'italic'](); refreshButtons(); return; }
+      const digit = (e.metaKey || e.ctrlKey) && e.altKey && /^Digit([1-3])$/.exec(e.code);
+      if (digit) { e.preventDefault(); heading(`h${digit[1]}`); refreshButtons(); return; }
       const li = e.key === 'Tab' && block()?.closest('li');
       if (li) {
         e.preventDefault();
@@ -242,7 +325,7 @@
         if (!/^([-*]|#{1,3})$/.test(typed)) return;
         e.preventDefault();
         s.removeAllRanges(); s.addRange(r); run('delete');
-        if (typed[0] === '#') COMMANDS.section(`h${typed.length}`); else COMMANDS.bullets();
+        if (typed[0] === '#') heading(`h${typed.length}`); else COMMANDS.bullets();
         refreshButtons();
       }
     });
@@ -253,9 +336,9 @@
       // Copying from a web page can offer both a picture of the text and the text.
       if (images(data).length && !text) return insertImages(images(data));
       if (!text) return;
-      if (!/\n|\*\*|!\[/.test(text)) return run('insertText', text);
+      if (!text.includes('\n') && parts(text).every(p => p.ref === undefined && !p.bold && !p.italic && !p.font && !p.note)) return run('insertText', text);
       const holder = document.createElement('div');
-      if (text.includes('\n')) holder.append(build(text)); else holder.append(...parts(text).map(inline));
+      if (text.includes('\n')) holder.append(build(text)); else holder.append(...inlines(parts(text)));
       run('insertHTML', holder.innerHTML); // only nodes made by build() and inline()
     }
     editor.addEventListener('paste', e => paste(e, e.clipboardData));
@@ -274,7 +357,7 @@
     });
   }
 
-  const api = { parseLine, writeLine, plain, attach };
+  const api = { parseLine, writeLine, plain, read, cleanNote, NOTE_MAX, attach };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rich = api;
 })(typeof window !== 'undefined' ? window : globalThis);
