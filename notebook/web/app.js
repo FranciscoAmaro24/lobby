@@ -6,7 +6,8 @@
   const HEADERS = { 'Content-Type': 'application/json', 'X-Notebook': '1' };
 
   // A note is { id, body, updated } where updated is the file's version on disk, or null if never saved.
-  let notes = [], folder = null, current = null, dirty = false, timer = null, saving = null;
+  let notes = [], folder = null, current = null, dirty = false, timer = null, saving = null, checked = 0;
+  let others = [], here = () => {}, live = false, quiet = null, deleting = null, gone = null;
 
   async function api(method, path, body, extra = {}) {
     const r = await fetch(path, { method, headers: HEADERS, body: body === undefined ? undefined : JSON.stringify(body), ...extra });
@@ -26,6 +27,9 @@
     },
   });
   window.Comments.attach(editor, $('comment'), status);
+  window.Colors.attach(editor, { color: $('color'), highlight: $('highlight') });
+  const cursors = window.Cursors.attach(editor);
+  window.Links.attach(editor);
   window.Japanese.attach(editor, $('japanese'), $('keys'));
 
   // ---------- list ----------
@@ -37,7 +41,29 @@
     return today ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
       : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
   }
+  /** 'amy is here', 'amy is typing', or nothing. */
+  function peopleIn(note) {
+    const inside = others.filter(p => note && p.note === note.id), names = [...new Set(inside.map(p => p.name))];
+    if (!names.length) return '';
+    const typing = names.filter(n => inside.some(p => p.name === n && p.typing)), who = typing.length ? typing : names;
+    const are = who.length > 1 || who[0].startsWith('You') ? 'are' : 'is';
+    return `${who.join(' and ').replace(/,$/, are === 'are' && who.length === 1 ? ',' : '')} ${are} ${typing.length ? 'typing' : 'here'}`;
+  }
+  const beside = () => (current ? others.filter(p => p.note === current.id) : []);
+  const showCursors = () => cursors(beside().filter(p => p.at).map(p => ({ tab: p.tab, name: p.label, at: p.at })));
+  let pointing = null;
+  /** Says where your cursor is, at most four times a second, and only when someone is there to see it. */
+  function point() {
+    if (pointing || !beside().length) return;
+    pointing = setTimeout(() => {
+      pointing = null;
+      const at = beside().length && editor.caret();
+      if (at) here.at([at.line, at.offset]);
+    }, 250);
+  }
+  document.addEventListener('selectionchange', () => { if (editor.contains(getSelection().anchorNode)) point(); });
   function renderList() {
+    $('here').textContent = peopleIn(current);
     const q = search.value.trim().toLowerCase();
     const shown = notes.filter(n => !q || n.body.toLowerCase().includes(q));
     list.replaceChildren(...shown.map(n => {
@@ -46,6 +72,8 @@
       small.textContent = [when(n.updated), n.by, window.Rich.plain(lines(n.body)[1] || '')].filter(Boolean).join(' · ');
       button.type = 'button';
       button.append(b, small);
+      const people = peopleIn(n);
+      if (people) { const p = document.createElement('small'); p.className = 'here'; p.textContent = people; button.append(p); }
       if (n === current) button.setAttribute('aria-current', 'true');
       button.addEventListener('click', () => open(n));
       const li = document.createElement('li');
@@ -76,6 +104,8 @@
     $('conflict').hidden = !(note && note.conflict !== undefined);
     status(note && note.updated != null ? `Saved ${when(note.updated)}` : '');
     renderList();
+    here(note ? note.id : null);
+    showCursors(); point();
     if (note) editor.focus();
   }
 
@@ -86,8 +116,11 @@
     notes = [current, ...notes.filter(n => n !== current)];
     renderList();
     status('Editing');
+    here(current.id, true);
+    clearTimeout(quiet);
+    quiet = setTimeout(() => here(current ? current.id : null), 4000);
     clearTimeout(timer);
-    timer = setTimeout(save, 600);
+    timer = setTimeout(save, folder ? 600 : beside().length ? 700 : 2000); // on the website every save is a request
   });
 
   async function save() {
@@ -164,15 +197,35 @@
     const note = current;
     if (!note) return;
     if (note.updated != null) {
-      if (!confirm(`Delete "${title(note.body)}"?${folder ? ' The file moves to the .trash folder inside the notes folder.' : ' It goes for everyone in the lobby.'}`)) return;
+      const people = peopleIn(note);
+      if (!confirm(`${people ? `${people[0].toUpperCase()}${people.slice(1)} in this note right now. `.replace(' here in', ' in') : ''}Delete "${title(note.body)}"?${folder ? ' The file moves to the .trash folder inside the notes folder.' : ' It goes for everyone in the lobby.'}`)) return;
       clearTimeout(timer); if (saving) await saving;
+      deleting = note.id;
       const { status: code, data } = await api('DELETE', noteUrl(note.id)).catch(() => ({ status: 0, data: {} }));
+      deleting = null;
       if (code !== 200 && code !== 404) return status(`Not deleted: ${data.error || 'the notebook server is not answering'}.`, true);
     }
+    if (note.updated != null) offerRestore(note);
     dirty = false;
     notes = notes.filter(n => n !== note);
     current = null;
     open(notes[0] || null);
+  });
+  /** A deleted note can be put back, whoever deleted it. */
+  function offerRestore(note) {
+    gone = { id: note.id, body: note.body };
+    $('restore').textContent = `Restore "${title(note.body)}"`;
+    $('restore').hidden = false;
+  }
+  $('restore').addEventListener('click', async () => {
+    const { id, body } = gone;
+    await save();
+    const { status: code, data } = await api('PUT', noteUrl(id), { body, base: null }).catch(() => ({ status: 0, data: {} }));
+    if (code !== 200 && code !== 409) return status(`Not restored: ${data.error || 'the notebook server is not answering'}.`, true);
+    $('restore').hidden = true; gone = null;
+    if (!data.note) return;
+    notes = [data.note, ...notes.filter(n => n.id !== id)];
+    open(data.note);
   });
 
   search.addEventListener('input', renderList);
@@ -193,6 +246,7 @@
   /** Reads the folder again, keeping unsaved work, so edits made in other programs show up. */
   async function load(first) {
     if (dirty || saving) return;
+    checked = Date.now();
     const before = current;
     let data;
     try {
@@ -219,10 +273,69 @@
     }
     renderList();
   }
-  window.addEventListener('focus', () => load(false));
-  load(true);
-  // A shared notebook (one without a folder) also picks up what others write while it is open.
-  setInterval(() => { if (!folder && !document.hidden) load(false); }, 10_000);
+  // A shared notebook (one without a folder) also picks up what others write while it is open. Each check is a request to
+  // the website, so they get rarer while nothing changes, and stop when the page is hidden or left alone.
+  const OFTEN = 15_000, RARELY = 60_000, AWAY = 5 * 60_000;
+  let wait = OFTEN, next = null, active = Date.now(), paused = false;
+  function plan() {
+    clearTimeout(next);
+    next = setTimeout(async () => {
+      if (folder || live) return;
+      if (document.hidden || Date.now() - active > AWAY) { paused = true; return; }
+      const before = notes;
+      await load(false);
+      wait = notes === before ? Math.min(wait * 1.5, RARELY) : OFTEN;
+      plan();
+    }, wait);
+  }
+  function back() {
+    active = Date.now();
+    if (!paused || live || document.hidden) return;
+    paused = false; wait = OFTEN;
+    if (Date.now() - checked > 10_000) load(false);
+    plan();
+  }
+  for (const e of ['pointermove', 'pointerdown', 'keydown', 'visibilitychange']) document.addEventListener(e, back, { passive: true });
+  window.addEventListener('focus', () => { back(); if (folder || (!live && Date.now() - checked > 10_000)) load(false); });
+
+  // ---------- together ----------
+  /** Something saved by someone else. Work of yours that is not saved yet is left alone: saving it asks what to do. */
+  const busy = note => note === current && (dirty || saving || note.conflict !== undefined);
+  function arrived(theirs) {
+    const note = notes.find(n => n.id === theirs.id);
+    if (!note) {
+      notes = [theirs, ...notes];
+      if (gone?.id === theirs.id) { $('restore').hidden = true; gone = null; }
+      return current ? renderList() : open(theirs);
+    }
+    if (busy(note) || note.updated >= theirs.updated) return;
+    const changed = note.body !== theirs.body;
+    Object.assign(note, theirs);
+    notes = [note, ...notes.filter(n => n !== note)];
+    if (note === current && changed) { editor.refresh(note.body); status(`Changed by ${note.by} ${when(note.updated)}`); }
+    renderList();
+  }
+  async function removed(id, by) {
+    const note = notes.find(n => n.id === id);
+    if (!note || id === deleting || busy(note)) return;
+    offerRestore(note);
+    notes = notes.filter(n => n !== note);
+    if (note !== current) return renderList();
+    current = null;
+    await open(notes[0] || null);
+    status(`${by} deleted "${title(note.body)}".`);
+  }
+  load(true).then(() => {
+    plan();
+    if (folder) return; // on the Mac, the notes are files of one person
+    here = window.Room.connect({
+      live(yes) { live = yes; if (yes) { if (Date.now() - checked > 2000) load(false); } else { wait = OFTEN; plan(); } },
+      people(list) { others = list; renderList(); showCursors(); point(); },
+      cursor(tab, at) { const p = others.find(o => o.tab === tab); if (p) { p.at = at; showCursors(); } },
+      note: arrived, deleted: removed, changed: () => load(false),
+    });
+    here(current ? current.id : null);
+  });
   // Tests reach in through this; the page does not use it.
   window.Notebook = { get notes() { return notes; }, get current() { return current; }, save };
 })();

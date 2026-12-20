@@ -44,6 +44,7 @@
   }
   const refresh = () => load().catch(e => { $('status').textContent = `The leaderboard could not be read (${e.message}). Reload to try again.`; });
   window.addEventListener('hashchange', () => data && render());
-  window.addEventListener('focus', refresh);
+  let at = Date.now();
+  window.addEventListener('focus', () => { if (Date.now() - at > 30_000) { at = Date.now(); refresh(); } });
   refresh();
 })();

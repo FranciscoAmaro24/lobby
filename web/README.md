@@ -1,8 +1,8 @@
 # The lobby on the web
 
 https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Notebook, Faces and Photos, with an account for each person.
-It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`, and a private R2 bucket for
-photos, `kiko-lobby-photos`. The apps are taken from the
+It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`, a private R2 bucket for
+photos, `kiko-lobby-photos`, and a Durable Object (`src/room.js`) that knows who has the notebook open. The apps are taken from the
 folders beside this one when the site is built, so a change to an app reaches the site at the next deploy.
 
 ```sh
@@ -52,6 +52,14 @@ Change the tables with a new file in `migrations/`, then `npx wrangler d1 migrat
 `/photos/` is one wall for everyone. The browser makes each photo smaller (2400 pixels at most), which also removes the
 place it was taken. Uploads stop at 8 GB in total, below the 10 GB that R2 stores for free. Apple has no supported way for
 a website to read an iCloud library, so photos are chosen by hand; on an iPhone the picker shows the iCloud library.
+
+## Staying inside the free plan
+
+The limit that matters is 100,000 requests a day to the worker (D1: 5 million rows read and 100,000 written a day; R2: a million
+writes a month). Every page, file and save is a request, because the worker checks the sign-in first. So browsers keep scripts
+and styles for a week (`build.mjs` puts a hash in their address), practice is sent at most every 15 seconds, and an open
+notebook has one live connection instead of asking for changes. If that fails, it asks every 15 to 60 seconds, and stops after 5
+minutes without anyone there.
 
 ## Larp meter
 

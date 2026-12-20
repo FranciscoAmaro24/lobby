@@ -18,8 +18,8 @@
 </aside>
 <main>
   <div class="bar">
-    <span id="status" class="soft" aria-live="polite"></span>
-    <button type="button" id="delete">Delete</button>
+    <span><span id="status" class="soft" aria-live="polite"></span> <span id="here" aria-live="polite"></span></span>
+    <span class="end"><button type="button" id="restore" hidden></button> <button type="button" id="delete">Delete</button></span>
   </div>
   <div id="conflict" role="alert" hidden>
     <span>This note was changed somewhere else.</span>
@@ -30,6 +30,8 @@
     <button type="button" id="bold" aria-pressed="false"><b>Bold</b></button>
     <button type="button" id="italic" aria-pressed="false"><i>Italic</i></button>
     <button type="button" id="comic" aria-pressed="false">Comic Sans</button>
+    <button type="button" id="color" aria-expanded="false">Colour</button>
+    <button type="button" id="highlight" aria-expanded="false">Highlight</button>
     <button type="button" id="h1" aria-pressed="false" aria-label="Heading 1" title="Heading 1 (⌥⌘1)">H1</button>
     <button type="button" id="h2" aria-pressed="false" aria-label="Heading 2" title="Heading 2 (⌥⌘2)">H2</button>
     <button type="button" id="h3" aria-pressed="false" aria-label="Heading 3" title="Heading 3 (⌥⌘3)">H3</button>
@@ -47,6 +49,10 @@
 </main>
 <script src="rich.js"></script>
 <script src="comments.js"></script>
+<script src="colors.js"></script>
+<script src="cursors.js"></script>
+<script src="room.js"></script>
+<script src="links.js"></script>
 <script src="japanese.js"></script>
 <script src="app.js"></script>
 </body>

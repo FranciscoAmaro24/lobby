@@ -1,4 +1,4 @@
-/* A formatted editor over Markdown: sections (#), bullets (-), bold (**), italic (*), Comic Sans, comments on words and images. One line of text is one block on the
+/* A formatted editor over Markdown: sections (#), bullets (-), bold (**), italic (*), Comic Sans, colours, comments on words and images. One line of text is one block on the
    page; anything else in a note, such as a table, stays as the text it is. Nodes are made one by one, never from HTML in a note. */
 (function (root) {
   'use strict';
@@ -6,20 +6,39 @@
 
   // ---------- one line, without the DOM, so node can test it ----------
   const STYLES = ['bold', 'italic'];
-  const NOTE_MAX = 300, NOTE = /\{==((?:(?!==\}|\{==).)+)==\}\{>>(?=\s*(?!\s|<<\})\S)((?:(?!<<\}).)+)<<\}/g;
-  const COMIC = 'Comic Sans MS', FONT = /<font face="Comic Sans MS">((?:(?!<\/?font).)+)<\/font>/g;
+  const NOTE_MAX = 300, NOTE = /\{==(?<in>(?:(?!==\}|\{==).)+)==\}\{>>(?=\s*(?!\s|<<\})\S)(?<note>(?:(?!<<\}).)+)<<\}/g;
+  const COMIC = 'Comic Sans MS', FONT = /<font face="Comic Sans MS">(?<in>(?:(?!<\/?font).)+)<\/font>/g;
+  // A colour is '#rrggbb' or 'rainbow'. While editing, rainbow and "no colour" are colours nobody would choose, because the
+  // browser's own commands, and so undo, only know real colours. style.css paints them.
+  const PAINT = /<span style="(?<style>[^"<>]*)">(?<in>(?:(?!<\/?span).)+)<\/span>/g, RAINBOW = '#010203', PLAIN = '#010101';
+  const paint = p => [p.color && `color: ${p.color}`, p.high && `background-color: ${p.high}`].filter(Boolean).join('; ');
+  function readPaint(style) {
+    const color = /(?:^|; )color: (#[0-9a-f]{6}|rainbow)(?=;|$)/.exec(style)?.[1], high = /(?:^|; )background-color: (#[0-9a-f]{6})$/.exec(style)?.[1];
+    const out = { ...(color && { color }), ...(high && { high }) };
+    return style && paint(out) === style ? out : null; // anything else stays the text it is
+  }
+  const highlightCss = hex => `rgba(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(', ')}, 0.4)`;
+  /** A colour as the browser writes it: '#rrggbb', null for none, undefined if it says nothing. */
+  function hexOf(css) {
+    if (!css) return undefined;
+    const rgb = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(css);
+    if (rgb) return rgb[4] === '0' ? null : `#${rgb.slice(1, 4).map(n => Number(n).toString(16).padStart(2, '0')).join('')}`;
+    return /^#[0-9a-f]{6}$/i.test(css) ? css.toLowerCase() : css === 'transparent' ? null : undefined;
+  }
   const cleanNote = text => String(text || '').replace(/\s+/g, ' ').replace(/<<\}/g, '').slice(0, NOTE_MAX).trim();
   function split(text, pattern, props, inside) {
     const out = [];
     let at = 0;
     for (const m of text.matchAll(pattern)) {
-      out.push(...inside(text.slice(at, m.index)), ...inside(m[1]).map(p => (p.ref === undefined ? { ...p, ...props(m) } : p)));
+      const more = props(m.groups);
+      if (!more) continue;
+      out.push(...inside(text.slice(at, m.index)), ...inside(m.groups.in).map(p => (p.ref === undefined ? { ...p, ...more } : p)));
       at = m.index + m[0].length;
     }
     return [...out, ...inside(text.slice(at))];
   }
-  /** A line's text as [{ text, bold, italic, font?, note? } | { ref, alt }]. A comment on a word is {==word==}{>>comment<<}, as in CriticMarkup. */
-  const parts = text => merge(split(text, NOTE, m => ({ note: cleanNote(m[2]) }), t => split(t, FONT, () => ({ font: true }), withImages)));
+  /** A line's text as [{ text, bold, italic, font?, color?, high?, note? } | { ref, alt }]. A comment on a word is {==word==}{>>comment<<}, as in CriticMarkup. */
+  const parts = text => merge(split(text, NOTE, m => ({ note: cleanNote(m.note) }), t => split(t, FONT, () => ({ font: true }), u => split(u, PAINT, m => readPaint(m.style), withImages))));
   /** 'text **bold** *italic* ![alt](images/…)' */
   function withImages(text) {
     const out = [], image = /!\[([^\]\n]*)\]\((images\/[0-9a-f]{32}\.(?:jpg|png|webp|gif))\)/g;
@@ -51,7 +70,7 @@
     const out = [];
     for (const p of list) {
       const last = out[out.length - 1];
-      if (p.ref === undefined && last && last.ref === undefined && same(last, p) && last.note === p.note && Boolean(last.font) === Boolean(p.font)) last.text += p.text; else out.push({ ...p });
+      if (p.ref === undefined && last && last.ref === undefined && same(last, p) && last.note === p.note && Boolean(last.font) === Boolean(p.font) && paint(last) === paint(p)) last.text += p.text; else out.push({ ...p });
     }
     return out;
   }
@@ -66,7 +85,10 @@
   function writeParts(list) {
     const groups = (items, key) => items.reduce((out, p) => { const k = key(p); if (out.length && out[out.length - 1].k === k) out[out.length - 1].items.push(p); else out.push({ k, items: [p] }); return out; }, []);
     return groups(merge(list), p => p.note || '').map(({ k: note, items }) => {
-      const text = groups(items, p => Boolean(p.font)).map(({ k: font, items: run }) => (font ? `<font face="${COMIC}">${writeStyled(run)}</font>` : writeStyled(run))).join('');
+      const text = groups(items, p => Boolean(p.font)).map(({ k: font, items: run }) => {
+        const inner = groups(run, paint).map(({ k: style, items: same }) => (style ? `<span style="${style}">${writeStyled(same)}</span>` : writeStyled(same))).join('');
+        return font ? `<font face="${COMIC}">${inner}</font>` : inner;
+      }).join('');
       return note ? `{==${text}==}{>>${note}<<}` : text;
     }).join('');
   }
@@ -93,6 +115,23 @@
     return back.length === pieces.length && back.every((p, i) => p.ref === pieces[i].ref && p.text === pieces[i].text && same(p, pieces[i])) ? text : write(true);
   }
   const writeLine = l => prefix(l.tag, l.depth) + writeParts(l.parts);
+  const flat = line => parseLine(line).parts.map(p => p.text || '').join('');
+  /** Where a caret belongs after someone else changed the text, so that it stays with the words it was at. */
+  function moveCaret(before, after, { line, offset }) {
+    const a = before.split('\n'), b = after.split('\n'), shared = (x, y, max) => { let n = 0; while (n < max && x(n) === y(n)) n++; return n; };
+    const top = shared(i => a[i], i => b[i], Math.min(a.length, b.length));
+    const end = shared(i => a[a.length - 1 - i], i => b[b.length - 1 - i], Math.min(a.length, b.length) - top);
+    if (line < top) return { line, offset };
+    if (line >= a.length - end) return { line: line + b.length - a.length, offset };
+    if (a.length !== b.length || line >= b.length) {
+      // The caret's own line may only have moved inside the changed part.
+      const moved = b.slice(top, b.length - end).indexOf(a[line]);
+      return moved < 0 ? { line: Math.min(line, b.length - 1), offset } : { line: top + moved, offset };
+    }
+    const x = flat(a[line]), y = flat(b[line]), start = shared(i => x[i], i => y[i], Math.min(x.length, y.length));
+    const tail = shared(i => x[x.length - 1 - i], i => y[y.length - 1 - i], Math.min(x.length, y.length) - start);
+    return { line, offset: offset <= start ? offset : offset >= x.length - tail ? offset + y.length - x.length : Math.min(offset, y.length - tail) };
+  }
   /** A line as plain words, for the list of notes. */
   const plain = line => parseLine(line).parts.map(p => (p.ref ? p.alt || 'Image' : p.text)).join('').trim();
 
@@ -104,7 +143,15 @@
       return img;
     }
     let node = document.createTextNode(p.text);
-    for (const [k, tag] of [['italic', 'i'], ['bold', 'b'], ['font', 'font']]) if (p[k]) { const n = document.createElement(tag); if (k === 'font') n.setAttribute('face', COMIC); n.append(node); node = n; }
+    for (const [k, tag] of [['italic', 'i'], ['bold', 'b'], ['color', 'font'], ['font', 'font'], ['high', 'span']]) {
+      if (!p[k]) continue;
+      const n = document.createElement(tag);
+      if (k === 'color') n.setAttribute('color', p.color === 'rainbow' ? RAINBOW : p.color);
+      if (k === 'font') n.setAttribute('face', COMIC);
+      if (k === 'high') n.style.backgroundColor = highlightCss(p.high);
+      n.append(node);
+      node = n;
+    }
     return node;
   }
   function inlines(list) {
@@ -143,6 +190,10 @@
     if (css.fontStyle) out.italic = css.fontStyle === 'italic';
     const family = css.fontFamily || (c.nodeName === 'FONT' && c.getAttribute('face'));
     if (family) { if (/comic sans/i.test(family)) out.font = true; else delete out.font; }
+    const color = hexOf(css.color || (c.nodeName === 'FONT' && c.getAttribute('color'))), high = c.nodeName === 'MARK' ? undefined : hexOf(css.backgroundColor);
+    // The page's own black and white are no colour either, or a note would be unreadable on a dark or light screen.
+    if (color === null || [PLAIN, '#000000', '#191919', '#efefef', '#ffffff'].includes(color)) delete out.color; else if (color) out.color = color === RAINBOW ? 'rainbow' : color;
+    if (high === null || ['#191919', '#ffffff'].includes(high)) delete out.high; else if (high) out.high = high;
     if (c.nodeName === 'MARK' && cleanNote(c.dataset.note)) out.note = cleanNote(c.dataset.note);
     return out;
   }
@@ -217,7 +268,7 @@
     editor.contentEditable = 'true';
     run('defaultParagraphSeparator', 'p'); run('styleWithCSS', false);
 
-    const lineNodes = () => [...editor.querySelectorAll('p, li, h1, h2, h3')];
+    const lineNodes = () => [...editor.querySelectorAll('p, li, h1, h2, h3')].filter(n => !n.querySelector('p, li, h1, h2, h3'));
     function caret() {
       const s = getSelection();
       if (!s.rangeCount || !editor.contains(s.anchorNode)) return null;
@@ -228,18 +279,35 @@
       return { line: before.length - 1, offset: parseLine(before[before.length - 1]).parts.reduce((n, p) => n + (p.text || '').length, 0) };
     }
     function setCaret({ line, offset }) {
+      const point = pointAt(line, offset);
+      if (point) getSelection().collapse(...point);
+    }
+    function pointAt(line, offset) {
       const nodes = lineNodes(), n = nodes[Math.min(line, nodes.length - 1)];
+      if (!n) return null;
       const texts = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
       let t, last = null;
       while ((t = texts.nextNode())) { last = t; if (offset <= t.length) break; offset -= t.length; }
-      getSelection().collapse(last || n, last ? Math.min(offset, last.length) : 0);
+      return [last || n, last ? Math.min(offset, last.length) : 0];
     }
+    editor.caret = caret;
+    /** Where on the screen a place in the text is. */
+    editor.pointRect = (line, offset) => {
+      const point = pointAt(line, offset);
+      if (!point) return null;
+      const r = document.createRange();
+      r.setStart(...point);
+      const rects = r.getClientRects(), rect = rects[rects.length - 1];
+      if (rect?.height) return rect;
+      const n = point[0].nodeType === 1 ? point[0] : point[0].parentElement, b = n.getBoundingClientRect(); // an empty line
+      return { left: b.left, top: b.top, bottom: Math.min(b.bottom, b.top + 28) };
+    };
     Object.defineProperty(editor, 'value', {
       get: () => read(editor),
       set: text => { version++; editor.replaceChildren(build(text)); blank(); },
     });
     /** A new text from elsewhere, with the caret left about where it was. */
-    editor.refresh = text => { const at = document.activeElement === editor && caret(); editor.value = text; if (at) setCaret(at); };
+    editor.refresh = text => { const at = document.activeElement === editor && caret(), before = at && read(editor); editor.value = text; if (at) setCaret(moveCaret(before, text, at)); };
 
     // ---------- commands ----------
     function block() {
@@ -336,7 +404,7 @@
       // Copying from a web page can offer both a picture of the text and the text.
       if (images(data).length && !text) return insertImages(images(data));
       if (!text) return;
-      if (!text.includes('\n') && parts(text).every(p => p.ref === undefined && !p.bold && !p.italic && !p.font && !p.note)) return run('insertText', text);
+      if (!text.includes('\n') && parts(text).every(p => p.ref === undefined && !p.bold && !p.italic && !p.font && !p.note && !paint(p))) return run('insertText', text);
       const holder = document.createElement('div');
       if (text.includes('\n')) holder.append(build(text)); else holder.append(...inlines(parts(text)));
       run('insertHTML', holder.innerHTML); // only nodes made by build() and inline()
@@ -357,7 +425,7 @@
     });
   }
 
-  const api = { parseLine, writeLine, plain, read, cleanNote, NOTE_MAX, attach };
+  const api = { parseLine, writeLine, plain, read, moveCaret, cleanNote, NOTE_MAX, RAINBOW, PLAIN, highlightCss, attach };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Rich = api;
 })(typeof window !== 'undefined' ? window : globalThis);

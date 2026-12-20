@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest } from '../src/auth.js';
+import { Room } from '../src/room.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -34,7 +35,23 @@ function bucket() {
   const files = new Map();
   return { files, put: async (k, v) => { files.set(k, new Uint8Array(v)); }, get: async k => (files.has(k) ? { body: files.get(k) } : null), delete: async keys => { for (const k of [keys].flat()) files.delete(k); } };
 }
-export const environment = () => ({ DB: database(), ASSETS: assets, PHOTOS: bucket() });
+// Live connections, as Cloudflare has them: a pair of ends, and a reply with status 101, which node does not allow.
+globalThis.WebSocketPair = class {
+  constructor() {
+    const client = { queue: [], receive: null, take(f) { this.receive = f; for (const t of this.queue.splice(0)) f(t); } };
+    let kept = null;
+    const server = { send: t => (client.receive ? client.receive(t) : client.queue.push(t)), close: () => {}, serializeAttachment: v => { kept = structuredClone(v); }, deserializeAttachment: () => structuredClone(kept) };
+    client.server = server; this[0] = client; this[1] = server;
+  }
+};
+globalThis.Response = class extends Response {
+  constructor(body, init) { if (init?.status === 101) { super(null); this.webSocket = init.webSocket; } else super(body, init); }
+};
+function rooms() {
+  const open = new Set(), room = new Room({ acceptWebSocket: s => open.add(s), getWebSockets: () => [...open] });
+  return { getByName: () => ({ fetch: async r => room.fetch(r) }), say: (client, text) => room.webSocketMessage(client.server, text), leave: client => { open.delete(client.server); room.webSocketClose(client.server); } };
+}
+export const environment = () => ({ DB: database(), ASSETS: assets, PHOTOS: bucket(), ROOM: rooms() });
 /** Puts an invite in the database and returns its code. */
 export async function invite(env, { owner = 0, uses = 1, expires = Date.now() + 60_000 } = {}) {
   const code = randomBytes(32).toString('hex');

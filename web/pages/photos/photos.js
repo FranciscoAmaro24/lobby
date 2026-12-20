@@ -139,6 +139,7 @@
   document.addEventListener('drop', e => { e.preventDefault(); add([...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))); });
   window.addEventListener('beforeunload', e => { if (adding) e.preventDefault(); });
   window.addEventListener('hashchange', render);
-  window.addEventListener('focus', () => { if (!open && !adding) load().catch(problem); });
+  let at = Date.now();
+  window.addEventListener('focus', () => { if (!open && !adding && Date.now() - at > 30_000) { at = Date.now(); load().catch(problem); } });
   load().catch(problem);
 })();

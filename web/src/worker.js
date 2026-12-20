@@ -5,6 +5,7 @@ import { HEADERS, Problem, reply } from './http.js';
 import { images } from './images.js';
 import { larp, scoreOf } from './larp.js';
 import { photos } from './photos.js';
+export { Room } from './room.js';
 
 const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
 // The same rule as notebook/server.py.
@@ -70,12 +71,25 @@ async function progress(request, db, user, key) {
   const { meta } = base === 0
     ? await db.prepare('INSERT INTO progress (user_id, key, value, version, updated, score) VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, key, text, Date.now(), score).run()
     : await db.prepare('UPDATE progress SET value = ?, version = version + 1, updated = ?, score = ? WHERE user_id = ? AND key = ? AND version = ?').bind(text, Date.now(), score, user.id, key, base).run();
-  return meta.changes ? reply({ version: base + 1 }) : reply(await read(), 409);
+  return meta.changes ? reply({ version: base + 1, ...(score === null || score === undefined ? {} : { score }) }) : reply(await read(), 409);
 }
 
 // ---------- notes, shared by everyone ----------
 const NOTES = 'SELECT n.id, n.body, n.updated, u.username AS by FROM notes n LEFT JOIN users u ON u.id = coalesce(n.updated_by, n.user_id) WHERE n.deleted_at IS NULL';
-async function notes(request, db, user, id) {
+const MAX_PUSH = 200_000;
+/** Tells every open notebook. A note that saved is saved, so trouble here is only logged. */
+async function tell(env, ctx, data) {
+  const text = data.note && size(data.note.body) > MAX_PUSH ? '{"changed":true}' : JSON.stringify(data);
+  const done = env.ROOM.getByName('notebook').fetch(new Request('https://room/tell', { method: 'POST', body: text })).catch(e => console.error(e));
+  if (ctx) ctx.waitUntil(done); else await done;
+}
+/** The live connection (room.js). Browsers let any website try this, so it asks where the page is from. */
+function room(request, url, env, user) {
+  if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new Problem(426, 'this address is for live connections');
+  if (request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
+  return env.ROOM.getByName('notebook').fetch(new Request('https://room/join', { headers: { Upgrade: 'websocket', 'X-User': encodeURIComponent(user.username) } }));
+}
+async function notes(request, db, user, id, changed) {
   if (id === null) {
     if (request.method === 'GET') {
       const { results } = await db.prepare(`${NOTES} ORDER BY n.updated DESC`).all();
@@ -90,6 +104,7 @@ async function notes(request, db, user, id) {
   if (!NOTE_ID.test(id)) throw new Problem(400, 'bad note id');
   if (request.method === 'DELETE') {
     const { meta } = await db.prepare('UPDATE notes SET deleted_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), user.id, id).run();
+    if (meta.changes) await changed({ deleted: id, by: user.username });
     return reply({ deleted: meta.changes > 0 }, meta.changes ? 200 : 404);
   }
   if (request.method !== 'PUT') throw new Problem(405, 'not allowed');
@@ -102,12 +117,16 @@ async function notes(request, db, user, id) {
     ? await db.prepare(`INSERT INTO notes (user_id, updated_by, id, body, updated) VALUES (?1, ?1, ?2, ?3, ?4)
         ON CONFLICT (id) DO UPDATE SET body = ?3, updated = ?4, updated_by = ?1, deleted_at = NULL WHERE deleted_at IS NOT NULL`).bind(user.id, id, text, now).run()
     : await db.prepare('UPDATE notes SET body = ?, updated = ?, updated_by = ? WHERE id = ? AND updated = ? AND deleted_at IS NULL').bind(text, now, user.id, id, from).run();
-  if (meta.changes) return reply({ conflict: false, note: { id, body: text, updated: now * NS, by: user.username } });
+  if (meta.changes) {
+    const note = { id, body: text, updated: now * NS, by: user.username };
+    await changed({ note });
+    return reply({ conflict: false, note });
+  }
   const current = await db.prepare(`${NOTES} AND n.id = ?`).bind(id).first();
   return reply({ conflict: true, note: current && { ...current, updated: current.updated * NS } }, 409);
 }
 
-async function api(request, url, env) {
+async function api(request, url, env, ctx) {
   const db = env.DB;
   const { method } = request, [, , area, raw, extra] = url.pathname.split('/');
   // Browsers always send Origin with these, so another website cannot write using your sign-in.
@@ -131,6 +150,7 @@ async function api(request, url, env) {
     case 'POST password': return auth.changePassword(request, db, user, await body(request));
     case 'POST username': return auth.rename(request, db, user, await body(request));
     case 'POST links': return auth.makeLink(db, user, await body(request));
+    case 'GET room': return room(request, url, env, user);
     case 'GET larp': return larp(db, user);
     case 'GET people': return auth.people(db, user);
   }
@@ -138,16 +158,16 @@ async function api(request, url, env) {
   if (area === 'progress' && id !== null) return progress(request, db, user, id);
   if (area === 'images') return images(request, db, user, id);
   if (area === 'photos') return photos(request, db, env.PHOTOS, user, id);
-  if (area === 'notes') return notes(request, db, user, id);
+  if (area === 'notes') return notes(request, db, user, id, data => tell(env, ctx, data));
   throw new Problem(404, 'not found');
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url), isApi = url.pathname.startsWith('/api/');
     const refuse = (status, text) => (isApi ? reply({ error: text }, status) : page(text, status));
     try {
-      if (isApi) return await api(request, url, env);
+      if (isApi) return await api(request, url, env, ctx);
       if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'not allowed');
       if (!PUBLIC.has(url.pathname) && !await auth.currentUser(request, env.DB)) {
         const next = url.pathname === '/' ? '' : `?next=${encodeURIComponent(url.pathname)}`;
@@ -156,7 +176,9 @@ export default {
       const asset = await env.ASSETS.fetch(request);
       const out = new Response(asset.body, asset);
       for (const [k, v] of Object.entries(HEADERS)) out.headers.set(k, v);
-      out.headers.set('Cache-Control', 'private, no-cache');
+      // An address with ?v= changes with the file (build.mjs), so the browser need not ask again. A week, not forever, in case
+      // one was fetched in the middle of a deploy.
+      out.headers.set('Cache-Control', asset.ok && url.searchParams.has('v') ? 'private, max-age=604800, immutable' : 'private, no-cache');
       return out;
     } catch (e) {
       if (e instanceof Problem) return refuse(e.status, e.message);

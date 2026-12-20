@@ -55,6 +55,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #editor li[data-depth="3"] { margin-left: 72px; list-style-type: "–  "; }
 #editor b, #editor strong { font-weight: 700; }
 #comic, #editor font[face="Comic Sans MS"] { font-family: "Comic Sans MS", "Comic Sans", "Chalkboard SE", "Comic Neue", cursive; }
+::highlight(link) { color: var(--accent); text-decoration: underline; }
+#editor.on-link { cursor: pointer; }
 #editor mark { background: none; color: inherit; border-bottom: 2px dotted var(--accent); cursor: help; }
 #hint, #comment-box { position: fixed; z-index: 2; max-width: min(340px, calc(100vw - 16px)); background: var(--bg); border: 1px solid var(--soft); padding: 8px 12px; font-size: 15px; overflow-wrap: anywhere; }
 #hint { pointer-events: none; }
@@ -88,3 +90,22 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   body:has(#keys:not([hidden])) #tools button { flex: none; }
   body:has(#keys:not([hidden])) #editor { min-height: 0; padding-bottom: 16px; }
 }
+#editor { caret-color: var(--ink); }
+/* See RAINBOW and PLAIN in rich.js. Browsers write a colour as an attribute or as a style. */
+#editor :is(font[color="#010203"], [style*="color: rgb(1, 2, 3)"]), #palette .rainbow {
+  background-image: linear-gradient(90deg, #d93636, #d9821f, #a89a00, #1f9a45, #1f78d1, #8a52d6, #d0408f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#editor :is(font[color="#010101"], [style*="color: rgb(1, 1, 1)"]) { color: var(--ink); }
+#palette { position: fixed; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: min(420px, calc(100vw - 16px)); padding: 10px; background: var(--bg); border: 1px solid var(--soft); font-size: 14px; }
+#palette button { padding: 3px 10px; font-size: 14px; }
+#palette .swatch { width: 30px; height: 30px; padding: 0; }
+#palette .rainbow { font-weight: 600; }
+#palette label { display: inline-flex; align-items: center; gap: 6px; color: var(--soft); }
+#palette input { width: 30px; height: 30px; padding: 0; border: 1px solid var(--line); background: none; }
+.bar .end { flex: none; display: flex; gap: 8px; }
+#here:not(:empty) { margin-left: 12px; font-size: 14px; color: var(--accent); }
+#list .here { color: var(--accent); }
+#restore { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cursors { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.cursor { position: absolute; width: 2px; margin-left: -1px; }
+.cursor span { position: absolute; left: 0; bottom: 100%; padding: 0 5px; color: #fff; font-size: 12px; line-height: 17px; white-space: nowrap; }
+.cursor span.below { bottom: auto; top: 100%; }

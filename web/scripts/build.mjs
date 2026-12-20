@@ -1,7 +1,8 @@
 /** Puts the site in dist/: the pages here, plus each app with lobby.js in charge of starting its scripts. */
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { APPS, KEYS } from '../src/apps.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist');
@@ -27,5 +28,16 @@ for (const app of APPS) {
   html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="/lobby.css">\n</head>', app.id);
   html = replaceOnce(html, '</body>', `<script src="/merge.js"></script>\n<script src="/lobby.js" data-keys="${app.keys.join(' ')}" data-all="${KEYS.join(' ')}" data-larp="${app.score ? app.id : ''}" data-scripts="${scripts.join(' ')}"></script>\n</body>`, app.id);
   writeFileSync(file, html);
+}
+// Scripts and styles get ?v=<hash of the file>, so browsers can keep them until they change (see worker.js).
+const stamp = (folder, ref) => {
+  const file = ref.startsWith('/') ? join(dist, ref) : join(folder, ref);
+  return `${ref}?v=${createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12)}`;
+};
+for (const name of readdirSync(dist, { recursive: true }).filter(n => n.endsWith('.html'))) {
+  const file = join(dist, name), folder = dirname(file);
+  writeFileSync(file, readFileSync(file, 'utf8')
+    .replace(/\b(src|href)="([^":?]+\.(?:js|css))"/g, (_, attribute, ref) => `${attribute}="${stamp(folder, ref)}"`)
+    .replace(/data-scripts="([^"]*)"/g, (_, list) => `data-scripts="${list.split(' ').filter(Boolean).map(ref => stamp(folder, ref)).join(' ')}"`));
 }
 console.log(`Built ${APPS.length} apps in dist/`);

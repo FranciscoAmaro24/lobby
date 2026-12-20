@@ -252,6 +252,37 @@ test('the photo showcase', async () => {
   assert.equal(env.PHOTOS.files.size, 0); assert.deepEqual((await a('GET', '/api/photos')).data.photos, []);
 });
 
+test('only files with a version in their address are kept by the browser', async () => {
+  const env = environment(), a = await member(env, 'amy'), cache = async p => (await a('GET', p)).headers.get('Cache-Control');
+  const page = (await a('GET', '/notebook/')).text, [src] = /\/lobby\.js\?v=[0-9a-f]{12}/.exec(page);
+  assert.match(page, /data-scripts="rich\.js\?v=[0-9a-f]{12} /); assert.match(await cache(src), /^private, max-age=\d+, immutable$/);
+  for (const p of ['/', '/notebook/', '/lobby.js', '/nothing.js?v=1']) assert.equal(await cache(p), 'private, no-cache', p);
+  assert.equal((await client(env)('GET', src)).status, 302);
+});
+
+test('who is in the notebook', async () => {
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const join = (who, headers = {}) => worker.fetch(new Request(`${SITE}/api/room`, { headers: { Upgrade: 'websocket', Origin: SITE, ...(who.cookie ? { Cookie: who.cookie } : {}), ...headers } }), env);
+  assert.equal((await join(client(env))).status, 401); assert.equal((await join(a, { Origin: 'https://evil.example' })).status, 403); assert.equal((await join(a, { Upgrade: '' })).status, 426);
+  const listen = async who => { const heard = [], socket = (await join(who)).webSocket; socket.take(t => heard.push(JSON.parse(t))); return { socket, heard, last: () => heard.at(-1), people: () => heard.filter(h => h.people).at(-1).people.map(p => [p.name, p.note, p.typing]) }; };
+  const x = await listen(a), y = await listen(b);
+  assert.equal(x.heard[0].you.name, 'amy'); assert.deepEqual(x.people(), [['amy', null, false], ['bob', null, false]]);
+  env.ROOM.say(y.socket, '{"note":"n1","typing":true}'); assert.deepEqual(x.people()[1], ['bob', 'n1', true]);
+  const count = x.heard.length;
+  for (const bad of ['{"note":"n1","typing":true}', 'x', 'null', '5', `{"note":"${'n'.repeat(400)}"}`]) env.ROOM.say(y.socket, bad);
+  assert.equal(x.heard.length, count);
+  env.ROOM.say(x.socket, '{"note":"n1"}'); const before = y.heard.length;
+  env.ROOM.say(x.socket, '{"note":"n1","at":[2,5]}'); assert.deepEqual(y.last(), { cursor: { tab: x.heard[0].you.tab, at: [2, 5] } }); assert.equal(y.heard.length, before + 1);
+  env.ROOM.say(x.socket, '{"note":"n1","at":["<b>",5]}'); assert.equal(y.last().cursor.at, null);
+  const z = await listen(a), quiet = z.heard.length; env.ROOM.say(x.socket, '{"note":"n1","at":[1,1]}'); assert.equal(z.heard.length, quiet); env.ROOM.leave(z.socket);
+  env.ROOM.say(y.socket, '{"note":"../x","typing":true,"name":"amy"}'); assert.deepEqual(x.people()[1], ['bob', null, false]);
+  const { note } = (await a('PUT', '/api/notes/n1', { body: 'hi', base: null })).data; assert.deepEqual(y.last(), { note });
+  await a('PUT', '/api/notes/n1', { body: 'x'.repeat(300_000), base: note.updated }); assert.deepEqual(y.last(), { changed: true });
+  await b('DELETE', '/api/notes/n1'); assert.deepEqual(x.last(), { deleted: 'n1', by: 'bob' });
+  env.ROOM.leave(y.socket); assert.deepEqual(x.people(), [['amy', 'n1', false]]);
+  for (let i = 0; i < 9; i++) assert.ok((await join(a)).webSocket); assert.equal((await join(a)).status, 429);
+});
+
 test('people cannot reach each other', async () => {
   const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
   const [ia, ib] = [(await a('GET', '/api/me')).data.id, (await b('GET', '/api/me')).data.id];

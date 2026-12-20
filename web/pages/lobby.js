@@ -16,17 +16,23 @@
   (document.querySelector('aside') || document.body).prepend(bar);
   /** Your place in this app, linking to the leaderboard. */
   const meter = document.createElement('a');
+  let board = null;
+  /** Read once when the app opens; after that each save answers with the new score, so nothing more is asked. */
   async function showMeter() {
     if (!larp) return;
-    meter.href = `/larp/#${larp}`;
-    if (!meter.isConnected) { meter.textContent = 'Larp meter'; bar.append(meter); }
+    meter.href = `/larp/#${larp}`; meter.textContent = 'Larp meter';
+    bar.append(meter);
     try {
       const { status, data } = await api('GET', '/api/larp');
-      if (status !== 200) return;
-      const done = p => p.done[larp], me = data.people.find(p => p.me), of = data.apps.find(a => a.id === larp).of;
-      const place = 1 + data.people.filter(p => done(p) > done(me)).length;
-      meter.textContent = `Larp meter: ${Math.floor(100 * done(me) / of)}%${data.people.length > 1 ? `, place ${place} of ${data.people.length}` : ''}`;
+      if (status === 200) { board = data; drawMeter(); }
     } catch { /* the link still works */ }
+  }
+  function drawMeter(score) {
+    const me = board?.people.find(p => p.me);
+    if (!me) return;
+    if (score !== undefined) me.done[larp] = score;
+    const done = p => p.done[larp], of = board.apps.find(a => a.id === larp).of, place = 1 + board.people.filter(p => done(p) > done(me)).length;
+    meter.textContent = `Larp meter: ${Math.floor(100 * done(me) / of)}%${board.people.length > 1 ? `, place ${place} of ${board.people.length}` : ''}`;
   }
   const say = text => { note.textContent = text; };
 
@@ -36,16 +42,18 @@
       body: data && JSON.stringify(data), ...extra });
     return { status: r.status, data: await r.json().catch(() => ({})) };
   }
-  const state = Object.fromEntries(KEYS.map(k => [k, { base: 0, writes: 0, theirs: null, timer: null, sending: false, wait: 5000, ready: false }]));
+  const state = Object.fromEntries(KEYS.map(k => [k, { base: 0, writes: 0, theirs: null, timer: null, sending: false, wait: 5000, ready: false, sent: 0 }]));
   const setBase = (k, v) => { state[k].base = v; put(BASE + k, String(v)); };
   /** What to send: this page's copy, joined with anything another device saved while this page was open. */
   const outgoing = k => window.LobbyMerge.merge(k, parse(store.getItem(k)), state[k].theirs);
 
+  const GAP = 15_000;
   function later(k, ms) { clearTimeout(state[k].timer); state[k].timer = setTimeout(() => send(k), ms); }
   async function send(k) {
     const s = state[k];
     if (!s.ready || s.sending || !store.getItem(DIRTY + k)) return;
     s.sending = true;
+    s.sent = Date.now();
     clearTimeout(s.timer);
     const writes = s.writes;
     try {
@@ -53,7 +61,7 @@
       if (status === 200) {
         setBase(k, data.version);
         s.wait = 5000;
-        if (s.writes === writes) { store.removeItem(DIRTY + k); say(''); showMeter(); } else later(k, 300);
+        if (s.writes === writes) { store.removeItem(DIRTY + k); say(''); drawMeter(data.score); } else later(k, GAP);
       } else if (status === 409) {
         s.theirs = window.LobbyMerge.merge(k, data.value, s.theirs);
         setBase(k, data.version);
@@ -74,8 +82,11 @@
     if (this !== store || !KEYS.includes(k)) return;
     state[k].writes++;
     put(DIRTY + k, '1');
-    later(k, 800);
+    // Soon after a quiet time; during practice, at most one request every GAP.
+    later(k, Math.max(800, state[k].sent + GAP - Date.now()));
   };
+  // Leaving for another tab or app may be the last thing this page notices.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) KEYS.forEach(send); });
   window.addEventListener('online', () => KEYS.forEach(send));
   window.addEventListener('pagehide', () => {
     for (const k of KEYS) {

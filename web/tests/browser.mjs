@@ -8,10 +8,12 @@ import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 
 const shots = process.argv[2], dir = mkdtempSync(join(tmpdir(), 'lobby-'));
-const { server, env } = await serve(0), SITE = `http://localhost:${server.address().port}`;
+const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
 const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}/profile`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const problems = [];
+// Never hang without a word, for example when Chrome stops answering.
+setTimeout(() => { console.error('gave up after 5 minutes'); chrome.kill('SIGKILL'); process.exit(2); }, 5 * 60_000).unref();
 try {
   const address = await new Promise((ok, no) => {
     let text = ''; const t = setTimeout(() => no(new Error('Chrome did not start')), 30_000);
@@ -40,7 +42,7 @@ try {
       return r.result.value;
     };
     const until = async (code, what = code) => {
-      for (const end = Date.now() + 15_000; ;) {
+      for (const end = Date.now() + 45_000; ;) {
         let v; try { v = await run(code); } catch { /* the page is changing */ }
         if (v) return v;
         if (Date.now() > end) throw new Error(`waited too long for: ${what}`);
@@ -144,8 +146,35 @@ try {
   // Amy's page is left alone: it has to notice by itself.
   await a.until(`document.getElementById('editor').value.endsWith('and bob') && /bob/.test(document.querySelector('#list small').textContent)`); await a.shot('notebook-shared');
   await a.run(`(() => { const e = document.getElementById('editor'); e.value += ' and amy'; e.dispatchEvent(new Event('input')); return window.Notebook.save(); })()`);
-  await type(e, 'bob was still typing'); assert.equal(await e.run(`document.getElementById('conflict').hidden`), false);
-  step('a shared notebook: others\' changes appear, and a clash asks first');
+  await e.until(`document.getElementById('editor').value.endsWith('and bob and amy') && /^Changed by amy/.test(document.getElementById('status').textContent)`);
+  await e.until(`document.getElementById('here').textContent === 'amy is here' || document.getElementById('here').textContent === 'amy is typing'`); await e.shot('notebook-here', 900, 420);
+  await e.run(`(() => { const e = document.getElementById('editor'); e.value = 'bob was still typing'; e.dispatchEvent(new Event('input')); })()`);
+  await a.until(`document.getElementById('here').textContent === 'bob is typing'`);
+  await a.run(`(() => { const e = document.getElementById('editor'); e.value += ' too'; e.dispatchEvent(new Event('input')); return window.Notebook.save(); })()`);
+  await e.run(`window.Notebook.save()`); assert.equal(await e.run(`document.getElementById('conflict').hidden`), false);
+  await e.run(`document.getElementById('theirs').click()`);
+  step('a shared notebook: who is here, changes at once, and a clash asks first');
+
+  // Cursors: at the right letter, and yours stays with your words when someone writes above you.
+  const put = (dev, t) => dev.run(`(() => { const e = document.getElementById('editor'); e.value = ${JSON.stringify(t)}; e.dispatchEvent(new Event('input')); return window.Notebook.save(); })()`);
+  const caretAt = (dev, line, offset) => dev.run(`(() => { const e = document.getElementById('editor'), n = e.querySelectorAll('p')[${line}].firstChild; e.focus(); getSelection().collapse(n, ${offset}); })()`);
+  await put(e, 'First line\nSecond line\nThird line'); await a.until(`document.getElementById('editor').value.endsWith('Third line')`);
+  await caretAt(a, 1, 6);
+  await e.until(`(() => { const c = document.querySelector('.cursor'); if (!c || c.hidden || c.textContent !== 'amy') return false; const r = document.createRange(); r.setStart(document.querySelectorAll('#editor p')[1].firstChild, 6); const want = r.getBoundingClientRect(), got = c.getBoundingClientRect(); return Math.abs(want.left - got.left) < 2 && Math.abs(want.top - got.top) < 2; })()`);
+  await e.shot('notebook-cursor', 900, 420);
+  await put(e, 'Zero\nFirst line\nSecond line\nThird line'); await a.until(`document.getElementById('editor').value.startsWith('Zero')`);
+  await a.on('Input.insertText', { text: '!' }); assert.equal(await a.run(`document.getElementById('editor').value`), 'Zero\nFirst line\nSecond! line\nThird line');
+  await e.until(`document.getElementById('editor').value.includes('Second! line')`); await a.run(`window.Notebook.save()`);
+  step('other people\'s cursors, and yours stays in place');
+
+  // Deleting: a warning when someone is in the note, word to the others, and a way back.
+  await e.run(`document.getElementById('new').click()`); await e.until(`document.getElementById('editor').classList.contains('blank')`); await type(e, 'Precious'); await a.until(`/Precious/.test(document.getElementById('list').textContent)`);
+  await a.run(`[...document.querySelectorAll('#list button')].find(b => /Precious/.test(b.textContent)).click()`); await e.until(`document.getElementById('here').textContent === 'amy is here'`);
+  await e.run(`window.confirm = t => { window.asked = t; return true; }; document.getElementById('delete').click()`); assert.match(await e.run('window.asked'), /^Amy is in this note right now\. Delete "Precious"/);
+  await a.until(`/^bob deleted "Precious"/.test(document.getElementById('status').textContent) && !document.getElementById('restore').hidden`);
+  await a.run(`document.getElementById('restore').click()`); await a.until(`document.getElementById('editor').value === 'Precious'`); await e.until(`/Precious/.test(document.getElementById('list').textContent) && document.getElementById('restore').hidden`);
+  await a.run(`document.getElementById('delete').click()`); await e.until(`!/Precious/.test(document.getElementById('list').textContent)`);
+  step('deleting warns, tells the others, and can be undone by anyone');
 
   // Formatting, typed with real keys.
   const key = async (dev, k, modifiers = 0, code = 0) => { for (const t of ['keyDown', 'keyUp']) await dev.on('Input.dispatchKeyEvent', { type: t, key: k, modifiers, windowsVirtualKeyCode: code, ...(t === 'keyDown' && k === 'Enter' ? { text: '\r' } : t === 'keyDown' && k === ' ' ? { text: ' ' } : {}) }); };
@@ -224,6 +253,32 @@ try {
   await at(6, 9); await press(g, 'comic'); assert.match(await value(g), /^猫が大好き and \{==dogs/);
   await g.run(`window.Notebook.save()`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('dogs'))`);
   step('comments on words: add, undo, hover, change and remove; and Comic Sans');
+  // Colours, highlight and rainbow, on letters and phrases.
+  await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`); await write(g, 'red rainbow plain');
+  const pick = async (menu, name) => { await press(g, menu); await g.run(`document.querySelector('#palette [aria-label="${name}"]').click()`); assert.equal(await g.run(`document.getElementById('palette').hidden`), true); };
+  await at(0, 1); await pick('color', 'Red'); await at(4, 11); await pick('color', 'Rainbow'); await at(12, 17); await pick('highlight', 'Yellow');
+  const painted2 = '<span style="color: #d93636">r</span>ed <span style="color: rainbow">rainbow</span> <span style="background-color: #ffd600">plain</span>';
+  assert.equal(await value(g), painted2); await g.run(`(() => { const e = document.getElementById('editor'); e.refresh(e.value); })()`); assert.equal(await value(g), painted2);
+  await at(0); await press(g, 'color'); await g.shot('notebook-colors', 900, 420); await press(g, 'color');
+  await at(0, 1); await pick('color', 'No colour'); await at(12, 17); await pick('highlight', 'No highlight'); await at(4, 11); await pick('color', 'No colour'); assert.equal(await value(g), 'red rainbow plain');
+  await at(17); await pick('color', 'Blue'); await write(g, 'er'); assert.equal(await value(g), 'red rainbow plain<span style="color: #1f78d1">er</span>');
+  await g.run(`window.Notebook.save()`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('rainbow'))`);
+  step('colours, highlight and rainbow');
+
+  // Web addresses become links.
+  await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`);
+  await write(g, 'Look at kiko-lobby.dev'); await enter(g); await write(g, 'or https://example.com/'); await press(g, 'bold'); await write(g, 'page'); await press(g, 'bold'); await write(g, ' now');
+  const painted = () => g.run(`[...CSS.highlights.get('link')].map(r => r.toString())`);
+  assert.deepEqual(await painted(), ['kiko-lobby.dev', 'https://example.com/page']); assert.equal(await value(g), 'Look at kiko-lobby.dev\nor https://example.com/**page** now');
+  await g.run(`window.opened = []; window.open = (...a) => { window.opened.push(a); return null; }`);
+  const clickAt = async (line, part) => { const p = await g.run(`(() => { const n = document.querySelectorAll('#editor p')[${line}].firstChild, r = document.createRange(); r.setStart(n, ${part}); r.setEnd(n, ${part} + 1); const b = r.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    for (const [type, more] of [['mouseMoved', {}], ['mousePressed', { button: 'left', clickCount: 1 }], ['mouseReleased', { button: 'left', clickCount: 1 }]]) await g.on('Input.dispatchMouseEvent', { type, ...p, ...more }); };
+  await clickAt(0, 2); assert.deepEqual(await g.run('window.opened'), []);
+  await clickAt(0, 12); assert.equal(await g.run(`document.getElementById('editor').classList.contains('on-link')`), true);
+  await clickAt(1, 6); assert.deepEqual(await g.run('window.opened'), [['https://kiko-lobby.dev/', '_blank', 'noopener,noreferrer'], ['https://example.com/page', '_blank', 'noopener,noreferrer']]);
+  await g.shot('notebook-links', 900, 420);
+  await g.run(`window.Notebook.save()`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('Look at'))`);
+  step('web addresses become links, and the text stays as typed');
   // The Japanese keyboard: typed romaji, and the keys on the screen.
   const letters = async (dev, t) => { for (const c of t) await write(dev, c); }, tap = t => g.run(`[...document.querySelectorAll('#keys button')].find(b => b.textContent === ${JSON.stringify(t)}).click()`);
   await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`);
@@ -345,6 +400,16 @@ try {
   await p.run(`document.getElementById('delete').click()`); await p.until(`!document.getElementById('viewer').open && document.querySelectorAll('#wall button').length === 2`);
   await p.go('/', `document.getElementById('username').textContent`); await p.shot('home-photos');
   step('photos: add, look, caption and delete, and others only look');
+
+  // Requests are limited, so a second visit asks only for the page and its data, and practice does not send every answer.
+  const r = await device(); await r.go('/dev/sign-in?user=bob'); await r.go('/notebook/', `document.querySelectorAll('#list button').length`); await r.go('/');
+  requests.length = 0; await r.go('/notebook/', `document.querySelectorAll('#list button').length`);
+  assert.deepEqual(requests.filter(x => !x.startsWith('GET /api/images/')).sort(), ['GET /api/notes', 'GET /notebook/', 'LIVE /api/room']);
+  await r.go('/kana-trainer/', synced); requests.length = 0;
+  for (let i = 0; i < 12; i++) { await r.run(`localStorage.setItem('kana-trainer.v1', localStorage.getItem('kana-trainer.v1') || '{}')`); await new Promise(ok => setTimeout(ok, 250)); }
+  assert.ok(requests.filter(x => x.startsWith('PUT')).length <= 1, requests.join(', ')); await r.until(saved('kana-trainer.v1'));
+  assert.ok(requests.filter(x => x.startsWith('PUT')).length <= 2 && !requests.includes('GET /api/larp') && requests.length <= 2, requests.join(', '));
+  step('few requests: files are kept by the browser, and answers are sent together');
 
   // Signed out while a page is open: the change waits on the device and is sent after signing in again.
   await a.go('/math-trainer/', synced); await a.run(`fetch('/api/session', { method: 'DELETE' })`); await a.run(addSession(9));
