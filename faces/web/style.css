@@ -55,6 +55,10 @@ main { display: grid; grid-template-columns: 300px 1fr; gap: 40px; padding: 24px
 .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
 .swatches button { width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); }
 .swatches button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.own { display: inline-flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--soft); font-size: 14px; cursor: pointer; }
+.own input { appearance: none; -webkit-appearance: none; width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+.own input::-webkit-color-swatch-wrapper { padding: 0; } .own input::-webkit-color-swatch { border: 0; border-radius: 0; }
+.own input.chosen { outline: 2px solid var(--ink); outline-offset: 2px; }
 .adjust { display: grid; grid-template-columns: 90px 110px 2.5em 110px; justify-content: start; gap: 6px 10px; align-items: center; }
 .adjust span.value { text-align: center; color: var(--soft); font-variant-numeric: tabular-nums; }
 .adjust button { width: 110px; }

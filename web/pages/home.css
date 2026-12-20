@@ -15,7 +15,7 @@ h1 { font-size: 26px; font-weight: 500; margin: 0; }
 #status:empty, #imported:empty { display: none; }
 .error { color: var(--bad); }
 #apps { list-style: none; margin: 0 0 32px; padding: 0; border-top: 1px solid var(--line); }
-#apps a { display: block; padding: 14px 12px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+#apps a { display: flex; align-items: center; gap: 18px; padding: 14px 12px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
 #apps a:hover { background: var(--panel); }
 #apps span { display: block; color: var(--soft); font-size: 14px; }
 summary { cursor: pointer; color: var(--soft); }
@@ -54,3 +54,5 @@ select { font: inherit; }
 #board td:last-child { width: 45%; }
 #apps-nav { display: flex; gap: 20px; margin-top: 16px; }
 #apps-nav [aria-current] { color: var(--ink); }
+.icon { flex: none; width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.icon text { fill: currentColor; stroke: none; font: 300 27px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; }

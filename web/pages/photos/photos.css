@@ -1,0 +1,19 @@
+main { max-width: 1200px; }
+#adding { margin: 20px 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+#people-nav { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-bottom: 16px; }
+#people-nav [aria-current] { color: var(--ink); }
+/* Each photo is as wide as its shape needs, and a row grows to fill the line. */
+#wall { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; --row: 220px; }
+#wall::after { content: ""; flex: 1000 0 0; }
+#wall li { flex: var(--shape) 1 calc(var(--shape) * var(--row)); min-width: 0; }
+#wall button { display: block; width: 100%; padding: 0; border: 0; aspect-ratio: var(--shape); background: var(--panel); }
+#wall img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 560px) { #wall { --row: 120px; gap: 4px; } }
+#viewer { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); }
+#viewer[open] { display: flex; flex-direction: column; }
+#large { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+#about { padding: 12px 24px 18px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+#about p { margin: 0; overflow-wrap: anywhere; }
+#caption:empty { display: none; }
+#caption-edit { flex: 1 1 200px; max-width: 420px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--soft); }
+#controls { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }

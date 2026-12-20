@@ -34,7 +34,8 @@
   const BEARDS = ['none', 'moustache', 'goatee', 'full', 'stubble'];
 
   const choice = list => ({ kind: 'choice', list });
-  const color = list => ({ kind: 'int', min: 0, max: list.length - 1 });
+  // A place in the list, or any colour as '#rrggbb'.
+  const color = list => ({ kind: 'color', list });
   const step = n => ({ kind: 'int', min: -n, max: n });
   const flag = { kind: 'bool' };
   /** Every field of a face, what it may hold, and what it starts as. */
@@ -56,6 +57,7 @@
   function valid(rule, v) {
     if (rule.kind === 'choice') return rule.list.includes(v);
     if (rule.kind === 'bool') return typeof v === 'boolean';
+    if (rule.kind === 'color') return (Number.isInteger(v) && v >= 0 && v < rule.list.length) || (typeof v === 'string' && /^#[0-9a-f]{6}$/.test(v));
     return Number.isInteger(v) && v >= rule.min && v <= rule.max;
   }
   /** A clean face from anything: unknown fields dropped, bad values replaced by defaults. */
@@ -94,6 +96,7 @@
   }
 
   // ---------- colour helpers ----------
+  const colorOf = (list, v) => (typeof v === 'string' ? v : list[v]);
   function mix(hex, other, t) {
     const a = parseInt(hex.slice(1), 16), b = parseInt(other.slice(1), 16);
     const ch = (n, s) => Math.round(((n >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
@@ -231,8 +234,8 @@
   /** The whole face as a tree, on a 200 by 200 square. */
   function draw(input) {
     const a = sanitize(input);
-    const s = SHAPES[a.face.shape], skin = SKIN[a.face.skin], hair = HAIR_COLORS[a.hair.color];
-    const fav = FAVOURITE[a.color];
+    const s = SHAPES[a.face.shape], skin = colorOf(SKIN, a.face.skin), hair = colorOf(HAIR_COLORS, a.hair.color);
+    const fav = colorOf(FAVOURITE, a.color);
     const eyeY = 96 + 2 * a.eyes.y, gap = 40 + 3 * a.eyes.gap;
     const browY = eyeY - 18 + 2 * a.brows.y, browGap = gap + 3 * a.brows.gap;
     const noseY = 120 + 2 * a.nose.y, mouthY = 142 + 2 * a.mouth.y;
@@ -256,11 +259,11 @@
       ...(a.extras.mole ? [circle(100 + 3 * a.extras.moleX, 130 + 3 * a.extras.moleY, 2.2, darker(skin, 0.55))] : []),
       ...beard(a.extras.beard, hair, s, mouthY),
       g({ transform: `translate(100 ${noseY}) scale(${scaleOf(a.nose.size)})` }, ...noseShape(a.nose.style, skin)),
-      g({ transform: `translate(100 ${mouthY}) scale(${scaleOf(a.mouth.size)})` }, ...mouthShape(a.mouth.style, LIP_COLORS[a.mouth.color])),
-      ...pair(gap / 2, eyeY, 5 * a.eyes.tilt, scaleOf(a.eyes.size), eyeShape(a.eyes.style, EYE_COLORS[a.eyes.color], darker(skin, 0.06))),
-      ...pair(browGap / 2, browY, 5 * a.brows.tilt, scaleOf(a.brows.size), browShape(a.brows.style, HAIR_COLORS[a.brows.color])),
+      g({ transform: `translate(100 ${mouthY}) scale(${scaleOf(a.mouth.size)})` }, ...mouthShape(a.mouth.style, colorOf(LIP_COLORS, a.mouth.color))),
+      ...pair(gap / 2, eyeY, 5 * a.eyes.tilt, scaleOf(a.eyes.size), eyeShape(a.eyes.style, colorOf(EYE_COLORS, a.eyes.color), darker(skin, 0.06))),
+      ...pair(browGap / 2, browY, 5 * a.brows.tilt, scaleOf(a.brows.size), browShape(a.brows.style, colorOf(HAIR_COLORS, a.brows.color))),
       hairGroup(hairFront),
-      ...glasses(a.extras.glasses, GLASS_COLORS[a.extras.glassesColor], gap, eyeY, a.eyes.size),
+      ...glasses(a.extras.glasses, colorOf(GLASS_COLORS, a.extras.glassesColor), gap, eyeY, a.eyes.size),
     ];
   }
 
@@ -273,7 +276,7 @@
   }
 
   const api = { SPEC, SHAPES, HAIR, BROWS, EYES, NOSES, MOUTHS, GLASSES, BEARDS, SKIN, HAIR_COLORS, EYE_COLORS, LIP_COLORS, GLASS_COLORS, FAVOURITE,
-    NAME_MAX, sanitize, blank, random, draw, toSVG, mix };
+    NAME_MAX, sanitize, blank, random, draw, toSVG, mix, colorOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Face = api;
 })(typeof window !== 'undefined' ? window : globalThis);

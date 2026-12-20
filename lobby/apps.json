@@ -2,7 +2,7 @@
   "apps": [
     {
       "id": "math-trainer",
-      "name": "Maths trainer",
+      "name": "Robaki Bobaki",
       "summary": "Timed mental arithmetic for trading interviews",
       "symbol": "plus.forwardslash.minus",
       "folder": "../math-trainer",

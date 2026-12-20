@@ -17,7 +17,8 @@
   <p id="status" role="status"></p>
   <ul id="apps">
 <!--APPS-->
-    <li><a href="/larp/">Larp meter<span>Everyone's progress in Kana, ranked</span></a></li>
+    <li><a href="/photos/"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 6h24v20H4zM4 22l8-8 7 7 3-3 6 6"/><circle cx="21.5" cy="11.5" r="2"/></svg><div>Photos<span>A showcase shared by everyone in the lobby</span></div></a></li>
+    <li><a href="/larp/"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22.5a12 12 0 1 1 24 0zM16 22.5l5-8M16 10.5v2.5"/></svg><div>Larp meter<span>Everyone's progress in Kana, ranked</span></div></a></li>
   </ul>
   <details id="others" hidden>
     <summary>People and invites</summary>
@@ -28,7 +29,7 @@
   </details>
   <details>
     <summary>Change your username or password</summary>
-    <p id="no-password" hidden>You have no password, so anyone who opens this site can choose your name, see your notes and change things.</p>
+    <p id="no-password" hidden>You have no password, so anyone who opens this site can choose your name and change things.</p>
     <form id="username-form">
       <label>New username <input id="un-new" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
       <label>Your password <input id="un-password" type="password" autocomplete="current-password" required></label>
@@ -45,7 +46,7 @@
   </details>
   <details>
     <summary>Bring progress and notes from the Mac lobby</summary>
-    <p>Choose the <code>lobby-export.json</code> file made by <code>web/scripts/export.py</code>. Importing it twice does no harm.</p>
+    <p>Choose the <code>lobby-export.json</code> file made by <code>web/scripts/export.py</code>. Importing it twice does no harm. Notes go to the shared notebook, where everyone can read them.</p>
     <input id="import" type="file" accept="application/json,.json" aria-label="Export file">
     <p id="imported" role="status"></p>
   </details>

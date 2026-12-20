@@ -98,6 +98,27 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 403)
         self.assertFalse((self.folder / "a.md").exists())
 
+    def test_images(self):
+        def send(raw, path="/api/images", method="POST", header=True):
+            c = http.client.HTTPConnection("127.0.0.1", self.port)
+            c.request(method, path, body=raw, headers={"Host": f"127.0.0.1:{self.port}", **({"X-Notebook": "1"} if header else {})})
+            r = c.getresponse()
+            out = r.status, r.getheader("Content-Type"), r.read()
+            c.close()
+            return out
+        png = b"\x89PNG\r\n\x1a\n" + b"x" * 50
+        ref = json.loads(send(png)[2])["ref"]
+        self.assertRegex(ref, r"^images/[0-9a-f]{32}\.png$")
+        self.assertEqual(json.loads(send(png)[2])["ref"], ref)
+        self.assertEqual((self.folder / ref).read_bytes(), png)
+        self.assertEqual(send(None, f"/api/{ref}", "GET"), (200, "image/png", png))
+        for bad in [b"<svg onload=alert(1)>", b"", b"GIF"]:
+            self.assertEqual(send(bad)[0], 400)
+        self.assertEqual(send(png, header=False)[0], 403)
+        (self.folder / "secret.md").write_text("x", encoding="utf-8")
+        for path in ["../secret.md", "..%2Fsecret.md", "nope.png", ""]:
+            self.assertEqual(send(None, f"/api/images/{path}", "GET")[0], 404, path)
+
     def test_serves_the_page(self):
         status, raw = self.call("GET", "/")
         self.assertEqual(status, 200)

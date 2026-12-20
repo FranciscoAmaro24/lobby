@@ -2,6 +2,7 @@
 
 Run: python3 scripts/export.py [output file, default ~/lobby-export.json]     (standard library only, changes nothing)
 """
+import base64
 import json
 import os
 import shutil
@@ -38,9 +39,14 @@ def notes(folder: Path):
     return [{"id": p.stem, "body": p.read_text(encoding="utf-8", errors="replace")} for p in sorted(folder.glob("*.md"))]
 
 
+def images(folder: Path):
+    return [base64.b64encode(p.read_bytes()).decode() for p in sorted((folder / "images").glob("[0-9a-f]*.*"))]
+
+
 def main():
     target = Path(sys.argv[1] if len(sys.argv) > 1 else "~/lobby-export.json").expanduser()
-    data = {"format": "lobby-export-1", "progress": progress(WEBKIT), "notes": notes(Path.home() / "Documents/Notebook")}
+    folder = Path.home() / "Documents/Notebook"
+    data = {"format": "lobby-export-1", "progress": progress(WEBKIT), "notes": notes(folder), "images": images(folder)}
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)

@@ -1,4 +1,4 @@
-# Maths trainer
+# Robaki Bobaki
 
 Timed mental arithmetic for trading interviews. Open `index.html`, or use it from the lobby. No install, no network.
 

@@ -189,20 +189,78 @@ test('password guessing is stopped', async () => {
   assert.notEqual(await digest('a'), await digest('b'));
 });
 
+test('notes are shared, and nobody overwrites another by accident', async () => {
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const put = (who, body, base) => who('PUT', '/api/notes/n1', { body, base });
+  const first = (await put(a, 'from amy', null)).data.note;
+  const [seen] = (await b('GET', '/api/notes')).data.notes; assert.deepEqual(seen, first); assert.equal(seen.by, 'amy');
+  assert.equal((await put(b, 'mine', null)).status, 409);
+  assert.equal((await put(b, 'from bob', seen.updated)).status, 200);
+  const clash = await put(a, 'amy again', first.updated);
+  assert.equal(clash.status, 409); assert.deepEqual([clash.data.note.body, clash.data.note.by], ['from bob', 'bob']);
+  await b('POST', '/api/username', { username: 'ben', key: KEY, next: KEY });
+  assert.equal((await a('GET', '/api/notes')).data.notes[0].by, 'ben');
+  assert.equal((await b('DELETE', '/api/notes/n1')).status, 200);
+  assert.deepEqual((await a('GET', '/api/notes')).data.notes, []);
+  assert.equal((await put(a, 'back', null)).data.note.by, 'amy');
+  assert.equal((await client(env)('GET', '/api/notes')).status, 401);
+});
+
+test('images in notes', async () => {
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const raw = (who, method, path, body, headers = {}) => worker.fetch(new Request(SITE + path, { method, body, headers: { Origin: SITE, ...(who.cookie ? { Cookie: who.cookie } : {}), ...headers } }), env);
+  const png = new Uint8Array(70_000).map((_, i) => i); png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const { ref } = await (await raw(a, 'POST', '/api/images', png)).json();
+  assert.match(ref, /^images\/[0-9a-f]{32}\.png$/); assert.equal((await (await raw(b, 'POST', '/api/images', png)).json()).ref, ref);
+  const got = await raw(b, 'GET', `/api/${ref}`);
+  assert.equal(got.headers.get('Content-Type'), 'image/png'); assert.equal(got.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.deepEqual(new Uint8Array(await got.arrayBuffer()), png);
+  for (const bad of ['<svg onload=alert(1)>', '<html>', '']) assert.equal((await raw(a, 'POST', '/api/images', bad)).status, 400);
+  assert.equal((await raw(a, 'POST', '/api/images', new Uint8Array(1_000_001))).status, 413);
+  assert.equal((await raw(a, 'POST', '/api/images', png, { Origin: 'https://evil.example' })).status, 403);
+  assert.equal((await raw(a, 'GET', '/api/images/nope.png')).status, 404);
+  assert.equal((await raw(client(env), 'GET', `/api/${ref}`)).status, 401);
+});
+
+test('the photo showcase', async () => {
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob'), boss = await member(env, 'boss', { owner: 1 });
+  const raw = (who, method, path, body, headers = {}) => worker.fetch(new Request(SITE + path, { method, body, headers: { Origin: SITE, ...(who.cookie ? { Cookie: who.cookie } : {}), ...headers } }), env);
+  const jpeg = (size, fill) => { const x = new Uint8Array(size).fill(fill); x.set([0xff, 0xd8, 0xff]); return x; };
+  const small = jpeg(100, 1), full = jpeg(900, 2), both = new Uint8Array([...small, ...full]), at = '/api/photos?w=300&h=200&thumb=100';
+  const add = async who => (await (await raw(who, 'POST', at, both)).json()).id;
+  const id = await add(a), bytes = async r => new Uint8Array(await r.arrayBuffer());
+  assert.deepEqual((await b('GET', '/api/photos')).data.photos, [{ id, caption: '', width: 300, height: 200, by: 'amy', mine: false, removable: false }]);
+  const got = await raw(b, 'GET', `/api/photos/${id}`);
+  assert.equal(got.headers.get('Content-Type'), 'image/jpeg'); assert.deepEqual(await bytes(got), full);
+  assert.deepEqual(await bytes(await raw(b, 'GET', `/api/photos/${id}?thumb`)), small);
+  assert.equal((await a('PUT', `/api/photos/${id}`, { caption: ' Sea ' })).status, 200);
+  assert.equal((await b('GET', '/api/photos')).data.photos[0].caption, 'Sea');
+  for (const caption of ['x'.repeat(201), 5, undefined]) assert.equal((await a('PUT', `/api/photos/${id}`, { caption })).status, 400);
+  for (const who of [b, boss]) assert.equal((await who('PUT', `/api/photos/${id}`, { caption: 'no' })).status, 403);
+  assert.equal((await b('DELETE', `/api/photos/${id}`)).status, 403);
+  for (const q of ['', '?w=0&h=1&thumb=100', '?w=1&h=1&thumb=0', '?w=1.5&h=1&thumb=100', '?w=1&h=1&thumb=99', '?w=1&h=1&thumb=5000']) assert.equal((await raw(a, 'POST', `/api/photos${q}`, both)).status, 400, q);
+  assert.equal((await raw(a, 'POST', at, '<svg>')).status, 400);
+  assert.equal((await raw(a, 'POST', at, new Uint8Array(5_000_001))).status, 413);
+  assert.equal((await raw(a, 'POST', at, both, { Origin: 'https://evil.example' })).status, 403);
+  for (const m of ['GET', 'POST']) assert.equal((await raw(client(env), m, m === 'GET' ? `/api/photos/${id}` : at, m === 'GET' ? undefined : both)).status, 401);
+  for (const bad of ['nope', '0'.repeat(36)]) assert.equal((await a('GET', `/api/photos/${bad}`)).status, 404);
+  await env.DB.prepare('UPDATE photos SET bytes = 7999999500').run();
+  assert.equal((await raw(a, 'POST', at, both)).status, 507);
+  await env.DB.prepare('UPDATE photos SET bytes = 1000').run();
+  const second = await add(a); assert.equal(env.PHOTOS.files.size, 4);
+  assert.equal((await a('DELETE', `/api/photos/${id}`)).status, 200); assert.equal((await boss('DELETE', `/api/photos/${second}`)).status, 200);
+  assert.equal(env.PHOTOS.files.size, 0); assert.deepEqual((await a('GET', '/api/photos')).data.photos, []);
+});
+
 test('people cannot reach each other', async () => {
   const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
   const [ia, ib] = [(await a('GET', '/api/me')).data.id, (await b('GET', '/api/me')).data.id];
   await a('PUT', `/api/users/${ia}`, { face: { name: 'A' } });
-  await a('PUT', '/api/notes/n1', { body: 'secret', base: null });
   await a('PUT', '/api/progress/kana-trainer.v1', { value: { rows: ['a'] }, base: 0, user: ia });
   assert.deepEqual((await b('GET', '/api/users')).data.users, []);
-  assert.deepEqual((await b('GET', '/api/notes')).data.notes, []);
   assert.equal((await b('GET', '/api/progress/kana-trainer.v1')).data.value, null);
   assert.equal((await b('PUT', `/api/users/${ia}`, { face: { name: 'B' } })).status, 404);
-  assert.equal((await b('DELETE', '/api/notes/n1')).status, 404);
   assert.equal((await b('PUT', '/api/progress/kana-trainer.v1', { value: {}, base: 0, user: ia })).status, 403);
-  assert.equal((await b('PUT', '/api/notes/n1', { body: 'mine', base: null })).status, 200);
-  assert.equal((await a('GET', '/api/notes')).data.notes[0].body, 'secret');
   assert.equal((await a('GET', '/api/me')).data.face.name, 'A');
   assert.notEqual(ia, ib);
 });

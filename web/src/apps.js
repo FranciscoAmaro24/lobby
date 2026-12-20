@@ -1,10 +1,15 @@
 /** The apps on the site: the folder each comes from, the localStorage keys kept in the user's account, and what its
- *  larp meter counts, if it has one (the rule itself is in larp.js). */
+ *  larp meter counts, if it has one (the rule itself is in larp.js).
+ *  icon is what goes inside a 32 by 32 SVG drawn in lines (.icon in home.css). */
 export const APPS = [
-  { id: 'math-trainer', source: '../math-trainer', name: 'Maths trainer', summary: 'Timed mental arithmetic and times tables', keys: ['math-trainer.v1', 'math-trainer.tables.v1'] },
-  { id: 'kana-trainer', source: '../kana-trainer', name: 'Kana', summary: 'Hiragana and katakana: read, recall and listen', keys: ['kana-trainer.v1'],
+  { id: 'math-trainer', source: '../math-trainer', name: 'Robaki Bobaki', summary: 'Timed mental arithmetic and times tables',
+    icon: '<path d="M10 5v10M5 10h10M25 5 7 27M18 23h10"/>', keys: ['math-trainer.v1', 'math-trainer.tables.v1'] },
+  { id: 'kana-trainer', source: '../kana-trainer', name: 'Kana', summary: 'Hiragana and katakana: read, recall and listen',
+    icon: '<text x="16" y="26" text-anchor="middle" lang="ja">あ</text>', keys: ['kana-trainer.v1'],
     score: { key: 'kana-trainer.v1', what: 'hiragana and katakana known: three right answers, 1.5 seconds or less, and no recent miss' } },
-  { id: 'notebook', source: '../notebook/web', name: 'Notebook', summary: 'Notes, saved as you type', keys: [] },
-  { id: 'faces', source: '../faces/web', name: 'Faces', summary: 'Change your face and name', keys: [] },
+  { id: 'notebook', source: '../notebook/web', name: 'Notebook', summary: 'Notes shared by everyone in the lobby',
+    icon: '<path d="M5 5h22v22H5zM5 10h22M10 16h12M10 21h7"/>', keys: [] },
+  { id: 'faces', source: '../faces/web', name: 'Faces', summary: 'Change your face and name',
+    icon: '<circle cx="16" cy="16" r="11.5"/><path d="M12 12.5v1.5M20 12.5v1.5M10.5 19a6.5 6.5 0 0 0 11 0"/>', keys: [] },
 ];
 export const KEYS = APPS.flatMap(a => a.keys);

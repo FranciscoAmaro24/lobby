@@ -138,6 +138,75 @@ try {
   await a.run(`document.getElementById('delete').click()`); await a.until(`window.Notebook.notes.length === 1`);
   step('notes save repeatedly and delete');
 
+  const e = await device(), type = (dev, t) => dev.run(`(() => { const e = document.getElementById('editor'); e.value = ${JSON.stringify(t)}; e.dispatchEvent(new Event('input')); return window.Notebook.save(); })()`);
+  await e.go('/dev/sign-in?user=bob'); await e.go('/notebook/', `document.getElementById('editor').value === 'From the Mac'`);
+  await type(e, 'From the Mac\nand bob');
+  // Amy's page is left alone: it has to notice by itself.
+  await a.until(`document.getElementById('editor').value.endsWith('and bob') && /bob/.test(document.querySelector('#list small').textContent)`); await a.shot('notebook-shared');
+  await a.run(`(() => { const e = document.getElementById('editor'); e.value += ' and amy'; e.dispatchEvent(new Event('input')); return window.Notebook.save(); })()`);
+  await type(e, 'bob was still typing'); assert.equal(await e.run(`document.getElementById('conflict').hidden`), false);
+  step('a shared notebook: others\' changes appear, and a clash asks first');
+
+  // Formatting, typed with real keys.
+  const key = async (dev, k, modifiers = 0, code = 0) => { for (const t of ['keyDown', 'keyUp']) await dev.on('Input.dispatchKeyEvent', { type: t, key: k, modifiers, windowsVirtualKeyCode: code, ...(t === 'keyDown' && k === 'Enter' ? { text: '\r' } : t === 'keyDown' && k === ' ' ? { text: ' ' } : {}) }); };
+  const write = (dev, text) => dev.on('Input.insertText', { text }), enter = dev => key(dev, 'Enter', 0, 13), press = (dev, id) => dev.run(`document.getElementById('${id}').click()`);
+  const value = dev => dev.run(`document.getElementById('editor').value`);
+  const g = await device();
+  await g.go('/dev/sign-in?user=bob'); await g.go('/notebook/', `document.querySelectorAll('#list button').length`);
+  await press(g, 'new'); await g.until(`document.activeElement.id === 'editor' && document.getElementById('editor').classList.contains('blank')`);
+  await write(g, '#'); await key(g, ' ', 0, 32); await write(g, 'Trip'); await enter(g);
+  await write(g, 'Pack '); await press(g, 'bold'); await write(g, 'warm'); await press(g, 'bold'); await write(g, ' things'); await enter(g);
+  await press(g, 'section'); await write(g, 'List'); await enter(g);
+  await write(g, '-'); await key(g, ' ', 0, 32); await write(g, 'socks'); await enter(g); await write(g, 'wool'); await key(g, 'Tab', 0, 9); await enter(g); await key(g, 'Tab', 8, 9); await write(g, 'hat'); await enter(g); await enter(g);
+  await write(g, 'End');
+  const text = '# Trip\nPack **warm** things\n## List\n- socks\n  - wool\n- hat\nEnd';
+  assert.equal(await value(g), text);
+  await press(g, 'bullets'); assert.equal(await value(g), text.replace('\nEnd', '\n- End')); await press(g, 'bullets'); assert.equal(await value(g), text);
+  await press(g, 'section'); assert.equal(await value(g), text.replace('\nEnd', '\n## End')); await press(g, 'section'); assert.equal(await value(g), text);
+  // The caret stays where it was when a line changes kind, and when the text is put in again.
+  await g.run(`(() => { const e = document.getElementById('editor'); e.refresh(e.value); })()`);
+  await write(g, '!'); assert.equal(await value(g), text + '!'); await key(g, 'Backspace', 0, 8); assert.equal(await value(g), text);
+  await press(g, 'bullets'); await write(g, '?'); assert.equal(await value(g), text.replace('\nEnd', '\n- End?')); await key(g, 'Backspace', 0, 8); await press(g, 'bullets');
+  assert.equal(await value(g), text);
+  step('formatting: sections, bold and bullets, by button and by typing');
+
+  // A real picture, with a photo's size.
+  await g.run(`(async () => { const c = document.createElement('canvas'); c.width = 3000; c.height = 1500; const x = c.getContext('2d'); for (let i = 0; i < 300; i++) { x.fillStyle = 'hsl(' + i * 7 + ' 60% 60%)'; x.fillRect(i * 10, 0, 10, 1500); }
+    const f = new File([await new Promise(r => c.toBlob(r, 'image/jpeg'))], 'my [cat].jpg', { type: 'image/jpeg' }), d = new DataTransfer(); d.items.add(f);
+    document.getElementById('editor').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()`);
+  await g.until(`document.querySelector('#editor img')?.naturalWidth === 1600`);
+  const withImage = await value(g); assert.match(withImage, /\nEnd!\[my  cat \]\(images\/[0-9a-f]{32}\.jpg\)$/);
+  await g.until(`/^Saved/.test(document.getElementById('status').textContent)`); await g.shot('notebook-rich'); await g.shot('notebook-rich-phone', 390, 800);
+  const h = await device(); await h.go('/dev/sign-in?user=amy'); await h.go('/notebook/', `document.querySelector('#editor img')?.naturalWidth === 1600`);
+  assert.equal(await value(h), withImage); assert.equal(await h.run(`document.querySelectorAll('#editor h1, #editor h2, #editor li, #editor b').length`), 6);
+  step('a pasted photo is made smaller, saved, and seen by others');
+
+  const pasteText = t => g.run(`(() => { const d = new DataTransfer(); d.setData('text/plain', ${JSON.stringify(t)}); document.getElementById('editor').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); })()`);
+  await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`);
+  await pasteText('<img src=x onerror="window.hacked=1"> **hi**\n- one\n<script>window.hacked=1</scr' + 'ipt>');
+  assert.equal(await value(g), '<img src=x onerror="window.hacked=1"> **hi**\n- one\n<script>window.hacked=1</scr' + 'ipt>');
+  assert.equal(await g.run(`window.hacked === undefined && !document.querySelector('#editor img, #editor script')`), true);
+  step('pasted Markdown is formatted, and HTML stays harmless text');
+  await g.run(`window.Notebook.save()`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('hacked'))`);
+  // The Japanese keyboard: typed romaji, and the keys on the screen.
+  const letters = async (dev, t) => { for (const c of t) await write(dev, c); }, tap = t => g.run(`[...document.querySelectorAll('#keys button')].find(b => b.textContent === ${JSON.stringify(t)}).click()`);
+  await press(g, 'new'); await g.until(`document.getElementById('editor').classList.contains('blank')`);
+  await press(g, 'japanese'); await letters(g, 'konnnichiwa'); await enter(g); await letters(g, 'hon'); await enter(g); await letters(g, 'Kiko');
+  assert.equal(await value(g), 'こんにちわ\nほん\nKいこ');
+  await letters(g, 'ky'); await key(g, 'Backspace', 0, 8); await letters(g, 'a'); assert.equal((await value(g)).split('\n')[2], 'Kいこか');
+  await enter(g); for (const t of ['か', '゛゜', 'つ', '小', 'カタカナ', 'ハ', '゛゜', '゛゜', 'ヤ', '小', 'ー', 'ン', 'Delete', '。']) await tap(t);
+  assert.equal((await value(g)).split('\n')[3], 'がっパャー。');
+  await g.shot('notebook-japanese'); await g.shot('notebook-japanese-phone', 390, 800);
+  await g.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true });
+  const room = await g.run(`(() => { const e = document.getElementById('editor').getBoundingClientRect(), k = document.getElementById('keys').getBoundingClientRect(); return { note: e.height, apart: e.bottom <= k.top + 1, end: k.bottom <= innerHeight + 1 }; })()`);
+  assert.ok(room.note > 120 && room.apart && room.end, `the keyboard covers the note on a phone: ${JSON.stringify(room)}`);
+  await g.on('Emulation.clearDeviceMetricsOverride');
+  await press(g, 'japanese'); await letters(g, 'ka'); assert.equal((await value(g)).split('\n')[3], 'がっパャー。ka');
+  await g.until(`/^Saved/.test(document.getElementById('status').textContent)`); await press(g, 'delete'); await g.until(`window.Notebook.notes.every(n => !n.body.includes('ほん'))`);
+  step('the Japanese keyboard: romaji and keys');
+
+
+
   // The real sign-in pages, from the first owner's invite on.
   const c = await device(), d = await device();
   const fill = (dev, values, button) => dev.run(`(() => { for (const [k, v] of Object.entries(${JSON.stringify(values)})) document.getElementById(k).value = v; document.getElementById('${button}').click(); })()`);
@@ -209,6 +278,37 @@ try {
   await f.run(`(() => { document.getElementById('pw-new').value = 'silver kite morning'; document.getElementById('password-form').requestSubmit(); })()`);
   await f.until(`/^Password saved/.test(document.getElementById('pw-status').textContent) && document.getElementById('no-password').hidden`);
   step('no password: choose your name from the list, and set one later');
+
+  // Any colour for a face.
+  const k = await device(), skin = `document.querySelector('[data-key="face.skin.own"]')`;
+  await k.go('/dev/sign-in?user=bob'); await k.go('/faces/', skin);
+  await k.run(`(() => { window.first = window.Faces.face.face.skin; const i = ${skin}; for (const c of ['#55aa77', '#66bb88']) { i.value = c; i.dispatchEvent(new Event('input', { bubbles: true })); } window.kept = i.isConnected; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  assert.deepEqual(await k.run(`[window.kept, window.Faces.face.face.skin, document.getElementById('preview').innerHTML.includes('#66bb88'), ${skin}.className, document.querySelectorAll('.swatches [aria-pressed="true"]').length]`), [true, '#66bb88', true, 'chosen', 0]);
+  await k.run(`document.getElementById('undo').click()`); assert.equal(await k.run(`window.Faces.face.face.skin === window.first`), true);
+  await k.run(`(() => { const i = ${skin}; i.value = '#66bb88'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('save').click(); })()`);
+  await k.until(`document.getElementById('status').textContent === 'Saved.'`); await k.shot('faces-color');
+  await k.go('/', `decodeURIComponent(document.getElementById('face').src).includes('#66bb88')`);
+  step('a face can have any colour, with one undo for each pick');
+
+  // The photo showcase.
+  const p = await device(), q = await device();
+  await p.go('/dev/sign-in?user=bob'); await p.go('/photos/', `document.getElementById('status').textContent === 'No photos yet.'`);
+  await p.run(`(async () => { const d = new DataTransfer();
+    for (const [i, [w, h]] of [[3000, 2000], [1500, 2000], [2400, 1000]].entries()) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, ['#274', '#a53', '#258'][i]); g.addColorStop(1, '#fd9'); x.fillStyle = g; x.fillRect(0, 0, w, h); d.items.add(new File([await new Promise(r => c.toBlob(r, 'image/jpeg'))], i + '.jpg', { type: 'image/jpeg' })); }
+    d.items.add(new File(['nope'], 'broken.jpg', { type: 'image/jpeg' }));
+    const f = document.getElementById('files'); f.files = d.files; f.dispatchEvent(new Event('change')); })()`);
+  await p.until(`/^3 photos added. Not added: broken.jpg/.test(document.getElementById('status').textContent) && [...document.querySelectorAll('#wall img')].filter(i => i.naturalWidth).length === 3`);
+  await p.shot('photos'); await p.shot('photos-phone', 390, 800);
+  await p.run(`document.querySelectorAll('#wall button')[2].click()`); await p.until(`document.getElementById('large').naturalWidth === 2400 && document.getElementById('next').disabled`);
+  await p.run(`(() => { const c = document.getElementById('caption-edit'); c.value = 'By the sea'; c.dispatchEvent(new Event('change')); })()`); await p.until(`/Caption saved/.test(document.getElementById('by').textContent)`);
+  await p.shot('photo-open'); await p.shot('photo-open-phone', 390, 800);
+  await q.go('/dev/sign-in?user=amy'); await q.go('/photos/', `document.querySelectorAll('#wall button').length === 3`);
+  await q.run(`document.querySelectorAll('#wall button')[2].click()`); await q.until(`document.getElementById('caption').textContent === 'By the sea' && document.getElementById('delete').hidden && document.getElementById('caption-edit').hidden`);
+  await q.run(`document.getElementById('previous').click()`); await q.until(`document.getElementById('large').naturalWidth === 1500`);
+  await p.run(`document.getElementById('delete').click()`); await p.until(`!document.getElementById('viewer').open && document.querySelectorAll('#wall button').length === 2`);
+  await p.go('/', `document.getElementById('username').textContent`); await p.shot('home-photos');
+  step('photos: add, look, caption and delete, and others only look');
 
   // Signed out while a page is open: the change waits on the device and is sent after signing in again.
   await a.go('/math-trainer/', synced); await a.run(`fetch('/api/session', { method: 'DELETE' })`); await a.run(addSession(9));

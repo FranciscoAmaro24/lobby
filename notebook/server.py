@@ -4,8 +4,10 @@ Run: python3 server.py   (standard library only)
 NOTEBOOK_DIR   folder for the notes, default ./notes next to this file
 NOTEBOOK_PORT  port on 127.0.0.1, default 8795
 
+Images are in NOTEBOOK_DIR/images, named by their content, and notes refer to them as images/<name>.
 Deleted notes are moved to NOTEBOOK_DIR/.trash, not removed.
 """
+import hashlib
 import json
 import os
 import re
@@ -20,6 +22,9 @@ from urllib.parse import unquote, urlsplit
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 MAX_NOTE = 5 * 1024 * 1024
+MAX_IMAGE = 1_000_000
+IMAGE_NAME = re.compile(r"^[0-9a-f]{32}\.(jpg|png|webp|gif)$")
+IMAGE_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 # A note's id is its file name without ".md". No slashes, no leading dot, so it always stays inside the folder.
 NOTE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$")
 
@@ -27,6 +32,17 @@ NOTE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$")
 def version(p: Path) -> int:
     """When the file last changed, in nanoseconds, but whole microseconds: the page's numbers (doubles) cannot hold more."""
     return p.stat().st_mtime_ns // 1000 * 1000
+
+
+def image_kind(raw: bytes):
+    """The kind of image by its first bytes, whatever the sender calls it; None for anything else."""
+    if raw.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "webp"
+    return "gif" if raw[:6] in (b"GIF87a", b"GIF89a") else None
 
 
 class Notes:
@@ -61,6 +77,19 @@ class Notes:
         tmp.write_text(body, encoding="utf-8")
         os.replace(tmp, p)
         return {"conflict": False, "note": {"id": note_id, "body": body, "updated": version(p)}}
+
+    def save_image(self, raw: bytes) -> str:
+        kind = image_kind(raw)
+        if kind is None:
+            raise ValueError("not a JPEG, PNG, WebP or GIF image")
+        name = f"{hashlib.sha256(raw).hexdigest()[:32]}.{kind}"
+        target = self.folder / "images" / name
+        if not target.exists():
+            target.parent.mkdir(exist_ok=True)
+            tmp = target.with_name(f".{name}.{secrets.token_hex(4)}.tmp")
+            tmp.write_bytes(raw)
+            os.replace(tmp, target)
+        return name
 
     def read(self, note_id: str):
         p = self.path(note_id)
@@ -114,6 +143,19 @@ def make_handler(notes: Notes, port: int):
             self.end_headers()
             self.wfile.write(raw)
 
+        def send_image(self, name):
+            try:
+                raw = (notes.folder / "images" / name).read_bytes() if IMAGE_NAME.match(name) else None
+            except OSError:
+                raw = None
+            if raw is None:
+                return self.reply(HTTPStatus.NOT_FOUND, {"error": "not found"})
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", IMAGE_TYPES[name.rsplit(".", 1)[1]])
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
         def note_id(self):
             path = urlsplit(self.path).path
             return unquote(path[len("/api/notes/"):]) if path.startswith("/api/notes/") else None
@@ -124,6 +166,8 @@ def make_handler(notes: Notes, port: int):
             path = urlsplit(self.path).path
             if path == "/api/notes":
                 return self.reply(HTTPStatus.OK, {"notes": notes.list(), "folder": str(notes.folder)})
+            if path.startswith("/api/images/"):
+                return self.send_image(path[len("/api/images/"):])
             if path.startswith("/api/"):
                 return self.reply(HTTPStatus.NOT_FOUND, {"error": "not found"})
             return super().do_GET()
@@ -136,6 +180,14 @@ def make_handler(notes: Notes, port: int):
             # A new note's id, made by the server so names stay readable and unique.
             if not self.allowed(True):
                 return
+            if urlsplit(self.path).path == "/api/images":
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > MAX_IMAGE:
+                    return self.reply(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "that image is too large"})
+                try:
+                    return self.reply(HTTPStatus.OK, {"ref": f"images/{notes.save_image(self.rfile.read(length))}"})
+                except ValueError as e:
+                    return self.reply(HTTPStatus.BAD_REQUEST, {"error": str(e)})
             if urlsplit(self.path).path != "/api/notes":
                 return self.reply(HTTPStatus.NOT_FOUND, {"error": "not found"})
             self.reply(HTTPStatus.OK, {"id": notes.new_id()})

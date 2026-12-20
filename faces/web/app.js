@@ -46,14 +46,25 @@
   const dirty = () => JSON.stringify(face) !== savedAs;
 
   function change(fn) {
+    picking = null;
     undo.push(JSON.stringify(face));
     if (undo.length > 200) undo.shift();
     fn(face);
     face = F.sanitize(face);
     render();
   }
+  // While a colour is being picked only the preview follows: redrawing the panel would close the picker. One pick is one undo.
+  let picking = null;
+  function pickColor(s, value, done) {
+    const key = `${s.part}.${s.field}`;
+    if (picking !== key) { undo.push(JSON.stringify(face)); picking = key; }
+    if (s.part) face[s.part][s.field] = value; else face[s.field] = value;
+    face = F.sanitize(face);
+    if (done) { picking = null; render(); } else renderPreview();
+  }
   function doUndo() {
     if (!undo.length) return;
+    picking = null;
     face = F.sanitize(JSON.parse(undo.pop()));
     $('name').value = face.name;
     render();
@@ -120,7 +131,10 @@
     if (s.kind === 'swatches') {
       return el('div', {}, el('h2', {}, s.title), el('div', { class: 'swatches' }, ...s.colors.map((c, i) => el('button', {
         type: 'button', 'data-key': `${s.part}.${s.field}.${i}`, 'aria-pressed': String(get(s.part, s.field) === i), 'aria-label': `${s.title} ${i + 1}`,
-        style: `background: ${c}`, onclick: () => set(s.part, s.field, i) }))));
+        style: `background: ${c}`, onclick: () => set(s.part, s.field, i) })),
+      el('label', { class: 'own' }, el('input', { type: 'color', 'data-key': `${s.part}.${s.field}.own`, value: F.colorOf(s.colors, get(s.part, s.field)),
+        class: typeof get(s.part, s.field) === 'string' ? 'chosen' : '', 'aria-label': `${s.title}: any colour`,
+        oninput: e => pickColor(s, e.target.value, false), onchange: e => pickColor(s, e.target.value, true) }), 'Any colour')));
     }
     if (s.kind === 'toggle') {
       return el('label', { class: 'toggle' }, el('input', { type: 'checkbox', 'data-key': `${s.part}.${s.field}`, checked: get(s.part, s.field),
@@ -136,12 +150,15 @@
 
   // ---------- preview and users ----------
   function render() {
+    renderPreview();
+    renderPanel();
+    renderUsers();
+  }
+  function renderPreview() {
     $('preview').replaceChildren(svgOf(face, { label: `Face of ${face.name || 'a new user'}` }));
     $('undo').disabled = !undo.length;
     $('delete').hidden = !currentId || single;
     if (dirty()) status(currentId ? 'Changed, not saved' : 'New, not saved');
-    renderPanel();
-    renderUsers();
   }
   function renderUsers() {
     $('users').replaceChildren(...users.map(u => el('li', {}, el('button', {

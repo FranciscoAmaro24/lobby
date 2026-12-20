@@ -119,6 +119,11 @@
       if (data?.format !== 'lobby-export-1') throw new Error('this is not a lobby export');
       const progress = Object.entries(data.progress || {});
       for (const [key, value] of progress) await importProgress(key, value);
+      // An image's name comes from its content, so the notes' links still fit.
+      for (const image of data.images || []) {
+        const r = await fetch('/api/images', { method: 'POST', body: Uint8Array.from(atob(image), c => c.charCodeAt(0)) });
+        if (!r.ok) throw new Error(`an image was refused (error ${r.status})`);
+      }
       let added = 0, kept = 0;
       for (const n of data.notes || []) {
         const r = await api('PUT', `/api/notes/${encodeURIComponent(n.id)}`, { body: n.body, base: null });

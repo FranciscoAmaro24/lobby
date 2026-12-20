@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Photos</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/photos/photos.css">
+</head>
+<body>
+<main>
+  <p class="soft"><a href="/">Lobby</a></p>
+  <h1>Photos</h1>
+  <p class="soft">Everyone in the lobby can see these.</p>
+  <p id="adding"><button type="button" id="add" class="primary">Add photos</button> <span class="soft">On an iPhone or iPad this opens your iCloud photos. On a computer you can also drop photos here.</span></p>
+  <input id="files" type="file" accept="image/*" multiple hidden>
+  <nav id="people-nav" aria-label="Whose photos" hidden></nav>
+  <p id="status" role="status"></p>
+  <ul id="wall"></ul>
+</main>
+<dialog id="viewer" aria-label="Photo">
+  <img id="large" alt="">
+  <div id="about">
+    <p id="caption"></p>
+    <input id="caption-edit" maxlength="200" placeholder="Add a caption" aria-label="Caption" hidden>
+    <p id="by" class="soft"></p>
+    <div id="controls">
+      <button type="button" id="previous">Previous</button>
+      <button type="button" id="next">Next</button>
+      <button type="button" id="delete">Delete</button>
+      <button type="button" id="close">Close</button>
+    </div>
+  </div>
+</dialog>
+<script src="/photos/photos.js"></script>
+</body>
+</html>

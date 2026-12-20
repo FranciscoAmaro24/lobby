@@ -2,7 +2,9 @@
 import * as auth from './auth.js';
 import { KEYS } from './apps.js';
 import { HEADERS, Problem, reply } from './http.js';
+import { images } from './images.js';
 import { larp, scoreOf } from './larp.js';
+import { photos } from './photos.js';
 
 const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
 // The same rule as notebook/server.py.
@@ -71,11 +73,12 @@ async function progress(request, db, user, key) {
   return meta.changes ? reply({ version: base + 1 }) : reply(await read(), 409);
 }
 
-// ---------- notes ----------
+// ---------- notes, shared by everyone ----------
+const NOTES = 'SELECT n.id, n.body, n.updated, u.username AS by FROM notes n LEFT JOIN users u ON u.id = coalesce(n.updated_by, n.user_id) WHERE n.deleted_at IS NULL';
 async function notes(request, db, user, id) {
   if (id === null) {
     if (request.method === 'GET') {
-      const { results } = await db.prepare('SELECT id, body, updated FROM notes WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated DESC').bind(user.id).all();
+      const { results } = await db.prepare(`${NOTES} ORDER BY n.updated DESC`).all();
       return reply({ notes: results.map(n => ({ ...n, updated: n.updated * NS })) });
     }
     if (request.method === 'POST') {
@@ -86,7 +89,7 @@ async function notes(request, db, user, id) {
   }
   if (!NOTE_ID.test(id)) throw new Problem(400, 'bad note id');
   if (request.method === 'DELETE') {
-    const { meta } = await db.prepare('UPDATE notes SET deleted_at = ? WHERE user_id = ? AND id = ? AND deleted_at IS NULL').bind(Date.now(), user.id, id).run();
+    const { meta } = await db.prepare('UPDATE notes SET deleted_at = ?, updated_by = ? WHERE id = ? AND deleted_at IS NULL').bind(Date.now(), user.id, id).run();
     return reply({ deleted: meta.changes > 0 }, meta.changes ? 200 : 404);
   }
   if (request.method !== 'PUT') throw new Problem(405, 'not allowed');
@@ -96,15 +99,16 @@ async function notes(request, db, user, id) {
   // base is the version the editor started from; a note changed since then is returned, not overwritten.
   const from = base === null ? null : Math.round(base / NS), now = Math.max(Date.now(), (from ?? 0) + 1);
   const { meta } = from === null
-    ? await db.prepare(`INSERT INTO notes (user_id, id, body, updated) VALUES (?1, ?2, ?3, ?4)
-        ON CONFLICT (user_id, id) DO UPDATE SET body = ?3, updated = ?4, deleted_at = NULL WHERE deleted_at IS NOT NULL`).bind(user.id, id, text, now).run()
-    : await db.prepare('UPDATE notes SET body = ?, updated = ? WHERE user_id = ? AND id = ? AND updated = ? AND deleted_at IS NULL').bind(text, now, user.id, id, from).run();
-  if (meta.changes) return reply({ conflict: false, note: { id, body: text, updated: now * NS } });
-  const current = await db.prepare('SELECT id, body, updated FROM notes WHERE user_id = ? AND id = ? AND deleted_at IS NULL').bind(user.id, id).first();
+    ? await db.prepare(`INSERT INTO notes (user_id, updated_by, id, body, updated) VALUES (?1, ?1, ?2, ?3, ?4)
+        ON CONFLICT (id) DO UPDATE SET body = ?3, updated = ?4, updated_by = ?1, deleted_at = NULL WHERE deleted_at IS NOT NULL`).bind(user.id, id, text, now).run()
+    : await db.prepare('UPDATE notes SET body = ?, updated = ?, updated_by = ? WHERE id = ? AND updated = ? AND deleted_at IS NULL').bind(text, now, user.id, id, from).run();
+  if (meta.changes) return reply({ conflict: false, note: { id, body: text, updated: now * NS, by: user.username } });
+  const current = await db.prepare(`${NOTES} AND n.id = ?`).bind(id).first();
   return reply({ conflict: true, note: current && { ...current, updated: current.updated * NS } }, 409);
 }
 
-async function api(request, url, db) {
+async function api(request, url, env) {
+  const db = env.DB;
   const { method } = request, [, , area, raw, extra] = url.pathname.split('/');
   // Browsers always send Origin with these, so another website cannot write using your sign-in.
   if (!['GET', 'HEAD'].includes(method) && request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
@@ -132,6 +136,8 @@ async function api(request, url, db) {
   }
   if (area === 'users') return faces(request, db, user, id);
   if (area === 'progress' && id !== null) return progress(request, db, user, id);
+  if (area === 'images') return images(request, db, user, id);
+  if (area === 'photos') return photos(request, db, env.PHOTOS, user, id);
   if (area === 'notes') return notes(request, db, user, id);
   throw new Problem(404, 'not found');
 }
@@ -141,7 +147,7 @@ export default {
     const url = new URL(request.url), isApi = url.pathname.startsWith('/api/');
     const refuse = (status, text) => (isApi ? reply({ error: text }, status) : page(text, status));
     try {
-      if (isApi) return await api(request, url, env.DB);
+      if (isApi) return await api(request, url, env);
       if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'not allowed');
       if (!PUBLIC.has(url.pathname) && !await auth.currentUser(request, env.DB)) {
         const next = url.pathname === '/' ? '' : `?next=${encodeURIComponent(url.pathname)}`;

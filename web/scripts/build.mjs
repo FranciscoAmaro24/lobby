@@ -12,7 +12,7 @@ const replaceOnce = (text, from, to, what) => {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 cpSync(join(root, 'pages'), dist, { recursive: true });
-const items = APPS.map(a => `    <li><a href="/${a.id}/">${a.name}<span>${a.summary}</span></a></li>`).join('\n');
+const items = APPS.map(a => `    <li><a href="/${a.id}/"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true">${a.icon}</svg><div>${a.name}<span>${a.summary}</span></div></a></li>`).join('\n');
 const home = join(dist, 'index.html');
 writeFileSync(home, replaceOnce(readFileSync(home, 'utf8'), '<!--APPS-->', items, 'index.html'));
 

@@ -1,7 +1,8 @@
 # The lobby on the web
 
-https://kiko-lobby.dev: the home page, Maths trainer, Kana, Notebook and Faces, with an account for each person.
-It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`. The apps are taken from the
+https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Notebook, Faces and Photos, with an account for each person.
+It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`, and a private R2 bucket for
+photos, `kiko-lobby-photos`. The apps are taken from the
 folders beside this one when the site is built, so a change to an app reaches the site at the next deploy.
 
 ```sh
@@ -15,8 +16,8 @@ npm run deploy                 # tests, then puts it online (needs: npx wrangler
 
 People join with an invite link and choose a username, then make a face. To sign in, they choose their name from a list.
 
-**A password is optional. Without one, anyone who opens the site can choose that name, read their notes and change
-things.** Set one on the home page. The list of names and faces is public either way.
+**A password is optional. Without one, anyone who opens the site can choose that name, and change
+things as them.** Set one on the home page. The list of names and faces is public either way.
 
 - **Invites:** an owner makes a link on the home page under "People and invites". It lets up to 10 people join, for 7 days.
 - **Forgotten passwords:** an owner who has a password makes a reset link there too. It works once, for a day.
@@ -37,18 +38,26 @@ password on the home page.
 | `sessions`, `links`, `attempts` | Who is signed in, open invites and resets, and recent sign-in attempts |
 | `faces` | One face per person |
 | `progress` | One JSON value per trainer store, with a version number |
-| `notes` | Notes. Deleted ones are only marked (`deleted_at`), so they can be recovered by hand |
+| `notes` | The notebook, shared: everyone can read, change and delete every note. Deleted ones are only marked (`deleted_at`), so they can be recovered by hand |
+| `images` | Images in notes, up to 1 MB each. They stay when a note is deleted |
+| `photos` | Who added each photo, its caption and size. The files are in R2. Deleting a photo removes it for good |
 
 The trainers still save in the browser first. `pages/lobby.js` copies that to the account, and `pages/merge.js` joins the
 two when devices disagree. Resetting progress while another device has unsent changes can bring the old progress back.
 
 Change the tables with a new file in `migrations/`, then `npx wrangler d1 migrations apply kiko-lobby --remote`.
 
+## Photos
+
+`/photos/` is one wall for everyone. The browser makes each photo smaller (2400 pixels at most), which also removes the
+place it was taken. Uploads stop at 8 GB in total, below the 10 GB that R2 stores for free. Apple has no supported way for
+a website to read an iCloud library, so photos are chosen by hand; on an iPhone the picker shows the iCloud library.
+
 ## Larp meter
 
 `/larp/` ranks everyone by how far they are in an app, and the app's own bar shows your place. Each app can have its own
 meter; so far only Kana has one: the kana known in any mode, of 208. Everyone signed in can see names, faces and these
-numbers, never notes. The numbers come from each person's browser, so it can be fooled.
+numbers. The numbers come from each person's browser, so it can be fooled.
 
 ## Bringing progress from the Mac lobby
 

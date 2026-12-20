@@ -16,6 +16,17 @@ test('sanitize keeps good values and replaces bad ones', () => {
   assert.deepEqual(F.sanitize(null), F.blank());
 });
 
+test('a colour is a place in the list or a hex value, and nothing else', () => {
+  const places = [['face', 'skin'], ['hair', 'color'], ['brows', 'color'], ['eyes', 'color'], ['mouth', 'color'], ['extras', 'glassesColor'], [null, 'color']];
+  const a = F.blank(), own = places.map((_, i) => `#12345${i}`);
+  a.extras.glasses = 'round'; a.mouth.style = 'lips';
+  places.forEach(([part, field], i) => { (part ? a[part] : a)[field] = own[i]; });
+  assert.deepEqual(F.sanitize(a), a);
+  const text = F.toSVG(F.draw(a));
+  for (const c of own) assert.ok(text.includes(c), c);
+  for (const bad of ['red', '#fff', '#12345G', '#123456"/><script>', 'url(https://evil.example)', '#123456\n', -1, 99, 1.5, null, ['#123456']]) assert.equal(F.sanitize({ color: bad }).color, F.blank().color, String(bad));
+});
+
 test('random faces are always valid', () => {
   let seed = 1;
   const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);

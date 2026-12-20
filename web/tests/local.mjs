@@ -1,4 +1,4 @@
-/** Stand-ins for Cloudflare, for tests and local use: D1 on node's SQLite, and the dist/ files. */
+/** Stand-ins for Cloudflare, for tests and local use: D1 on node's SQLite, R2 in memory, and the dist/ files. */
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
@@ -30,7 +30,11 @@ export const assets = {
   },
 };
 
-export const environment = () => ({ DB: database(), ASSETS: assets });
+function bucket() {
+  const files = new Map();
+  return { files, put: async (k, v) => { files.set(k, new Uint8Array(v)); }, get: async k => (files.has(k) ? { body: files.get(k) } : null), delete: async keys => { for (const k of [keys].flat()) files.delete(k); } };
+}
+export const environment = () => ({ DB: database(), ASSETS: assets, PHOTOS: bucket() });
 /** Puts an invite in the database and returns its code. */
 export async function invite(env, { owner = 0, uses = 1, expires = Date.now() + 60_000 } = {}) {
   const code = randomBytes(32).toString('hex');

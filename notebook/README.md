@@ -10,6 +10,12 @@ python3 -m unittest -v         # tests
 
 The lobby runs it with `NOTEBOOK_DIR=~/Documents/Notebook` (see `../lobby/apps.json`).
 
+- **Formatting:** Bold (⌘B), Section, Bullets and Image buttons. Typing `- ` or `# ` at the start of a line works too, Tab
+  moves a bullet in, and images can be pasted or dropped in. The file holds Markdown; anything the editor does not know is
+  left as it is.
+- **Japanese:** the Japanese button opens a kana keyboard, and romaji typed while it is open becomes kana. It has no kanji; use
+  the Japanese keyboard of the computer or phone for those.
+- Images are made smaller (1600 pixels at most) and saved in `images` inside the notes folder. Deleting a note keeps them.
 - The first line of a note is its title. New notes are named by the time they were made, e.g. `2026-12-20 121952.md`.
 - Deleting moves the file to `.trash` inside the notes folder; nothing is removed.
 - If a file is changed by another program while it is open here, saving stops and asks which version to keep.
@@ -21,4 +27,6 @@ The lobby runs it with `NOTEBOOK_DIR=~/Documents/Notebook` (see `../lobby/apps.j
 |---|---|
 | `server.py` | The server and the note files. Standard library only |
 | `test_server.py` | Tests |
+| `web/rich.js` | The formatted editor. `rich.test.js` tests how it reads and writes Markdown: `node --test` |
+| `web/japanese.js` | The kana keyboard. `japanese.test.js` checks it, also against the Kana app's romaji |
 | `web/` | The page |
