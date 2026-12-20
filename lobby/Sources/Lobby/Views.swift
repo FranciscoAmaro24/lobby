@@ -1,6 +1,9 @@
 import LobbyCore
 import SwiftUI
 
+/// The lobby on the web, from the `web` folder. It keeps its own data.
+let website = URL(string: "https://kiko-lobby.dev/")!
+
 struct RootView: View {
     @EnvironmentObject private var model: LobbyModel
 
@@ -90,6 +93,7 @@ private struct UsersStrip: View {
                 if let faces = model.entry("faces") {
                     Button(model.users.isEmpty ? "Make a face" : "Edit faces") { model.open(faces) }.buttonStyle(.link)
                 }
+                Link("Open the website", destination: website).padding(.leading, 12).help("Opens \(website.host() ?? "") in your browser")
             }
             if model.users.isEmpty {
                 Text("No users yet. Make one in Faces; it shows up here.").foregroundStyle(.secondary)

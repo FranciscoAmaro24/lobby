@@ -1,0 +1,161 @@
+/** The lobby on the web: checks who is signed in, then serves the pages and each person's own data. */
+import * as auth from './auth.js';
+import { KEYS } from './apps.js';
+import { HEADERS, Problem, reply } from './http.js';
+import { larp, scoreOf } from './larp.js';
+
+const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
+// The same rule as notebook/server.py.
+const NOTE_ID = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$/;
+const NS = 1e6; // the notebook page counts in nanoseconds, the database in milliseconds
+
+// What the sign-in page needs before anyone is signed in. Every other file needs a session.
+const PUBLIC = new Set(['/login/', '/login/login.js', '/password.js', '/home.css', '/faces/face.js']);
+const page = (text, status) => new Response(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lobby</title><p>${text}</p>`,
+  { status, headers: { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+
+async function body(request) {
+  if (Number(request.headers.get('Content-Length')) > MAX_VALUE * 2) throw new Problem(413, 'too large');
+  let data;
+  try { data = await request.json(); } catch { throw new Problem(400, 'bad request'); }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Problem(400, 'bad request');
+  return data;
+}
+const size = text => new TextEncoder().encode(text).length;
+
+// ---------- face ----------
+async function faceOf(db, user) {
+  const row = await db.prepare('SELECT face FROM faces WHERE user_id = ?').bind(user.id).first();
+  return row ? JSON.parse(row.face) : null;
+}
+/** The Faces page expects a list of users. On the web it gets one: yourself. */
+async function faces(request, db, user, id) {
+  if (request.method === 'GET' && id === null) {
+    const face = await faceOf(db, user);
+    return reply({ users: face ? [{ id: user.id, face }] : [], single: true, name: user.username });
+  }
+  if (request.method === 'POST' && id === null) return reply({ id: user.id });
+  if (request.method === 'PUT' && id !== null) {
+    if (id !== user.id) throw new Problem(404, 'not found');
+    const { face } = await body(request);
+    const name = face?.name;
+    if (typeof name !== 'string' || !name.trim() || name.length > MAX_NAME) throw new Problem(400, `the name must be 1 to ${MAX_NAME} characters`);
+    const text = JSON.stringify(face);
+    if (size(text) > MAX_FACE) throw new Problem(400, 'the face is too large');
+    await db.prepare('INSERT INTO faces (user_id, face, updated) VALUES (?1, ?2, ?3) ON CONFLICT (user_id) DO UPDATE SET face = ?2, updated = ?3')
+      .bind(user.id, text, Date.now()).run();
+    return reply({ saved: id });
+  }
+  throw new Problem(405, 'not allowed');
+}
+
+// ---------- progress ----------
+async function progress(request, db, user, key) {
+  if (!KEYS.includes(key)) throw new Problem(404, 'not found');
+  const read = async () => {
+    const row = await db.prepare('SELECT value, version FROM progress WHERE user_id = ? AND key = ?').bind(user.id, key).first();
+    return row ? { value: JSON.parse(row.value), version: row.version } : { value: null, version: 0 };
+  };
+  if (request.method === 'GET') return reply(await read());
+  if (request.method !== 'PUT') throw new Problem(405, 'not allowed');
+  const { value, base, user: owner } = await body(request);
+  // The browser says whose progress it holds, so a shared computer cannot mix two people's.
+  if (owner !== user.id) throw new Problem(403, 'this progress belongs to someone else');
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !Number.isSafeInteger(base) || base < 0) throw new Problem(400, 'bad request');
+  const text = JSON.stringify(value);
+  if (size(text) > MAX_VALUE) throw new Problem(413, 'too large');
+  const score = scoreOf(key, value);
+  const { meta } = base === 0
+    ? await db.prepare('INSERT INTO progress (user_id, key, value, version, updated, score) VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, key, text, Date.now(), score).run()
+    : await db.prepare('UPDATE progress SET value = ?, version = version + 1, updated = ?, score = ? WHERE user_id = ? AND key = ? AND version = ?').bind(text, Date.now(), score, user.id, key, base).run();
+  return meta.changes ? reply({ version: base + 1 }) : reply(await read(), 409);
+}
+
+// ---------- notes ----------
+async function notes(request, db, user, id) {
+  if (id === null) {
+    if (request.method === 'GET') {
+      const { results } = await db.prepare('SELECT id, body, updated FROM notes WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated DESC').bind(user.id).all();
+      return reply({ notes: results.map(n => ({ ...n, updated: n.updated * NS })) });
+    }
+    if (request.method === 'POST') {
+      const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replaceAll(':', '');
+      return reply({ id: `${stamp} ${crypto.randomUUID().slice(0, 4)}` });
+    }
+    throw new Problem(405, 'not allowed');
+  }
+  if (!NOTE_ID.test(id)) throw new Problem(400, 'bad note id');
+  if (request.method === 'DELETE') {
+    const { meta } = await db.prepare('UPDATE notes SET deleted_at = ? WHERE user_id = ? AND id = ? AND deleted_at IS NULL').bind(Date.now(), user.id, id).run();
+    return reply({ deleted: meta.changes > 0 }, meta.changes ? 200 : 404);
+  }
+  if (request.method !== 'PUT') throw new Problem(405, 'not allowed');
+  const { body: text, base = null } = await body(request);
+  if (typeof text !== 'string' || !(base === null || Number.isFinite(base))) throw new Problem(400, 'bad request');
+  if (size(text) > MAX_VALUE) throw new Problem(413, 'note too large');
+  // base is the version the editor started from; a note changed since then is returned, not overwritten.
+  const from = base === null ? null : Math.round(base / NS), now = Math.max(Date.now(), (from ?? 0) + 1);
+  const { meta } = from === null
+    ? await db.prepare(`INSERT INTO notes (user_id, id, body, updated) VALUES (?1, ?2, ?3, ?4)
+        ON CONFLICT (user_id, id) DO UPDATE SET body = ?3, updated = ?4, deleted_at = NULL WHERE deleted_at IS NOT NULL`).bind(user.id, id, text, now).run()
+    : await db.prepare('UPDATE notes SET body = ?, updated = ? WHERE user_id = ? AND id = ? AND updated = ? AND deleted_at IS NULL').bind(text, now, user.id, id, from).run();
+  if (meta.changes) return reply({ conflict: false, note: { id, body: text, updated: now * NS } });
+  const current = await db.prepare('SELECT id, body, updated FROM notes WHERE user_id = ? AND id = ? AND deleted_at IS NULL').bind(user.id, id).first();
+  return reply({ conflict: true, note: current && { ...current, updated: current.updated * NS } }, 409);
+}
+
+async function api(request, url, db) {
+  const { method } = request, [, , area, raw, extra] = url.pathname.split('/');
+  // Browsers always send Origin with these, so another website cannot write using your sign-in.
+  if (!['GET', 'HEAD'].includes(method) && request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
+  let id = null;
+  try { if (raw !== undefined) id = decodeURIComponent(raw); } catch { throw new Problem(400, 'bad request'); }
+  if (extra !== undefined) throw new Problem(404, 'not found');
+  const route = id === null ? `${method} ${area}` : '';
+  switch (route) {
+    case 'POST session': return auth.signIn(request, db, await body(request));
+    case 'DELETE session': return auth.signOut(request, db);
+    case 'GET names': return auth.names(db);
+    case 'POST join': return auth.join(db, await body(request));
+    case 'POST reset-name': return auth.resetName(db, await body(request));
+    case 'POST reset': return auth.reset(db, await body(request));
+  }
+  const user = await auth.currentUser(request, db);
+  if (!user) throw new Problem(401, 'You are not signed in.');
+  switch (route) {
+    case 'GET me': return reply({ id: user.id, username: user.username, owner: Boolean(user.owner), password: Boolean(user.password), face: await faceOf(db, user) });
+    case 'POST password': return auth.changePassword(request, db, user, await body(request));
+    case 'POST username': return auth.rename(request, db, user, await body(request));
+    case 'POST links': return auth.makeLink(db, user, await body(request));
+    case 'GET larp': return larp(db, user);
+    case 'GET people': return auth.people(db, user);
+  }
+  if (area === 'users') return faces(request, db, user, id);
+  if (area === 'progress' && id !== null) return progress(request, db, user, id);
+  if (area === 'notes') return notes(request, db, user, id);
+  throw new Problem(404, 'not found');
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url), isApi = url.pathname.startsWith('/api/');
+    const refuse = (status, text) => (isApi ? reply({ error: text }, status) : page(text, status));
+    try {
+      if (isApi) return await api(request, url, env.DB);
+      if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'not allowed');
+      if (!PUBLIC.has(url.pathname) && !await auth.currentUser(request, env.DB)) {
+        const next = url.pathname === '/' ? '' : `?next=${encodeURIComponent(url.pathname)}`;
+        return new Response(null, { status: 302, headers: { ...HEADERS, Location: `/login/${next}`, 'Cache-Control': 'no-store' } });
+      }
+      const asset = await env.ASSETS.fetch(request);
+      const out = new Response(asset.body, asset);
+      for (const [k, v] of Object.entries(HEADERS)) out.headers.set(k, v);
+      out.headers.set('Cache-Control', 'private, no-cache');
+      return out;
+    } catch (e) {
+      if (e instanceof Problem) return refuse(e.status, e.message);
+      console.error(e);
+      return refuse(500, 'Something went wrong.');
+    }
+  },
+};

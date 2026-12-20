@@ -1,0 +1,130 @@
+/* Added to every app page by scripts/build.mjs: the link back to the lobby, and, for apps that keep their progress in
+   localStorage, a copy of it in the user's account. The app's own scripts start once the account's copy is in place. */
+(function () {
+  'use strict';
+  const { keys: keyList, all, larp, scripts } = document.currentScript.dataset;
+  const KEYS = (keyList || '').split(' ').filter(Boolean), ALL = (all || '').split(' ').filter(Boolean);
+  const store = window.localStorage, setItem = Storage.prototype.setItem;
+  const put = (k, v) => setItem.call(store, k, v);
+  const parse = t => { try { return JSON.parse(t); } catch { return null; } };
+  const DIRTY = 'lobby.dirty.', BASE = 'lobby.base.', UNSENT = 'lobby.unsent.', OWNER = 'lobby.owner';
+
+  // ---------- the bar ----------
+  const bar = document.createElement('div'), link = document.createElement('a'), note = document.createElement('span');
+  bar.className = 'lobby-bar'; link.href = '/'; link.textContent = 'Lobby'; note.setAttribute('role', 'status');
+  bar.append(link, note);
+  (document.querySelector('aside') || document.body).prepend(bar);
+  /** Your place in this app, linking to the leaderboard. */
+  const meter = document.createElement('a');
+  async function showMeter() {
+    if (!larp) return;
+    meter.href = `/larp/#${larp}`;
+    if (!meter.isConnected) { meter.textContent = 'Larp meter'; bar.append(meter); }
+    try {
+      const { status, data } = await api('GET', '/api/larp');
+      if (status !== 200) return;
+      const done = p => p.done[larp], me = data.people.find(p => p.me), of = data.apps.find(a => a.id === larp).of;
+      const place = 1 + data.people.filter(p => done(p) > done(me)).length;
+      meter.textContent = `Larp meter: ${Math.floor(100 * done(me) / of)}%${data.people.length > 1 ? `, place ${place} of ${data.people.length}` : ''}`;
+    } catch { /* the link still works */ }
+  }
+  const say = text => { note.textContent = text; };
+
+  // ---------- account ----------
+  async function api(method, path, data, extra) {
+    const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' },
+      body: data && JSON.stringify(data), ...extra });
+    return { status: r.status, data: await r.json().catch(() => ({})) };
+  }
+  const state = Object.fromEntries(KEYS.map(k => [k, { base: 0, writes: 0, theirs: null, timer: null, sending: false, wait: 5000, ready: false }]));
+  const setBase = (k, v) => { state[k].base = v; put(BASE + k, String(v)); };
+  /** What to send: this page's copy, joined with anything another device saved while this page was open. */
+  const outgoing = k => window.LobbyMerge.merge(k, parse(store.getItem(k)), state[k].theirs);
+
+  function later(k, ms) { clearTimeout(state[k].timer); state[k].timer = setTimeout(() => send(k), ms); }
+  async function send(k) {
+    const s = state[k];
+    if (!s.ready || s.sending || !store.getItem(DIRTY + k)) return;
+    s.sending = true;
+    clearTimeout(s.timer);
+    const writes = s.writes;
+    try {
+      const { status, data } = await api('PUT', `/api/progress/${k}`, { value: outgoing(k), base: s.base, user: store.getItem(OWNER) });
+      if (status === 200) {
+        setBase(k, data.version);
+        s.wait = 5000;
+        if (s.writes === writes) { store.removeItem(DIRTY + k); say(''); showMeter(); } else later(k, 300);
+      } else if (status === 409) {
+        s.theirs = window.LobbyMerge.merge(k, data.value, s.theirs);
+        setBase(k, data.version);
+        later(k, 0);
+      } else if (status === 401 || status === 403) {
+        say('Saved on this device only. Reload the page to sign in again.');
+      } else if (status === 413) {
+        say('Saved on this device only: there is too much progress to store.');
+      } else throw new Error(String(status));
+    } catch {
+      say('Saved on this device. It will be copied to your account when the connection is back.');
+      later(k, s.wait);
+      s.wait = Math.min(s.wait * 2, 60_000);
+    } finally { s.sending = false; }
+  }
+  Storage.prototype.setItem = function (k, v) {
+    setItem.call(this, k, v);
+    if (this !== store || !KEYS.includes(k)) return;
+    state[k].writes++;
+    put(DIRTY + k, '1');
+    later(k, 800);
+  };
+  window.addEventListener('online', () => KEYS.forEach(send));
+  window.addEventListener('pagehide', () => {
+    for (const k of KEYS) {
+      const s = state[k];
+      if (!s.ready || s.sending || !store.getItem(DIRTY + k)) continue;
+      const data = { value: outgoing(k), base: s.base, user: store.getItem(OWNER) };
+      // Browsers allow 64 KB here. Anything left over is sent the next time the app opens on this device.
+      if (new Blob([JSON.stringify(data)]).size < 60_000) api('PUT', `/api/progress/${k}`, data, { keepalive: true }).catch(() => {});
+    }
+  });
+
+  /** If someone else used this browser last, their progress is put aside until they come back. */
+  function changeOwner(id) {
+    const before = store.getItem(OWNER);
+    if (before === id) return;
+    for (const k of ALL) {
+      const mine = store.getItem(k);
+      if (before && mine && store.getItem(DIRTY + k)) put(`${UNSENT}${before}.${k}`, mine);
+      for (const name of [k, DIRTY + k, BASE + k]) store.removeItem(name);
+      const unsent = store.getItem(`${UNSENT}${id}.${k}`);
+      if (unsent) { put(k, unsent); put(DIRTY + k, '1'); store.removeItem(`${UNSENT}${id}.${k}`); }
+    }
+    put(OWNER, id);
+  }
+  async function fetchProgress() {
+    const me = await api('GET', '/api/me');
+    if (me.status !== 200) throw new Error(String(me.status));
+    changeOwner(me.data.id);
+    await Promise.all(KEYS.map(async k => {
+      const { status, data } = await api('GET', `/api/progress/${k}`);
+      if (status !== 200) throw new Error(String(status));
+      const mine = parse(store.getItem(k)), unsent = mine && store.getItem(DIRTY + k);
+      if (!unsent) {
+        if (data.value) put(k, JSON.stringify(data.value)); else store.removeItem(k);
+        store.removeItem(DIRTY + k);
+      } else if (store.getItem(BASE + k) !== String(data.version)) put(k, JSON.stringify(window.LobbyMerge.merge(k, mine, data.value)));
+      setBase(k, data.version);
+      state[k].ready = true;
+      if (unsent) later(k, 0);
+    }));
+  }
+  function start() {
+    for (const src of (scripts || '').split(' ').filter(Boolean)) {
+      const s = document.createElement('script');
+      s.src = src; s.async = false; // keeps their order
+      document.body.append(s);
+    }
+  }
+  if (!KEYS.length) return start();
+  say('Loading');
+  fetchProgress().then(() => say(''), () => say('Your account could not be reached. Progress is saved on this device for now; reload to try again.')).then(() => { start(); showMeter(); });
+})();

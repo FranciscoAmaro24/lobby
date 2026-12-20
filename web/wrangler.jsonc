@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "kiko-lobby",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  // One address only, so cookies and links have one home.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "kiko-lobby.dev", "custom_domain": true }],
+  "build": { "command": "node scripts/build.mjs" },
+  // Every request goes through the worker, which checks the sign-in before serving any file.
+  "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "kiko-lobby", "database_id": "ac8398be-eed4-4248-bde4-da6e56a8b0a8", "migrations_dir": "migrations" }],
+  "observability": { "enabled": true }
+}

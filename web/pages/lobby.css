@@ -1,0 +1,6 @@
+.lobby-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 24px 0; font-size: 14px; color: var(--soft); max-width: 1000px; margin: 0 auto; }
+.lobby-bar a { color: var(--accent); }
+.lobby-bar a:last-child { margin-left: auto; }
+.lobby-bar a:first-child { margin-left: 0; }
+aside > .lobby-bar { margin: 0; padding: 14px 16px 0; }
+aside > .lobby-bar:has(+ h1) { padding: 0 0 12px; }

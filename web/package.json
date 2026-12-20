@@ -1,0 +1,11 @@
+{
+  "name": "kiko-lobby-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs && node --test",
+    "dev": "node scripts/build.mjs && node tests/dev-server.mjs",
+    "deploy": "npm test && npx wrangler deploy"
+  }
+}

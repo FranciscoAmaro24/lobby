@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import '../pages/merge.js';
+const { merge } = globalThis.LobbyMerge;
+
+test('sessions from both devices are kept once, in order', () => {
+  const r = merge('math-trainer.v1', { cfg: 1, sessions: [{ at: 1 }, { at: 3 }] }, { cfg: 2, sessions: [{ at: 1 }, { at: 2 }] });
+  assert.deepEqual(r, { cfg: 1, sessions: [{ at: 1 }, { at: 2 }, { at: 3 }] });
+});
+test('times tables keep the fuller list, then the newer copy', () => {
+  const r = merge('math-trainer.tables.v1', { facts: { a: [1], b: [1, 2] }, history: [{ at: 1 }] }, { facts: { a: [9], b: [3], c: [4] }, history: [{ at: 2 }] });
+  assert.deepEqual(r.facts, { a: [9], b: [1, 2], c: [4] }); assert.equal(r.history.length, 2);
+});
+test('each kana keeps its latest practice', () => {
+  const r = merge('kana-trainer.v1', { facts: { x: [1], y: [1] }, stats: { x: { last: 5 }, y: { last: 1 } } }, { facts: { x: [2], y: [2], z: [2] }, stats: { x: { last: 4 }, y: { last: 2 } } });
+  assert.deepEqual(r.facts, { x: [1], y: [2], z: [2] }); assert.deepEqual(r.stats, { x: { last: 5 }, y: { last: 2 } });
+});
+test('a missing side gives the other', () => { assert.deepEqual(merge('kana-trainer.v1', null, { a: 1 }), { a: 1 }); assert.deepEqual(merge('kana-trainer.v1', { a: 1 }, null), { a: 1 }); });

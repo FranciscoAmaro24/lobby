@@ -24,6 +24,11 @@ MAX_NOTE = 5 * 1024 * 1024
 NOTE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$")
 
 
+def version(p: Path) -> int:
+    """When the file last changed, in nanoseconds, but whole microseconds: the page's numbers (doubles) cannot hold more."""
+    return p.stat().st_mtime_ns // 1000 * 1000
+
+
 class Notes:
     def __init__(self, folder: Path):
         self.folder = folder
@@ -38,7 +43,7 @@ class Notes:
         out = []
         for p in self.folder.glob("*.md"):
             if p.is_file() and NOTE_ID.match(p.stem):
-                out.append({"id": p.stem, "body": p.read_text(encoding="utf-8", errors="replace"), "updated": p.stat().st_mtime_ns})
+                out.append({"id": p.stem, "body": p.read_text(encoding="utf-8", errors="replace"), "updated": version(p)})
         return sorted(out, key=lambda n: n["updated"], reverse=True)
 
     def new_id(self) -> str:
@@ -49,17 +54,17 @@ class Notes:
         """Writes the note. base is the version the editor started from (None for a new note); if the file
         has changed since, nothing is written and the current note is returned with conflict set."""
         p = self.path(note_id)
-        current = p.stat().st_mtime_ns if p.exists() else None
+        current = version(p) if p.exists() else None
         if current != base:
             return {"conflict": True, "note": self.read(note_id) if current else None}
         tmp = p.with_name(f".{note_id}.{secrets.token_hex(4)}.tmp")
         tmp.write_text(body, encoding="utf-8")
         os.replace(tmp, p)
-        return {"conflict": False, "note": {"id": note_id, "body": body, "updated": p.stat().st_mtime_ns}}
+        return {"conflict": False, "note": {"id": note_id, "body": body, "updated": version(p)}}
 
     def read(self, note_id: str):
         p = self.path(note_id)
-        return {"id": note_id, "body": p.read_text(encoding="utf-8", errors="replace"), "updated": p.stat().st_mtime_ns}
+        return {"id": note_id, "body": p.read_text(encoding="utf-8", errors="replace"), "updated": version(p)}
 
     def delete(self, note_id: str) -> bool:
         p = self.path(note_id)

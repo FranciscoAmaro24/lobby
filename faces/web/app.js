@@ -42,7 +42,7 @@
   function status(text, error = false) { const s = $('status'); s.textContent = text; s.classList.toggle('error', error); }
 
   // ---------- state ----------
-  let users = [], currentId = null, face = F.random(), savedAs = null, undo = [], tab = 'face';
+  let users = [], single = false, startName = '', currentId = null, face = F.random(), savedAs = null, undo = [], tab = 'face';
   const dirty = () => JSON.stringify(face) !== savedAs;
 
   function change(fn) {
@@ -138,7 +138,7 @@
   function render() {
     $('preview').replaceChildren(svgOf(face, { label: `Face of ${face.name || 'a new user'}` }));
     $('undo').disabled = !undo.length;
-    $('delete').hidden = !currentId;
+    $('delete').hidden = !currentId || single;
     if (dirty()) status(currentId ? 'Changed, not saved' : 'New, not saved');
     renderPanel();
     renderUsers();
@@ -164,10 +164,14 @@
     try {
       const data = await api('GET', '/api/users');
       users = data.users.map(u => ({ id: u.id, face: F.sanitize(u.face) }));
-      $('folder').textContent = `Saved in ${data.folder}`;
+      startName = data.name || '';
+      single = data.single === true; // a web account has one face, its owner's
+      $('new').hidden = single;
+      $('title').textContent = single ? 'You' : 'Users';
+      $('folder').textContent = data.folder ? `Saved in ${data.folder}` : 'Saved in your account';
     } catch (e) { return status(`Could not read the users: ${problem(e)}.`, true); }
     const u = users.find(x => x.id === selectId) || (selectId === undefined ? users[0] : null);
-    if (u) open(u.id, u.face); else if (selectId === undefined) open(null, F.random()); else renderUsers();
+    if (u) open(u.id, u.face); else if (selectId === undefined) open(null, { ...F.random(), name: startName }); else renderUsers();
   }
 
   /** The face as a 256 pixel PNG, for the lobby. */
@@ -193,7 +197,7 @@
       await api('PUT', `/api/users/${id}`, { face, icon: await icon(face) });
       currentId = id; savedAs = JSON.stringify(face);
       await load(id);
-      status(`Saved. ${face.name} is a lobby user now.`);
+      status(single ? 'Saved.' : `Saved. ${face.name} is a lobby user now.`);
     } catch (e) { status(`Not saved: ${problem(e)}.`, true); }
   }
 

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobby</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<main>
+  <section id="you" hidden>
+    <a href="/faces/" id="face-link" aria-label="Change your face"><img id="face" alt="" width="96" height="96"></a>
+    <div><h1 id="name"></h1><p class="soft"><span id="username"></span> <button type="button" id="sign-out" class="link">Switch user</button></p></div>
+  </section>
+  <p id="welcome" hidden>Start by making your face. <a href="/faces/">Open the editor</a></p>
+  <p id="status" role="status"></p>
+  <ul id="apps">
+<!--APPS-->
+    <li><a href="/larp/">Larp meter<span>Everyone's progress in Kana, ranked</span></a></li>
+  </ul>
+  <details id="others" hidden>
+    <summary>People and invites</summary>
+    <ul id="people" class="people"></ul>
+    <button type="button" id="invite">Make an invite link</button>
+    <p id="link-about" role="status"></p>
+    <input id="link" readonly hidden aria-label="Link to send">
+  </details>
+  <details>
+    <summary>Change your username or password</summary>
+    <p id="no-password" hidden>You have no password, so anyone who opens this site can choose your name, see your notes and change things.</p>
+    <form id="username-form">
+      <label>New username <input id="un-new" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="30" required></label>
+      <label>Your password <input id="un-password" type="password" autocomplete="current-password" required></label>
+      <button>Change username</button>
+      <p id="un-status" role="status"></p>
+    </form>
+    <form id="password-form">
+      <input id="pw-user" autocomplete="username" hidden>
+      <label>Current password <input id="pw-old" type="password" autocomplete="current-password" required></label>
+      <label>New password <input id="pw-new" type="password" autocomplete="new-password" required></label>
+      <button id="pw-go">Change password</button>
+      <p id="pw-status" role="status"></p>
+    </form>
+  </details>
+  <details>
+    <summary>Bring progress and notes from the Mac lobby</summary>
+    <p>Choose the <code>lobby-export.json</code> file made by <code>web/scripts/export.py</code>. Importing it twice does no harm.</p>
+    <input id="import" type="file" accept="application/json,.json" aria-label="Export file">
+    <p id="imported" role="status"></p>
+  </details>
+</main>
+<script src="/faces/face.js"></script>
+<script src="merge.js"></script>
+<script src="password.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

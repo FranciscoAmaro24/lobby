@@ -33,6 +33,7 @@ struct LobbyApp: App {
                 }
                 Divider()
                 Button("Reload") { model.currentPane?.reload() }.keyboardShortcut("r").disabled(model.current == nil)
+                Button("Open the Website") { NSWorkspace.shared.open(website) }
                 Button("Edit App List") { model.editList() }
                 Button("Reload App List") { model.loadList() }.keyboardShortcut("r", modifiers: [.command, .shift])
             }
@@ -52,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             source.resume()
             signals.append(source)
         }
-        // `Lobby --open quizbook` goes straight to one app.
+        // `Lobby --open notebook` goes straight to one app.
         let args = CommandLine.arguments
         if let i = args.firstIndex(of: "--open"), i + 1 < args.count, let entry = LobbyModel.shared.entry(args[i + 1]) {
             LobbyModel.shared.open(entry, in: args.contains("--window") ? .window : .lobby)

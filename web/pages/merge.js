@@ -1,0 +1,40 @@
+/* Joins two copies of an app's progress, when two devices both changed it. No DOM here, so node can test it. */
+(function (root) {
+  'use strict';
+  const list = v => (Array.isArray(v) ? v : []), object = v => (v && typeof v === 'object' ? v : {});
+  const byTime = (a, b) => [...new Map([...list(b), ...list(a)].map(x => [x.at, x])).values()].sort((x, y) => x.at - y.at);
+  const latest = v => Math.max(0, ...list(v).map(h => h.at));
+  const keysOf = (a, b) => new Set([...Object.keys(object(a)), ...Object.keys(object(b))]);
+
+  const MERGE = {
+    'math-trainer.v1': (a, b) => ({ ...b, ...a, sessions: byTime(a.sessions, b.sessions) }),
+    // A fact holds its last six times, so the two lists cannot be joined: keep the longer, or the more recently used copy.
+    'math-trainer.tables.v1': (a, b) => {
+      const facts = {}, aIsNewer = latest(a.history) >= latest(b.history);
+      for (const k of keysOf(a.facts, b.facts)) {
+        const x = list(a.facts?.[k]), y = list(b.facts?.[k]);
+        facts[k] = x.length === y.length ? (aIsNewer ? x : y) : x.length > y.length ? x : y;
+      }
+      return { ...b, ...a, facts, history: byTime(a.history, b.history) };
+    },
+    // Each kana keeps the copy that was practised last.
+    'kana-trainer.v1': (a, b) => {
+      const facts = {}, stats = {};
+      const rank = (d, k) => (d.facts?.[k] ? [d.stats?.[k]?.last || 0, d.stats?.[k]?.seen || 0] : [-1, -1]);
+      for (const k of keysOf(a.facts, b.facts)) {
+        const [x, y] = [rank(a, k), rank(b, k)], from = x[0] > y[0] || (x[0] === y[0] && x[1] >= y[1]) ? a : b;
+        facts[k] = from.facts[k];
+        if (from.stats?.[k]) stats[k] = from.stats[k];
+      }
+      return { ...b, ...a, facts, stats, history: byTime(a.history, b.history) };
+    },
+  };
+  /** mine wins where the two cannot be joined, such as settings. */
+  function merge(key, mine, theirs) {
+    if (!theirs) return mine;
+    if (!mine) return theirs;
+    return MERGE[key] ? MERGE[key](mine, theirs) : mine;
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = { merge };
+  else root.LobbyMerge = { merge };
+})(globalThis);

@@ -1,9 +1,11 @@
 """Run: python3 -m unittest -v"""
 import http.client
 import json
+import os
 import tempfile
 import threading
 import unittest
+from decimal import Decimal
 from pathlib import Path
 
 import server
@@ -62,7 +64,7 @@ class ServerTest(unittest.TestCase):
     def test_conflict_when_changed_elsewhere(self):
         status, data = self.call("PUT", "/api/notes/a", {"body": "one", "base": None})
         version = data["note"]["updated"]
-        import os, time
+        import time
         time.sleep(0.01)
         (self.folder / "a.md").write_text("edited in another program", encoding="utf-8")
         os.utime(self.folder / "a.md")
@@ -73,6 +75,15 @@ class ServerTest(unittest.TestCase):
         # Saving a new note over an existing file is a conflict too.
         status, _ = self.call("PUT", "/api/notes/a", {"body": "three", "base": None})
         self.assertEqual(status, 409)
+
+    def test_versions_survive_the_page(self):
+        # JavaScript numbers are doubles, printed in their shortest form, as Python's repr does.
+        for ns in (1797180298815123456, 1797180298999999999, 1797180300000000001):
+            (self.folder / "a.md").write_text("x", encoding="utf-8")
+            os.utime(self.folder / "a.md", ns=(ns, ns))
+            sent = self.call("GET", "/api/notes")[1]["notes"][0]["updated"]
+            back = int(Decimal(repr(float(sent))))
+            self.assertEqual(self.call("PUT", "/api/notes/a", {"body": "y", "base": back})[0], 200)
 
     def test_ids_stay_inside_the_folder(self):
         for bad in ["..%2Fescape", "%2Etrash", "a%2Fb", ".hidden", "..", "x" * 130]:

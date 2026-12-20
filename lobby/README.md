@@ -9,7 +9,7 @@ One Mac window for the apps in this folder. Each opens inside the lobby or in it
 ```
 
 Keys: ⌘1 to ⌘9 open an app, ⌘0 returns to the lobby, ⌘R reloads.
-From a terminal: `open -a Lobby --args --open quizbook` (add `--window` for its own window).
+From a terminal: `open -a Lobby --args --open notebook` (add `--window` for its own window).
 
 ## Users
 
@@ -32,7 +32,7 @@ Add an entry to `apps.json`, then press ⇧⌘R in the lobby. No rebuild is need
 `embed` is one of:
 
 - `{"type": "page", "file": "index.html"}` for static files.
-- `{"type": "server", "command": ["venv/bin/python", "..."], "port": 8791}` for a local web server. It must listen on
+- `{"type": "server", "command": ["venv/bin/python", "..."], "port": 9000}` for a local web server. It must listen on
   127.0.0.1. It starts when opened and stops when you press Stop or quit. Optional: `environment`, `path`, and
   `session` (arguments that make the program print a sign-in token, and the localStorage key to keep it in).
 - `{"type": "view", "name": "etf"}` for a SwiftUI app compiled into the lobby.

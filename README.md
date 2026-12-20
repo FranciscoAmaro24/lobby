@@ -9,10 +9,11 @@ A Mac launcher for my side projects, and the small apps written for it.
 | `kana-trainer/` | Hiragana and katakana: read, recall and listen |
 | `notebook/` | Notes, saved as Markdown files |
 | `faces/` | Avatar maker for the lobby's users |
+| `web/` | The website, kiko-lobby.dev: these apps with accounts, on Cloudflare |
 
 Each folder has its own README with how to run and test it.
 
 The lobby also opens apps that live in other repositories, next to this one in the same parent folder
-(`../chinese-learning-app`, `../emea-etf-diversifier`, `../IssueDesk`, `../CoastalQuizbook`). Two of them,
+(`../chinese-learning-app`, `../emea-etf-diversifier`, `../IssueDesk`). Two of them,
 IssueDesk and the ETF app, are compiled into the lobby through the symbolic links in `lobby/Linked` and
 `lobby/Sources/*/App`, so building the lobby needs those folders checked out beside this one.

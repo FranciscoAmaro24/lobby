@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobby</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/home.css">
+</head>
+<body>
+<main>
+  <h1 id="title">Who is using the lobby?</h1>
+  <p id="about" class="soft" hidden></p>
+  <form id="form">
+    <img id="face" alt="" width="96" height="96" hidden>
+    <label id="who-row">Name <select id="who"></select></label>
+    <label id="username-row">Username <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"></label>
+    <label id="password-row"><span id="password-label">Password</span> <input id="password" name="password" type="password"></label>
+    <button id="go" class="primary">Enter</button>
+    <p id="status" role="alert"></p>
+  </form>
+  <p id="help" class="soft">New here? Ask someone in the lobby for an invite link.</p>
+</main>
+<script src="/faces/face.js"></script>
+<script src="/password.js"></script>
+<script src="/login/login.js"></script>
+</body>
+</html>

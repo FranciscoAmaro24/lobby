@@ -6,7 +6,7 @@
   const HEADERS = { 'Content-Type': 'application/json', 'X-Notebook': '1' };
 
   // A note is { id, body, updated } where updated is the file's version on disk, or null if never saved.
-  let notes = [], current = null, dirty = false, timer = null, saving = null;
+  let notes = [], folder = null, current = null, dirty = false, timer = null, saving = null;
 
   async function api(method, path, body, extra = {}) {
     const r = await fetch(path, { method, headers: HEADERS, body: body === undefined ? undefined : JSON.stringify(body), ...extra });
@@ -152,7 +152,7 @@
     const note = current;
     if (!note) return;
     if (note.updated != null) {
-      if (!confirm(`Delete "${title(note.body)}"? The file moves to the .trash folder inside the notes folder.`)) return;
+      if (!confirm(`Delete "${title(note.body)}"?${folder ? ' The file moves to the .trash folder inside the notes folder.' : ''}`)) return;
       clearTimeout(timer); if (saving) await saving;
       const { status: code, data } = await api('DELETE', noteUrl(note.id)).catch(() => ({ status: 0, data: {} }));
       if (code !== 200 && code !== 404) return status(`Not deleted: ${data.error || 'the notebook server is not answering'}.`, true);
@@ -189,7 +189,8 @@
     } catch (e) {
       return status(`Could not read the notes: ${e instanceof TypeError ? 'the notebook server is not answering' : e.message}.`, true);
     }
-    $('folder').textContent = `Files in ${data.folder}`;
+    folder = data.folder || null;
+    $('folder').textContent = folder ? `Files in ${folder}` : 'Saved in your account';
     const keep = notes.filter(n => n.updated == null || n.conflict !== undefined);
     const fresh = data.notes.filter(n => !keep.some(k => k.id === n.id));
     const id = current && current.id;

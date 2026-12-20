@@ -93,27 +93,6 @@
       }
     },
     {
-      "id": "quizbook",
-      "name": "Coastal Quizbook",
-      "summary": "Course quizzes and assignments, local copy",
-      "symbol": "water.waves",
-      "folder": "../CoastalQuizbook",
-      "embed": {
-        "type": "server",
-        "command": [
-          "myenv/bin/python",
-          "-m",
-          "flask",
-          "--app",
-          "app",
-          "run",
-          "--port",
-          "8791"
-        ],
-        "port": 8791
-      }
-    },
-    {
       "id": "faces",
       "name": "Faces",
       "summary": "Make a face for each lobby user",
