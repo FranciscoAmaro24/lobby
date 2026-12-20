@@ -1,0 +1,16 @@
+# Only these projects belong to this repository. The other folders here have their own repositories or stay local.
+/*
+!/.gitignore
+!/README.md
+!/lobby/
+!/math-trainer/
+!/kana-trainer/
+!/notebook/
+!/faces/
+
+.DS_Store
+.build/
+build/
+__pycache__/
+node_modules/
+/notebook/notes/

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Faces</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <h1>Users</h1>
+  <ul id="users" aria-label="Users"></ul>
+  <button type="button" id="new">New face</button>
+  <p id="folder" class="soft"></p>
+</aside>
+<main>
+  <section class="stage" aria-label="Preview">
+    <div id="preview"></div>
+    <label class="name">Name <input id="name" type="text" maxlength="30" autocomplete="off" spellcheck="false"></label>
+    <div class="actions">
+      <button type="button" id="save" class="primary">Save <kbd>⌘S</kbd></button>
+      <button type="button" id="random">Random</button>
+      <button type="button" id="undo">Undo <kbd>⌘Z</kbd></button>
+      <button type="button" id="delete">Delete</button>
+    </div>
+    <p id="status" class="soft" aria-live="polite"></p>
+  </section>
+  <section class="parts">
+    <div id="tabs" role="tablist" aria-label="Parts"></div>
+    <div id="panel" role="tabpanel"></div>
+  </section>
+</main>
+<script src="face.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maths trainer</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <span class="name">Maths trainer</span>
+  <nav>
+    <button type="button" data-go="setup">Train</button>
+    <button type="button" data-go="tables">Times tables</button>
+    <button type="button" data-go="progress">Progress</button>
+  </nav>
+</header>
+
+<main id="setup" hidden>
+  <form id="config">
+    <section class="presets" aria-labelledby="presets-title">
+      <h2 id="presets-title">Tests</h2>
+      <div id="preset-list"></div>
+    </section>
+    <section class="settings" aria-labelledby="settings-title">
+      <h2 id="settings-title">Settings</h2>
+      <p id="preset-note" class="note"></p>
+      <div id="fields"></div>
+      <p id="config-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">Start</button>
+      <span class="keys">Enter</span>
+    </section>
+  </form>
+</main>
+
+<main id="run" hidden>
+  <div class="status">
+    <span id="clock"></span>
+    <span id="count"></span>
+    <span id="score"></span>
+    <button type="button" id="end">End <kbd>Esc</kbd></button>
+  </div>
+  <div id="bar"><div></div></div>
+  <p id="prompt" aria-live="polite"></p>
+  <div id="choices"></div>
+  <form id="typed" autocomplete="off">
+    <input id="answer" type="text" inputmode="text" spellcheck="false" autocapitalize="off" aria-label="Your answer">
+    <span id="unit"></span>
+  </form>
+  <p class="run-keys"><button type="button" id="skip">Skip <kbd>S</kbd></button> <span id="hint"></span></p>
+  <p id="feedback" aria-live="polite"></p>
+</main>
+
+<main id="results" hidden></main>
+<main id="progress" hidden></main>
+<main id="tables" hidden></main>
+
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script src="tables.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

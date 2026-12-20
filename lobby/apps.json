@@ -1,0 +1,135 @@
+{
+  "apps": [
+    {
+      "id": "math-trainer",
+      "name": "Maths trainer",
+      "summary": "Timed mental arithmetic for trading interviews",
+      "symbol": "plus.forwardslash.minus",
+      "folder": "../math-trainer",
+      "embed": {
+        "type": "page",
+        "file": "index.html"
+      }
+    },
+    {
+      "id": "kana-trainer",
+      "name": "Kana",
+      "summary": "Hiragana and katakana: read, recall and listen",
+      "symbol": "character.ja",
+      "folder": "../kana-trainer",
+      "embed": {
+        "type": "page",
+        "file": "index.html"
+      }
+    },
+    {
+      "id": "notebook",
+      "name": "Notebook",
+      "summary": "Notes, saved as Markdown files",
+      "symbol": "note.text",
+      "folder": "../notebook",
+      "embed": {
+        "type": "server",
+        "command": [
+          "/usr/bin/python3",
+          "server.py"
+        ],
+        "environment": {
+          "NOTEBOOK_DIR": "~/Documents/Notebook",
+          "NOTEBOOK_PORT": "8795"
+        },
+        "port": 8795
+      }
+    },
+    {
+      "id": "longxia",
+      "name": "Lóngxiā",
+      "summary": "Chinese study for HSK 3.0",
+      "symbol": "character.book.closed",
+      "folder": "../chinese-learning-app/app",
+      "bundle": "src-tauri/target/release/bundle/macos/Longxia.app",
+      "embed": {
+        "type": "server",
+        "command": [
+          "src-tauri/target/release/longxia-server"
+        ],
+        "environment": {
+          "LONGXIA_DB": "~/Library/Application Support/com.longxia.study/longxia.db",
+          "LONGXIA_WEB_DIR": "dist",
+          "LONGXIA_ADDR": "127.0.0.1:8793"
+        },
+        "port": 8793,
+        "session": {
+          "arguments": [
+            "--local-session"
+          ],
+          "storageKey": "longxia_token"
+        }
+      }
+    },
+    {
+      "id": "etf-diversifier",
+      "name": "EMEA ETF Diversifier",
+      "summary": "Portfolio concentration and ETF alternatives",
+      "symbol": "chart.pie",
+      "folder": "../emea-etf-diversifier",
+      "bundle": "build/EMEA ETF Diversifier.app",
+      "exclusive": true,
+      "embed": {
+        "type": "view",
+        "name": "etf"
+      }
+    },
+    {
+      "id": "issuedesk",
+      "name": "IssueDesk",
+      "summary": "Read and answer GitHub issues",
+      "symbol": "exclamationmark.bubble",
+      "folder": "../IssueDesk",
+      "bundle": "/Applications/IssueDesk.app",
+      "embed": {
+        "type": "view",
+        "name": "issuedesk"
+      }
+    },
+    {
+      "id": "quizbook",
+      "name": "Coastal Quizbook",
+      "summary": "Course quizzes and assignments, local copy",
+      "symbol": "water.waves",
+      "folder": "../CoastalQuizbook",
+      "embed": {
+        "type": "server",
+        "command": [
+          "myenv/bin/python",
+          "-m",
+          "flask",
+          "--app",
+          "app",
+          "run",
+          "--port",
+          "8791"
+        ],
+        "port": 8791
+      }
+    },
+    {
+      "id": "faces",
+      "name": "Faces",
+      "summary": "Make a face for each lobby user",
+      "symbol": "face.smiling",
+      "folder": "../faces",
+      "embed": {
+        "type": "server",
+        "command": [
+          "/usr/bin/python3",
+          "server.py"
+        ],
+        "environment": {
+          "FACES_PORT": "8800"
+        },
+        "port": 8800
+      }
+    }
+  ]
+}

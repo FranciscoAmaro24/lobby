@@ -1,0 +1,211 @@
+/* Notebook page: a list of notes and an editor that saves as you type. Text goes in through textContent and value only. */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const editor = $('editor'), search = $('search'), list = $('list');
+  const HEADERS = { 'Content-Type': 'application/json', 'X-Notebook': '1' };
+
+  // A note is { id, body, updated } where updated is the file's version on disk, or null if never saved.
+  let notes = [], current = null, dirty = false, timer = null, saving = null;
+
+  async function api(method, path, body, extra = {}) {
+    const r = await fetch(path, { method, headers: HEADERS, body: body === undefined ? undefined : JSON.stringify(body), ...extra });
+    let data = {};
+    try { data = await r.json(); } catch { /* empty reply */ }
+    return { status: r.status, data };
+  }
+  const noteUrl = id => `/api/notes/${encodeURIComponent(id)}`;
+
+  // ---------- list ----------
+  const lines = body => body.split('\n').map(l => l.trim()).filter(Boolean);
+  const title = body => (lines(body)[0] || '').replace(/^#+\s*/, '').slice(0, 120) || 'Untitled';
+  function when(ns) {
+    if (ns == null) return 'not saved';
+    const d = new Date(ns / 1e6), today = new Date().toDateString() === d.toDateString();
+    return today ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+      : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  }
+  function renderList() {
+    const q = search.value.trim().toLowerCase();
+    const shown = notes.filter(n => !q || n.body.toLowerCase().includes(q));
+    list.replaceChildren(...shown.map(n => {
+      const b = document.createElement('b'), small = document.createElement('small'), button = document.createElement('button');
+      b.textContent = title(n.body);
+      small.textContent = [when(n.updated), lines(n.body)[1]].filter(Boolean).join(' · ');
+      button.type = 'button';
+      button.append(b, small);
+      if (n === current) button.setAttribute('aria-current', 'true');
+      button.addEventListener('click', () => open(n));
+      const li = document.createElement('li');
+      li.append(button);
+      return li;
+    }));
+    if (!shown.length && notes.length) {
+      const li = document.createElement('li');
+      li.className = 'soft none'; li.textContent = 'No note matches.';
+      list.append(li);
+    }
+    const none = !current;
+    editor.hidden = none; $('delete').hidden = none; $('empty').hidden = !none;
+  }
+  function status(text, error = false) { const s = $('status'); s.textContent = text; s.classList.toggle('error', error); }
+
+  // ---------- opening and saving ----------
+  /** A new note left empty is dropped rather than saved. */
+  function dropIfEmpty(note) {
+    if (note && note.updated == null && !note.body.trim()) notes = notes.filter(n => n !== note);
+  }
+  async function open(note) {
+    if (note && note === current) return editor.focus();
+    await save();
+    dropIfEmpty(current);
+    current = note;
+    editor.value = note ? note.body : '';
+    $('conflict').hidden = !(note && note.conflict !== undefined);
+    status(note && note.updated != null ? `Saved ${when(note.updated)}` : '');
+    renderList();
+    if (note) editor.focus();
+  }
+
+  editor.addEventListener('input', () => {
+    if (!current) return;
+    current.body = editor.value;
+    dirty = true;
+    notes = [current, ...notes.filter(n => n !== current)];
+    renderList();
+    status('Editing');
+    clearTimeout(timer);
+    timer = setTimeout(save, 600);
+  });
+
+  async function save() {
+    clearTimeout(timer);
+    if (saving) await saving;
+    const note = current;
+    if (!note || !dirty || note.conflict !== undefined) return;
+    if (note.updated == null && !note.body.trim()) { dirty = false; return; }
+    dirty = false;
+    status('Saving');
+    saving = (async () => {
+      try {
+        const { status: code, data } = await api('PUT', noteUrl(note.id), { body: note.body, base: note.updated });
+        if (code === 200) {
+          note.updated = data.note.updated;
+          if (note === current && !dirty) status(`Saved ${when(note.updated)}`);
+        } else if (code === 409) {
+          note.conflict = data.note;
+          if (note === current) $('conflict').hidden = false;
+          status('Not saved', true);
+        } else {
+          throw new Error(data.error || `error ${code}`);
+        }
+      } catch (e) {
+        if (note === current) { dirty = true; timer = setTimeout(save, 5000); }
+        status(`Not saved: ${e instanceof TypeError ? 'the notebook server is not answering' : e.message}. Trying again.`, true);
+      } finally {
+        saving = null;
+        renderList();
+      }
+    })();
+    await saving;
+  }
+
+  // Another program changed or deleted the file since this page read it.
+  $('keep').addEventListener('click', () => {
+    const theirs = current.conflict;
+    delete current.conflict;
+    current.updated = theirs ? theirs.updated : null;
+    $('conflict').hidden = true;
+    dirty = true;
+    save();
+  });
+  $('theirs').addEventListener('click', () => {
+    const theirs = current.conflict;
+    delete current.conflict;
+    $('conflict').hidden = true;
+    dirty = false;
+    if (!theirs) { notes = notes.filter(n => n !== current); current = null; return open(notes[0] || null); }
+    current.body = theirs.body; current.updated = theirs.updated;
+    editor.value = theirs.body;
+    status(`Saved ${when(theirs.updated)}`);
+    renderList();
+  });
+
+  $('new').addEventListener('click', newNote);
+  async function newNote() {
+    await save();
+    try {
+      const { status: code, data } = await api('POST', '/api/notes', {});
+      if (code !== 200) throw new Error(data.error || `error ${code}`);
+      const note = { id: data.id, body: '', updated: null };
+      search.value = '';
+      dropIfEmpty(current);
+      notes.unshift(note);
+      current = null;
+      open(note);
+    } catch (e) {
+      status(`Could not make a note: ${e instanceof TypeError ? 'the notebook server is not answering' : e.message}.`, true);
+    }
+  }
+
+  $('delete').addEventListener('click', async () => {
+    const note = current;
+    if (!note) return;
+    if (note.updated != null) {
+      if (!confirm(`Delete "${title(note.body)}"? The file moves to the .trash folder inside the notes folder.`)) return;
+      clearTimeout(timer); if (saving) await saving;
+      const { status: code, data } = await api('DELETE', noteUrl(note.id)).catch(() => ({ status: 0, data: {} }));
+      if (code !== 200 && code !== 404) return status(`Not deleted: ${data.error || 'the notebook server is not answering'}.`, true);
+    }
+    dirty = false;
+    notes = notes.filter(n => n !== note);
+    current = null;
+    open(notes[0] || null);
+  });
+
+  search.addEventListener('input', renderList);
+
+  document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); save(); }
+    if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === 'KeyN') { e.preventDefault(); newNote(); }
+  });
+
+  // Last chance to save when the page goes away.
+  window.addEventListener('pagehide', () => {
+    if (current && dirty && current.conflict === undefined && (current.updated != null || current.body.trim())) {
+      fetch(noteUrl(current.id), { method: 'PUT', headers: HEADERS, keepalive: true, body: JSON.stringify({ body: current.body, base: current.updated }) });
+    }
+  });
+
+  // ---------- loading ----------
+  /** Reads the folder again, keeping unsaved work, so edits made in other programs show up. */
+  async function load(first) {
+    if (dirty || saving) return;
+    let data;
+    try {
+      const r = await api('GET', '/api/notes');
+      if (r.status !== 200) throw new Error(r.data.error || `error ${r.status}`);
+      data = r.data;
+    } catch (e) {
+      return status(`Could not read the notes: ${e instanceof TypeError ? 'the notebook server is not answering' : e.message}.`, true);
+    }
+    $('folder').textContent = `Files in ${data.folder}`;
+    const keep = notes.filter(n => n.updated == null || n.conflict !== undefined);
+    const fresh = data.notes.filter(n => !keep.some(k => k.id === n.id));
+    const id = current && current.id;
+    notes = [...keep, ...fresh];
+    const again = notes.find(n => n.id === id);
+    if (first || !again) { current = null; return open(again || notes[0] || null); }
+    current = again;
+    if (editor.value !== again.body) {
+      const at = editor.selectionStart;
+      editor.value = again.body;
+      editor.setSelectionRange(at, at);
+    }
+    renderList();
+  }
+  window.addEventListener('focus', () => load(false));
+  load(true);
+  // Tests reach in through this; the page does not use it.
+  window.Notebook = { get notes() { return notes; }, get current() { return current; }, save };
+})();

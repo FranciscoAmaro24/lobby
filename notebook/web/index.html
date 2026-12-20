@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notebook</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside>
+  <div class="tools">
+    <button type="button" id="new" class="primary">New note</button>
+    <input id="search" type="search" placeholder="Search" aria-label="Search notes" spellcheck="false">
+  </div>
+  <ul id="list" aria-label="Notes"></ul>
+  <p id="folder" class="soft"></p>
+</aside>
+<main>
+  <div class="bar">
+    <span id="status" class="soft" aria-live="polite"></span>
+    <button type="button" id="delete">Delete</button>
+  </div>
+  <div id="conflict" role="alert" hidden>
+    <span>This note was changed in another program.</span>
+    <button type="button" id="keep">Keep my version</button>
+    <button type="button" id="theirs">Load the other version</button>
+  </div>
+  <textarea id="editor" aria-label="Note" spellcheck="true" placeholder="The first line is the title."></textarea>
+  <div id="empty" hidden>
+    <p>No notes yet.</p>
+    <p class="soft">Notes are saved as you type, one Markdown file each.</p>
+  </div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+:root {
+  color-scheme: light;
+  --bg: #fff; --panel: #f1f3f4; --ink: #191919; --soft: #5f6368; --line: #cfd3d6;
+  --accent: #1f6fcc; --on-accent: #fff; --bad: #c22f30; --good: #0a7a22;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #191919; --panel: #242627; --ink: #efefef; --soft: #a3a7aa; --line: #43474a;
+    --accent: #5ba6f5; --on-accent: #10151a; --bad: #f08283; --good: #4cc463;
+  }
+}
+* { box-sizing: border-box; border-radius: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; display: grid; grid-template-columns: 220px 1fr; background: var(--bg); color: var(--ink);
+  font: 16px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 1px solid var(--line); padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.primary kbd { color: inherit; opacity: .75; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+kbd { font: inherit; font-size: 13px; color: var(--soft); margin-left: 4px; }
+.soft { color: var(--soft); }
+h1 { font-size: 18px; font-weight: 500; margin: 0 0 10px; }
+h2 { font-size: 14px; font-weight: 400; color: var(--soft); margin: 18px 0 8px; }
+svg { display: block; }
+
+aside { background: var(--panel); border-right: 1px solid var(--line); padding: 18px 16px; overflow-y: auto; }
+#users { list-style: none; margin: 0 0 14px; padding: 0; }
+#users button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-left: 3px solid transparent; padding: 6px 8px 6px 5px; }
+#users button:hover { background: var(--bg); }
+#users button[aria-current] { border-left-color: var(--accent); background: var(--bg); }
+#users svg { width: 40px; height: 40px; flex: none; }
+#users span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#folder { font-size: 12px; overflow-wrap: anywhere; margin-top: 18px; }
+
+main { display: grid; grid-template-columns: 300px 1fr; gap: 40px; padding: 24px 32px; align-items: start; min-width: 0; overflow-y: auto; }
+#preview svg { width: 300px; height: 300px; }
+.name { display: flex; flex-direction: column; gap: 4px; color: var(--soft); font-size: 14px; margin-top: 16px; }
+.name input { color: var(--ink); font-size: 18px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--soft); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#status { min-height: 1.5em; margin: 10px 0 0; font-size: 14px; }
+#status.error { color: var(--bad); }
+
+#tabs { display: flex; flex-wrap: wrap; gap: 4px 18px; border-bottom: 1px solid var(--line); }
+#tabs button { border: 0; border-bottom: 2px solid transparent; padding: 6px 0; color: var(--soft); margin-bottom: -1px; }
+#tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, 78px); gap: 6px; }
+.tiles button { padding: 0; border: 1px solid var(--line); background: var(--bg); }
+.tiles button[aria-pressed="true"] { border: 2px solid var(--accent); }
+.tiles svg { width: 76px; height: 76px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 6px; }
+.swatches button { width: 34px; height: 34px; padding: 0; border: 1px solid var(--line); }
+.swatches button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.adjust { display: grid; grid-template-columns: 90px 110px 2.5em 110px; justify-content: start; gap: 6px 10px; align-items: center; }
+.adjust span.value { text-align: center; color: var(--soft); font-variant-numeric: tabular-nums; }
+.adjust button { width: 110px; }
+.toggle { display: inline-flex; margin-top: 16px; gap: 7px; align-items: center; margin-right: 20px; cursor: pointer; }
+.toggle input { accent-color: var(--accent); margin: 0; }
+
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
