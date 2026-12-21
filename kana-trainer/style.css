@@ -84,6 +84,14 @@ label input { accent-color: var(--accent); margin: 0; }
 .level { height: 3px; background: var(--panel); margin: 0 0 16px; max-width: 420px; }
 .level div { height: 100%; width: 0; background: var(--accent); }
 
+/* how each letter is said: on pointing at it, or always */
+.sound { position: relative; }
+.sound:hover { background: var(--panel); }
+.sound:hover::after { content: attr(data-tip); position: absolute; z-index: 2; left: 50%; bottom: 100%; transform: translateX(-50%); pointer-events: none;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--ink); padding: 2px 8px; font: 16px/1.4 -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.sounds :is(.said, .said-word, .help li > p:first-child) .sound { display: inline-flex; flex-direction: column; align-items: center; vertical-align: bottom; line-height: 1.3; margin: 0 1px; }
+.sounds :is(.said, .said-word, .help li > p:first-child) .sound::before { content: attr(data-sound); font: 12px/1.2 -apple-system, system-ui, sans-serif; color: var(--soft); }
+
 /* a conversation */
 .lines { list-style: none; margin: 20px 0; padding: 0; max-width: 68ch; }
 .lines li { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 0 0 16px; }
@@ -156,3 +164,11 @@ label input { accent-color: var(--accent); margin: 0; }
   .field { grid-template-columns: 1fr; } .field .note { grid-column: 1; }
   .prompt { font-size: 72px; } .options { grid-template-columns: repeat(2, 1fr); }
 }
+
+@media (max-width: 720px) {
+  header { flex-wrap: wrap; gap: 4px 20px; }
+  nav button { white-space: nowrap; }
+  .status { gap: 16px; white-space: nowrap; }
+}
+@media (pointer: coarse) { .sound { cursor: pointer; } } /* so that a tap counts as pointing */
+main { overflow-x: clip; } /* the sound of a letter at the edge */

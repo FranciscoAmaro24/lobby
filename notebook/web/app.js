@@ -32,6 +32,33 @@
   window.Links.attach(editor);
   window.Japanese.attach(editor, $('japanese'), $('keys'));
 
+  // ---------- phone ----------
+  // A phone shows the list or one note (style.css). The phone's own way back leads from the note to the list.
+  const phone = matchMedia('(max-width: 700px)'), reading = () => document.body.classList.contains('reading');
+  if (history.state?.reading) history.replaceState(null, '');
+  function read() {
+    if (phone.matches && !reading()) history.pushState({ reading: true }, '');
+    document.body.classList.add('reading');
+  }
+  function toList() {
+    if (history.state?.reading) return history.back(); // popstate does the rest
+    leaveNote();
+  }
+  function leaveNote() {
+    document.body.classList.remove('reading');
+    if (!phone.matches) return;
+    editor.blur(); save(); here(null);
+  }
+  addEventListener('popstate', leaveNote);
+  $('to-list').addEventListener('click', toList);
+  // An iPhone lays its keyboard over the page, so the page is made as high as what is left.
+  const view = window.visualViewport;
+  view?.addEventListener('resize', () => {
+    if (Math.abs(view.scale - 1) > 0.01) return; // zoomed in
+    if (view.height < innerHeight - 1) document.body.style.setProperty('--h', `${view.height}px`); else document.body.style.removeProperty('--h');
+    if (phone.matches) scrollTo(0, 0);
+  });
+
   // ---------- list ----------
   const lines = body => body.split('\n').map(l => l.trim()).filter(Boolean);
   const title = body => window.Rich.plain(lines(body)[0] || '').replace(/^#+\s*/, '').slice(0, 120) || 'Untitled';
@@ -75,7 +102,7 @@
       const people = peopleIn(n);
       if (people) { const p = document.createElement('small'); p.className = 'here'; p.textContent = people; button.append(p); }
       if (n === current) button.setAttribute('aria-current', 'true');
-      button.addEventListener('click', () => open(n));
+      button.addEventListener('click', () => { read(); open(n); });
       const li = document.createElement('li');
       li.append(button);
       return li;
@@ -96,7 +123,7 @@
     if (note && note.updated == null && !note.body.trim()) notes = notes.filter(n => n !== note);
   }
   async function open(note) {
-    if (note && note === current) return editor.focus();
+    if (note && note === current) { here(note.id); return phone.matches ? undefined : editor.focus(); }
     await save();
     dropIfEmpty(current);
     current = note;
@@ -104,9 +131,9 @@
     $('conflict').hidden = !(note && note.conflict !== undefined);
     status(note && note.updated != null ? `Saved ${when(note.updated)}` : '');
     renderList();
-    here(note ? note.id : null);
+    here(note && (reading() || !phone.matches) ? note.id : null);
     showCursors(); point();
-    if (note) editor.focus();
+    if (note && (!phone.matches || note.updated == null)) editor.focus(); // on a phone it would bring up the keyboard
   }
 
   editor.addEventListener('input', () => {
@@ -187,6 +214,7 @@
       dropIfEmpty(current);
       notes.unshift(note);
       current = null;
+      read();
       open(note);
     } catch (e) {
       status(`Could not make a note: ${e instanceof TypeError ? 'the notebook server is not answering' : e.message}.`, true);
@@ -209,6 +237,7 @@
     dirty = false;
     notes = notes.filter(n => n !== note);
     current = null;
+    if (phone.matches) toList();
     open(notes[0] || null);
   });
   /** A deleted note can be put back, whoever deleted it. */
@@ -225,6 +254,7 @@
     $('restore').hidden = true; gone = null;
     if (!data.note) return;
     notes = [data.note, ...notes.filter(n => n.id !== id)];
+    read();
     open(data.note);
   });
 
@@ -322,6 +352,7 @@
     notes = notes.filter(n => n !== note);
     if (note !== current) return renderList();
     current = null;
+    if (phone.matches) toList();
     await open(notes[0] || null);
     status(`${by} deleted "${title(note.body)}".`);
   }

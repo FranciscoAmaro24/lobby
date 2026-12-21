@@ -13,12 +13,13 @@ const MAX_LINES = 200, SENT = 13, MAX_TEXT = 300;
 
 const LEVEL = 'natural, polite, simple Japanese (JLPT N5 words and grammar)';
 const KANA = 'the same Japanese written only in hiragana and katakana, exactly as it is read aloud, with a space between words';
+const KANA_SHORT = 'written only in hiragana and katakana, with a space between words';
 const IDEAS = `"ideas":[three different short things the learner could say next, each {"text":"Japanese","kana":"${KANA}","english":"translation"}]`;
 /** What each kind of question asks for, and the names in its answer. */
 const WANTS = {
-  answer: { fields: ['you', 'reply', 'kana', 'english', 'ideas'], system: scene => `You are the other person in a spoken Japanese conversation with a beginner. Situation: ${scene}
+  answer: { fields: ['you', 'you_kana', 'reply', 'kana', 'english', 'ideas'], system: scene => `You are the other person in a spoken Japanese conversation with a beginner. Situation: ${scene}
 Answer in ${LEVEL}: one or two short sentences, usually ending with an easy question. Stay in your role. Never correct the learner or mention being an AI. The learner's words come from speech recognition and may contain mistakes; guess what was meant, and if you cannot, ask them to say it again. The ideas are in the same simple Japanese and answer what you just said, from the learner's side.
-Answer only with JSON: {"you":"English translation of the learner's last line","reply":"your answer in Japanese","kana":"${KANA}","english":"English translation of your answer",${IDEAS}}` },
+Answer only with JSON: {"you":"English translation of the learner's last line","you_kana":"the learner's last line, ${KANA_SHORT}","reply":"your answer in Japanese","kana":"${KANA}","english":"English translation of your answer",${IDEAS}}` },
   ideas: { fields: ['ideas'], system: scene => `A beginner is practising a spoken Japanese conversation and does not know what to say next. The person they are talking to was told: "${scene}"
 Suggest what the learner could say next, in ${LEVEL}.
 Answer only with JSON: {${IDEAS}}` },
@@ -27,7 +28,7 @@ The last message is what the learner wants to say, in English or another languag
 Answer only with JSON: {"reply":"the Japanese","kana":"${KANA}","english":"what it means in English"}` },
 };
 const text = { type: 'string' }, object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
-const PARTS = { you: text, reply: text, kana: text, english: text, ideas: { type: 'array', items: object({ text, kana: text, english: text }) } };
+const PARTS = { you: text, you_kana: text, reply: text, kana: text, english: text, ideas: { type: 'array', items: object({ text, kana: text, english: text }) } };
 const schema = fields => object(Object.fromEntries(fields.map(f => [f, PARTS[f]])));
 
 const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
@@ -41,7 +42,7 @@ function read(answer, want) {
   if (!d) d = /[{}]/.test(all) ? {} : { reply: all }; // sometimes only the sentence
   const ideas = (Array.isArray(d.ideas) ? d.ideas : []).map(i => ({ text: line(i?.text), kana: reading(i?.kana), english: line(i?.english) })).filter(i => JAPANESE.test(i.text)).slice(0, 3);
   if (want === 'ideas') return ideas.length ? { ideas } : null;
-  const out = { text: line(d.reply), kana: reading(d.kana), english: line(d.english), ...(want === 'answer' ? { you: line(d.you), ideas } : {}) };
+  const out = { text: line(d.reply), kana: reading(d.kana), english: line(d.english), ...(want === 'answer' ? { you: line(d.you), youKana: reading(d.you_kana), ideas } : {}) };
   return JAPANESE.test(out.text) ? out : null;
 }
 

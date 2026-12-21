@@ -162,6 +162,22 @@ export async function makeLink(db, user, data) {
 }
 export async function people(db, user) {
   if (!user.owner) throw new Problem(403, 'only an owner can do this');
-  const { results } = await db.prepare('SELECT u.id, u.username, f.face FROM users u LEFT JOIN faces f ON f.user_id = u.id ORDER BY u.username').all();
-  return reply({ people: results.map(p => ({ ...p, face: p.face && JSON.parse(p.face) })) });
+  const { results } = await db.prepare('SELECT u.id, u.username, u.owner, f.face FROM users u LEFT JOIN faces f ON f.user_id = u.id ORDER BY u.username').all();
+  return reply({ people: results.map(p => ({ ...p, owner: Boolean(p.owner), face: p.face && JSON.parse(p.face) })) });
+}
+/** Deletes someone's account, sign-ins, face and progress. What they shared stays: their notes pass to the owner who deletes them,
+ *  and their photos and images are left without a name. Gives back the username. */
+export async function removePerson(db, user, id) {
+  if (!user.owner) throw new Problem(403, 'only an owner can do this');
+  // Anyone can be an owner who has no password.
+  if (!user.password) throw new Problem(403, 'Set a password for yourself first');
+  const person = await db.prepare('SELECT username, owner FROM users WHERE id = ?').bind(id).first();
+  if (!person) throw new Problem(404, 'That person is already gone.');
+  if (person.owner) throw new Problem(403, 'An owner cannot be deleted.');
+  // Together, or not at all: deleting a user also deletes the notes that are still theirs.
+  await db.batch([
+    db.prepare('UPDATE notes SET user_id = ?, updated_by = coalesce(updated_by, ?) WHERE user_id = ?').bind(user.id, user.id, id),
+    db.prepare('DELETE FROM users WHERE id = ?').bind(id),
+  ]);
+  return person.username;
 }

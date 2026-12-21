@@ -56,3 +56,14 @@ select { font: inherit; }
 #apps-nav [aria-current] { color: var(--ink); }
 .icon { flex: none; width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .icon text { fill: currentColor; stroke: none; font: 300 27px "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif; }
+.people .danger { color: var(--bad, #c22f30); }
+@media (max-width: 560px) { main { padding: 24px 16px 48px; } }
+/* Fingers: larger things to tap. */
+@media (pointer: coarse) {
+  button, a, summary { touch-action: manipulation; }
+  button { min-height: 40px; }
+  button.link { padding: 8px 0; }
+  p > a, nav a { display: inline-block; padding: 8px 0; }
+  summary { padding: 8px 0; } details { margin-top: 0; }
+  input[type="file"] { min-height: 40px; }
+}

@@ -25,6 +25,7 @@
     $('pw-go').textContent = me.password ? 'Change password' : 'Set a password';
     $('no-password').hidden = me.password;
     $('others').hidden = !me.owner;
+    $('needs-password').hidden = me.password;
     $('face-link').hidden = !face;
     $('welcome').hidden = Boolean(face);
     if (face) $('face').src = picture(me.face);
@@ -48,8 +49,24 @@
       b.addEventListener('click', () => makeLink('reset', p));
       li.append(img, name);
       if (me.password) li.append(b);
+      if (me.password && !p.owner) {
+        const gone = document.createElement('button');
+        gone.type = 'button'; gone.className = 'link danger'; gone.textContent = 'Delete'; gone.setAttribute('aria-label', `Delete ${p.username}`);
+        gone.addEventListener('click', () => removePerson(p));
+        li.append(gone);
+      }
       return li;
     }));
+  }
+  async function removePerson(p) {
+    if (!confirm(`Delete ${p.username}? Their account, face and progress are removed for good. Their notes and photos stay in the lobby.`)) return;
+    $('link').hidden = true;
+    try {
+      const r = await api('DELETE', `/api/people/${encodeURIComponent(p.id)}`);
+      if (r.status !== 200) throw new Error(r.data.error || `error ${r.status}`);
+      tell('link-about', `${p.username} was deleted.`);
+      await loadPeople();
+    } catch (e) { tell('link-about', `${p.username} was not deleted: ${e.message}`, true); }
   }
   async function makeLink(kind, person) {
     $('link').hidden = true;

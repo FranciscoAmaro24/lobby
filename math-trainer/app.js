@@ -163,6 +163,7 @@
     $('choices').hidden = cfg.input !== 'choice';
     $('typed').hidden = cfg.input === 'choice';
     $('bar').style.visibility = run.limit || cfg.count ? '' : 'hidden';
+    $('hint').className = cfg.input === 'choice' ? 'keys' : '';
     $('hint').textContent = cfg.input === 'choice' ? `Press 1–${cfg.choices} to answer` : cfg.input === 'typed' ? 'Enter to submit. Fractions as 3/4' : 'Moves on when you are right';
     $('feedback').replaceChildren();
     show('run');

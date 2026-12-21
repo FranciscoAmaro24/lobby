@@ -11,10 +11,10 @@
     return [`# Talk: ${topic.name}`, date, ...lines.flatMap(l => ['', `**${plain(l.who === 'me' ? name : topic.who)}:** ${plain(l.text)}`, ...(plain(l.english) ? [`*${plain(l.english)}*`] : [])])].join('\n');
   }
 
-  function create({ node, say, hush, hasVoice }) {
+  function create({ sounds, node, say, hush, hasVoice }) {
     let topic = TOPICS[0], lines = [], phase = 'idle', message = null, recording = null, turn = 0, phrase = null, typed = '', helping = true, example = false;
     let review = null; // while saving: { english: [], saved: address }
-    const jp = text => el('span', { lang: 'ja' }, text);
+    const jp = window.KanaLetters.draw;
     const quiet = () => { hush(); Rec.silence(); };
     const to = (p, m = null) => { phase = p; message = m; render(); };
     const them = () => lines.findLast(l => l.who === 'them');
@@ -34,7 +34,7 @@
       try {
         const r = await window.Lobby.talk(sent());
         if (!here()) return;
-        mine.english = r.you;
+        mine.english = r.you; mine.kana = r.youKana;
         lines.push({ who: 'them', text: r.text, kana: r.kana, english: r.english, ideas: r.ideas });
         to('idle'); say(r.text);
       } catch (e) {
@@ -100,7 +100,7 @@
         el('h1', { tabindex: '-1' }, 'Save to the notebook'),
         el('p', { class: 'soft' }, 'Write the translations you want, or let the model fill in the empty ones. Lines without one are saved in Japanese only.'),
         el('ol', { class: 'lines' }, ...lines.map((l, i) => el('li', { class: l.who },
-          el('p', { class: 'said', lang: 'ja' }, l.text),
+          el('p', { class: 'said' }, jp(l.text, l.kana)),
           el('input', { type: 'text', maxlength: '300', 'aria-label': `Translation of: ${l.text}`, placeholder: 'Translation', value: review.english[i], disabled: !idle || !!review.saved, oninput: e => { review.english[i] = e.target.value; } })))),
         el('p', { class: 'soft' }, 'Everyone in the lobby can read the notebook.'),
         el('div', { class: 'actions' },
@@ -116,13 +116,14 @@
       const idle = phase === 'idle';
       const status = { opening: ['', 'Opening the microphone'], recording: ['', 'Go ahead. It stops when you do.'], checking: ['', 'Writing down what you said'], thinking: ['', 'Thinking'] }[phase] || message || ['', ''];
       const link = (text, onclick) => el('button', { type: 'button', class: 'link', onclick }, text);
-      const option = o => el('li', {}, el('p', {}, jp(o.text), ' ', hasVoice() && link('Listen', () => { if (phase === 'idle') { quiet(); say(o.text); } })), o.kana && el('p', { lang: 'ja', class: 'soft' }, o.kana), o.english && el('p', { class: 'soft' }, o.english));
-      const extra = l => [l.kana && el('p', { lang: 'ja' }, l.kana), l.english && el('p', { class: 'soft' }, l.english)];
+      const option = o => el('li', {}, el('p', {}, jp(o.text, o.kana), ' ', hasVoice() && link('Listen', () => { if (phase === 'idle') { quiet(); say(o.text); } })), o.kana && el('p', { class: 'soft' }, jp(o.kana)), o.english && el('p', { class: 'soft' }, o.english));
+      const extra = l => [l.kana && el('p', {}, jp(l.kana)), l.english && el('p', { class: 'soft' }, l.english)];
       return [
         el('h1', { tabindex: '-1' }, topic.name),
+        sounds(),
         el('ol', { class: 'lines' }, ...lines.map(l => el('li', { class: l.who },
           el('span', { class: 'who' }, l.who === 'me' ? 'You' : topic.who),
-          el('p', { class: 'said', lang: 'ja' }, l.text),
+          el('p', { class: 'said' }, jp(l.text, l.kana)),
           ...(l.open ? extra(l) : []),
           l.who === 'them' && hasVoice() && link('Listen', () => { if (phase === 'idle') { quiet(); say(l.text); } }),
           (l.kana || l.english) && link(l.open ? 'Hide' : l.kana ? 'Reading and English' : 'English', () => { l.open = !l.open; render(); })))),
@@ -152,8 +153,9 @@
         el('div', { class: 'block' }, el('div', { class: 'field', role: 'group', 'aria-label': 'Situation' }, el('span', { class: 'field-name' }, 'Situation'),
           el('div', {}, ...TOPICS.map(t => el('label', {}, el('input', { type: 'radio', name: 'topic', checked: t === topic, onchange: () => { topic = t; render(); } }), t.name))))),
         el('div', { class: 'actions' }, button('begin', 'Start', 'Enter', begin, { class: 'primary' }), button('example', example ? 'Hide the example' : 'See an example', 'E', toggleExample)),
+        example && sounds(),
         example && el('section', { 'aria-label': 'Example' }, el('h2', {}, `Example: ${topic.name}`), el('ol', { class: 'lines' }, ...topic.example.map(l => el('li', { class: l.who },
-          el('span', { class: 'who' }, l.who === 'me' ? 'You' : topic.who), el('p', { class: 'said', lang: 'ja' }, l.text), el('p', { lang: 'ja' }, l.kana), el('p', { class: 'soft' }, l.english),
+          el('span', { class: 'who' }, l.who === 'me' ? 'You' : topic.who), el('p', { class: 'said' }, jp(l.text, l.kana)), el('p', {}, jp(l.kana)), el('p', { class: 'soft' }, l.english),
           hasVoice() && el('button', { type: 'button', class: 'link', onclick: () => { quiet(); say(l.text); } }, 'Listen'))))),
         el('p', { class: 'soft' }, 'The answers come from a language model, so the Japanese and the translations can be wrong. It also guesses past your mistakes: being understood does not mean it was correct.'),
         el('p', { class: 'soft' }, 'What you say is sent to Cloudflare to be recognised, and the text to Cloudflare or Anthropic to be answered. The lobby keeps nothing unless you save the conversation to the notebook.'),

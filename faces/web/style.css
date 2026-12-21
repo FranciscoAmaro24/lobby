@@ -66,3 +66,22 @@ main { display: grid; grid-template-columns: 300px 1fr; gap: 40px; padding: 24px
 .toggle input { accent-color: var(--accent); margin: 0; }
 
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+/* A phone: the face stays in view at the top while the parts scroll under it. */
+@media (max-width: 700px) {
+  html, body { height: auto; }
+  body { display: block; }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); padding: 12px 16px; overflow: visible; }
+  aside h1, #folder { display: none; }
+  #users { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 8px; } #users:not(:has(li + li)) { display: none; } /* one face is already on show */
+  #users button { width: auto; }
+  main { display: block; padding: 0 16px 48px; overflow: visible; }
+  .stage { position: sticky; top: 0; z-index: 1; background: var(--bg); display: grid; grid-template-columns: 112px 1fr; gap: 0 12px; align-items: start; padding: 12px 0 8px; border-bottom: 1px solid var(--line); }
+  #preview { grid-row: span 2; }
+  #preview svg { width: 112px; height: 112px; }
+  .name { margin: 0; } .name input { width: 100%; min-width: 0; }
+  .actions { margin-top: 8px; gap: 6px; } .actions button { padding: 6px 9px; }
+  #status { grid-column: 1 / -1; margin: 6px 0 0; }
+  .parts { padding-top: 8px; }
+  .adjust { grid-template-columns: minmax(60px, 90px) 1fr 2em 1fr; } .adjust button { width: 100%; padding: 6px 4px; }
+}

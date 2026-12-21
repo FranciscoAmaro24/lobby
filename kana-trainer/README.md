@@ -29,6 +29,12 @@ empty ones. The notebook is shared by everyone. Nothing else of a conversation i
 
 The model can be wrong, and it guesses past your mistakes. To add a situation, with its example, add it to `topics.js`.
 
+## How letters are said
+
+In Speak and Talk, pointing at a letter shows its sound; "Show how every letter is said" puts it above all of them, which also works
+on a phone. は, へ and を are shown as wa, e and o where they mark a word. A kanji's sound comes from the reading of its sentence, so
+a wrong reading from the model gives a wrong or missing sound. Practice leaves this out, since it would give the answer.
+
 ## Modes
 
 - **Read**: a kana is shown and you type its romaji. Hepburn is expected; Kunrei and Nihon-shiki spellings
@@ -55,6 +61,7 @@ practice uses; for kana practised before the counts existed, they start from tho
 | `words.js` | The words for Speak, and the rules for what counts as understood. No DOM |
 | `speak.js` | The Speak tab |
 | `talk.js`, `topics.js` | The Talk tab, and its situations |
+| `letters.js` | How each letter of a text is said |
 | `recorder.js` | Records from the microphone and plays it back, for both |
 | `kana.test.js`, `words.test.js` | Tests: `node --test` |
 | `app.js` | Practice settings, a session, the chart |

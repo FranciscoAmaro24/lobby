@@ -4,3 +4,17 @@
 .lobby-bar a:first-child { margin-left: 0; }
 aside > .lobby-bar { margin: 0; padding: 14px 16px 0; }
 aside > .lobby-bar:has(+ h1) { padding: 0 0 12px; }
+
+/* Fingers: larger things to tap, and no hints about keys a phone does not have. */
+@media (pointer: coarse) {
+  kbd, .keys { display: none !important; }
+  button, a, label { touch-action: manipulation; }
+  .lobby-bar { padding-top: 4px; } .lobby-bar a { padding: 8px 0; }
+  button { min-height: 40px; }
+  button.link, button.sort { min-height: 36px; padding: 6px 0; }
+  label { min-height: 36px; }
+  label input:is([type="checkbox"], [type="radio"]) { width: 20px; height: 20px; flex: none; }
+  #tools button, #palette button { min-height: 40px; }
+  #keys button { min-height: 36px; }
+  .own input { width: 40px; height: 40px; } .swatches button { width: 40px; height: 40px; min-height: 0; }
+}

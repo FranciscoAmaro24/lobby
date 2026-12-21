@@ -22,6 +22,8 @@ things as them.** Set one on the home page. The list of names and faces is publi
 
 - **Invites:** an owner makes a link on the home page under "People and invites". It lets up to 10 people join, for 7 days.
 - **Forgotten passwords:** an owner who has a password makes a reset link there too. It works once, for a day.
+- **Deleting someone:** an owner who has a password can do it there. Their account, face and progress go for good. Notes they
+  started pass to that owner, and photos stay without a name. Owners cannot be deleted.
 - **First owner, or an owner who is locked out:** `node scripts/link.mjs invite --owner` (works once), or
   `node scripts/link.mjs reset <username>`.
 
@@ -87,3 +89,9 @@ and notes from the Mac lobby". The Mac lobby and the site do not sync after that
 
 Add it to `src/apps.js`. If it keeps progress in `localStorage`, list the keys there and add a rule to `pages/merge.js`.
 For a larp meter, give it a `score` there and a rule in `src/larp.js`.
+
+## On a phone
+
+Each app's own stylesheet handles narrow screens; `pages/lobby.css` and `pages/home.css` make things larger for fingers and hide
+keyboard hints. The notebook shows the list or one note there. The phone part of `tests/browser.mjs` (on its own: `node tests/browser.mjs <folder for pictures> phone`) opens every page at 375 × 667
+and fails if something runs off the side, is too small to tap, or would make an iPhone zoom in.

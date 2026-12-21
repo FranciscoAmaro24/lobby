@@ -112,9 +112,29 @@ test('only owners see people and make links', async () => {
   assert.equal((await a('GET', '/api/people')).status, 403);
   for (const kind of ['invite', 'reset']) assert.equal((await a('POST', '/api/links', { kind })).status, 403);
   const { people } = (await boss('GET', '/api/people')).data;
-  assert.deepEqual(people.map(p => Object.keys(p).join()), ['id,username,face', 'id,username,face']);
+  assert.deepEqual(people.map(p => Object.keys(p).join()), ['id,username,owner,face', 'id,username,owner,face']);
   assert.equal((await boss('POST', '/api/links', { kind: 'other' })).status, 400);
   assert.equal((await boss('POST', '/api/links', { kind: 'reset', user: 'x' })).status, 404);
+});
+
+test('an owner with a password deletes someone, and what they shared stays', async () => {
+  const env = environment(), boss = await member(env, 'boss', { owner: 1 }), other = await member(env, 'other', { owner: 1 }), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const idOf = async c => (await c('GET', '/api/me')).data.id, amy = await idOf(a), count = async (table, column = 'user_id') => (await env.DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE ${column} = ?`).bind(amy).first()).n;
+  await a('PUT', '/api/notes/shared', { body: 'from amy', base: null }); await a('PUT', '/api/progress/kana-trainer.v1', { value: { facts: {} }, base: 0, user: amy });
+  await env.DB.prepare("INSERT INTO photos (id, user_id, width, height, bytes, created_at) VALUES ('p', ?, 1, 1, 1, 1)").bind(amy).run();
+  assert.equal((await b('DELETE', `/api/people/${amy}`)).status, 403);
+  assert.equal((await boss('DELETE', `/api/people/${amy}`, undefined, { Origin: 'https://example.com' })).status, 403);
+  for (const c of [boss, other]) assert.equal((await boss('DELETE', `/api/people/${await idOf(c)}`)).status, 403);
+  // An owner without a password could be anyone.
+  const open = client(env); await open('POST', '/api/join', { username: 'open', code: await invite(env, { owner: 1 }) });
+  const r = await open('DELETE', `/api/people/${amy}`); assert.equal(r.status, 403); assert.match(r.data.error, /password/); assert.equal((await a('GET', '/api/me')).status, 200);
+  assert.deepEqual((await boss('DELETE', `/api/people/${amy}`)).data, { deleted: 'amy' });
+  assert.equal((await a('GET', '/api/me')).status, 401);
+  for (const table of ['sessions', 'progress', 'notes', 'faces', 'photos']) assert.equal(await count(table), 0, table);
+  assert.deepEqual((await b('GET', '/api/notes')).data.notes.map(n => [n.id, n.body]), [['shared', 'from amy']]);
+  assert.deepEqual((await b('GET', '/api/photos')).data.photos.map(p => p.by), [null]);
+  assert.equal((await boss('DELETE', `/api/people/${amy}`)).status, 404); assert.equal((await boss('GET', `/api/people/${amy}`)).status, 405);
+  assert.equal((await b('GET', '/api/me')).status, 200);
 });
 
 test('a reset link works once, for its own user, and signs them out elsewhere', async () => {
@@ -370,15 +390,15 @@ test('a spoken word is listened to, and nothing else is accepted', async () => {
 test('a conversation: the answer, ideas, how to say something, a second model, and nothing odd let in', async () => {
   const env = environment(), a = await member(env, 'kiko'), { AI } = env, say = (lines, more) => a('POST', '/api/talk', { topic: 'cafe', lines, ...more });
   const them = { who: 'them', text: 'ご注文は何ですか。' }, me = { who: 'me', text: 'コーヒーをください' };
-  const idea = { text: 'はい。', kana: 'はい。', english: 'Yes.' }, full = { you: 'Coffee please', reply: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', ideas: [idea, { text: 'no japanese' }, null, { ...idea, kana: '漢字' }] };
-  const good = JSON.stringify(full), ideas = [idea, { ...idea, kana: '' }], answer = { text: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', you: 'Coffee please', ideas };
+  const idea = { text: 'はい。', kana: 'はい。', english: 'Yes.' }, full = { you: 'Coffee please', you_kana: 'コーヒーを ください', reply: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', ideas: [idea, { text: 'no japanese' }, null, { ...idea, kana: '漢字' }] };
+  const good = JSON.stringify(full), ideas = [idea, { ...idea, kana: '' }], answer = { text: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', you: 'Coffee please', youKana: 'コーヒーを ください', ideas };
   AI.replies = ['```json\n' + good + '\n```']; let r = await say([them, me]);
   assert.deepEqual([r.status, r.data], [200, { ...answer, by: 'free' }]);
   const { messages, model } = AI.asked[0]; assert.match(messages[0].content, /waiter/); assert.deepEqual(messages.slice(1).map(m => m.role), ['user', 'assistant', 'user']);
   AI.replies = [good]; assert.deepEqual((await say([them], { want: 'ideas' })).data, { ideas, by: 'free' }); assert.match(AI.asked[1].messages[0].content, /Suggest/);
   AI.replies = [good]; assert.deepEqual((await say([them], { want: 'japanese', english: 'hot or iced?' })).data, { text: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', by: 'free' }); assert.match(AI.asked[2].messages[1].content, /hot or iced\?$/);
   // Only the sentence, a reading with kanji in it, and an object instead of text.
-  const plain = { text: '三百円です。', kana: '', english: '', you: '', ideas: [], by: 'free' };
+  const plain = { text: '三百円です。', kana: '', english: '', you: '', youKana: '', ideas: [], by: 'free' };
   AI.replies = ['三百円です。']; assert.deepEqual((await say([them, me])).data, plain);
   AI.replies = [{ reply: '三百円です。', kana: '三びゃくえんです。', english: 7 }]; assert.deepEqual((await say([them, me])).data, plain);
   const { error } = console; console.error = () => {};

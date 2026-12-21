@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 
-const shots = process.argv[2], dir = mkdtempSync(join(tmpdir(), 'lobby-'));
+// node tests/browser.mjs [folder for pictures] [phone | rest]: without the last word, everything.
+const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
 // What the pretend microphone hears, again and again: a Japanese word from the Mac's own voice, then silence.
 execFileSync('say', ['-v', 'Kyoko', '-o', join(dir, 'said.wav'), '--data-format=LEI16@48000', '[[slnc 600]] さかな [[slnc 3000]]']);
@@ -78,6 +79,7 @@ try {
   await a.go('/dev/sign-in?user=amy', `!document.getElementById('welcome').hidden`);
   await a.shot('home-new');
 
+  if (part !== 'phone') {
   const file = join(dir, 'export.json');
   writeFileSync(file, JSON.stringify({ format: 'lobby-export-1', progress: { [MATHS]: { sessions: [session(1)] }, [KANA]: { rows: ['a', 'ka'], mode: 'recall', facts: {}, stats: {}, history: [] } }, notes: [{ id: 'old note', body: 'From the Mac' }] }));
   for (let i = 0; i < 2; i++) {
@@ -142,6 +144,11 @@ try {
     const reply = (you, text, english, ideas = [{ text: 'アイスです。', kana: 'アイス です。', english: 'Iced.' }]) => JSON.stringify({ you, reply: text, kana: 'ホット ですか。', english, ideas }), page = `document.getElementById('talk').textContent`;
     await a.go('/kana-trainer/', synced); await a.run(`document.querySelector('[data-go=talk]').click()`); await a.shot('talk-start');
     await click('example'); assert.match(await a.run(page), /Example: At a café.*四百円です。/s); await a.shot('talk-example', 1200, 1000);
+    // How each letter is said: on pointing at it, or for all of them.
+    const point = await a.run(`(() => { const b = document.querySelector('#talk .said .sound[data-sound=chuumon]').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`), shown = when => a.run(`getComputedStyle(document.querySelector('#talk .said .sound[data-sound=chuumon]'), '::${when}').content`);
+    await a.on('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point }); assert.equal(await shown('after'), '"ちゅうもん chuumon"'); assert.equal(await shown('before'), 'none'); await a.shot('talk-hover', 1200, 1000);
+    await a.on('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 5, y: 5 }); await click('sounds'); assert.equal(await shown('before'), '"chuumon"'); await a.shot('talk-sounds', 1200, 1000); await a.shot('talk-sounds-phone', 390, 1000);
+    await a.until(saved(KANA)); assert.equal(await a.run(`${stored(KANA)}.then(d => d.value.sounds)`), true); await click('sounds');
     await click('begin'); await idle(1); assert.match(await a.run(page), /You could answer: .*コーヒーをください。.*Coffee, please\./s);
     env.AI.says = 'コーヒーをください。'; env.AI.replies = [reply('A coffee, please.', 'ホットですか。', 'Hot?')];
     await click('speak'); await idle(3);
@@ -383,6 +390,11 @@ try {
   step('signing in with a password, and back to the page you wanted');
 
   await c.go('/', `document.querySelectorAll('#people li').length === 5`);
+  const card = name => `[...document.querySelectorAll('#people li')].find(l => l.textContent.startsWith('${name}'))`;
+  assert.deepEqual(await c.run(`[${card('kiko')}, ${card('emil')}].map(l => Boolean(l.querySelector('.danger')))`), [false, true]);
+  await c.run(`document.querySelector('#others').open = true`); await c.shot('delete-person');
+  await c.run(`${card('emil')}.querySelector('.danger').click()`); await c.until(`document.querySelectorAll('#people li').length === 4 && document.getElementById('link-about').textContent === 'emil was deleted.'`);
+  step('an owner deletes someone');
   await c.run(`[...document.querySelectorAll('#people li')].find(l => l.textContent.startsWith('dora')).querySelector('button').click()`);
   const resetLink = await c.until(`!document.getElementById('link').hidden && document.getElementById('link').value`);
   await d.go(resetLink.replace(SITE, ''), `document.getElementById('username').value === 'dora'`);
@@ -402,9 +414,9 @@ try {
   await d.go('/kana-trainer/', synced);
   await d.until(`document.querySelector('.lobby-bar a:last-child').textContent.startsWith('Larp meter: 0%, place')`);
   await d.run(`(() => { const s = JSON.parse(localStorage.getItem('${KANA}')) || {}; s.facts = {}; for (const i of window.Kana.ITEMS.slice(0, 52)) s.facts['read:h:' + i.id] = [900, 900, 900]; localStorage.setItem('${KANA}', JSON.stringify(s)); })()`);
-  await d.until(`document.querySelector('.lobby-bar a:last-child').textContent === 'Larp meter: 25%, place 1 of 5'`); await d.shot('kana-larp');
+  await d.until(`document.querySelector('.lobby-bar a:last-child').textContent === 'Larp meter: 25%, place 1 of 4'`); await d.shot('kana-larp');
   await d.run(`document.querySelector('.lobby-bar a:last-child').click()`);
-  await d.until(`location.pathname === '/larp/' && document.querySelectorAll('#board tbody tr').length === 5`);
+  await d.until(`location.pathname === '/larp/' && document.querySelectorAll('#board tbody tr').length === 4`);
   assert.match(await d.run(`document.querySelector('#board tbody tr').innerText`), /you[^]*25%[^]*52 of 208/);
   await d.shot('larp'); await d.shot('larp-phone', 390, 800);
   step('the larp meter: your place in the app, and the leaderboard');
@@ -438,6 +450,7 @@ try {
 
   // The photo showcase.
   const p = await device(), q = await device();
+  await p.on('Emulation.setFocusEmulationEnabled', { enabled: true }); // Chrome may put off the pictures of a hidden tab
   await p.go('/dev/sign-in?user=bob'); await p.go('/photos/', `document.getElementById('status').textContent === 'No photos yet.'`);
   await p.run(`(async () => { const d = new DataTransfer();
     for (const [i, [w, h]] of [[3000, 2000], [1500, 2000], [2400, 1000]].entries()) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, w, h);
@@ -471,6 +484,59 @@ try {
   await a.until(`/Reload the page to sign in again/.test(document.querySelector('.lobby-bar span').textContent)`);
   await a.go('/dev/sign-in?user=amy'); await a.go('/math-trainer/', synced); await a.until(clean); assert.match(await a.run(ats), /9$/);
   step('work done after the sign-in ran out is kept');
+
+  }
+  // Every page on a phone: nothing runs off the side, and everything to tap is large enough.
+  if (part !== 'rest') {
+    const q = await device(), wait = ms => new Promise(r => setTimeout(r, ms));
+    await q.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true }); await q.on('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const look = async name => {
+      await wait(200);
+      if (shots) writeFileSync(join(shots, `phone-${name}.png`), Buffer.from((await q.on('Page.captureScreenshot')).data, 'base64'));
+      const bad = await q.run(`(() => {
+        const box = e => e.getBoundingClientRect(), seen = [...document.body.querySelectorAll('*')].filter(e => box(e).width && box(e).height && getComputedStyle(e).visibility !== 'hidden'), name = e => (e.id || e.className || e.tagName) + ' ' + (e.textContent || e.type || '').trim().slice(0, 20);
+        const slides = e => { for (let p = e; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.tagName !== 'MAIN') return true; return false; };
+        return [...(document.documentElement.scrollWidth > 375 ? ['the page is ' + document.documentElement.scrollWidth + ' wide'] : []),
+          ...seen.filter(e => box(e).right > 377 && !e.ownerSVGElement && !slides(e)).map(e => 'off the side: ' + name(e)),
+          ...seen.filter(e => e.matches('button, a, summary, select, input:not([type=checkbox]):not([type=radio])') && box(e).height < 32).map(e => 'too small (' + Math.round(box(e).height) + '): ' + name(e)),
+          ...seen.filter(e => e.matches('input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), select, [contenteditable]') && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => 'zooms in: ' + name(e)),
+          ...seen.filter(e => e.tagName === 'KBD').map(e => 'a key: ' + name(e))].slice(0, 8); })()`);
+      assert.deepEqual(bad, [], `${name} on a phone`);
+    };
+    const tab = async (t, name) => { await q.run(`document.querySelector('[data-go=${t}]').click()`); await look(name); }, tapOn = text => q.run(`[...document.querySelectorAll('main:not([hidden]) button')].find(b => b.checkVisibility() && b.textContent.startsWith('${text}')).click()`);
+    await q.go('/dev/sign-in?user=amy', `document.getElementById('username').textContent === 'amy'`); await look('home');
+    await q.run(`document.querySelectorAll('details').forEach(d => { d.open = true; })`); await look('home-open');
+    await q.go('/kana-trainer/', synced); await look('kana'); await q.run(`document.querySelector('.actions button').click()`); await look('kana-run'); await q.run('KanaApp.finish()'); await look('kana-end');
+    for (const t of ['speak', 'chart', 'talk']) await tab(t, `kana-${t}`);
+    await q.run(`document.querySelector('#talk [data-act=begin]').click()`); await look('kana-talking');
+    const letter = await q.run(`(() => { const b = document.querySelector('#talk .said .sound').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    await q.on('Input.synthesizeTapGesture', letter); assert.notEqual(await q.run(`getComputedStyle(document.querySelector('#talk .said .sound'), '::after').content`), 'none'); await look('kana-tap');
+    await q.go('/math-trainer/', synced); await look('maths'); await tab('tables', 'maths-tables'); await tapOn('Practise'); await look('maths-tables-run'); await tapOn('End'); await tab('progress', 'maths-progress');
+    await tab('setup', 'maths'); await q.run(`document.getElementById('config').requestSubmit()`); await look('maths-run'); await q.run(`document.querySelector('#choices button')?.click()`); await tapOn('End'); await look('maths-end');
+    await q.go('/faces/', `document.querySelector('.tiles, .swatches')`); await look('faces'); await q.run(`document.querySelectorAll('#tabs button')[1].click(); scrollTo(0, 400)`); // Hair: a tab long enough to scroll
+    await look('faces-down');
+    assert.equal(await q.run(`Math.round(document.querySelector('.stage').getBoundingClientRect().top)`), 0);
+    for (const t of await q.run(`[...document.querySelectorAll('#tabs button')].map((_, i) => i)`)) { await q.run(`document.querySelectorAll('#tabs button')[${t}].click()`); await look(`faces-${t}`); }
+    await q.run('window.onbeforeunload = null');
+    await q.go('/photos/'); await look('photos'); await q.go('/larp/', `document.querySelector('#board tbody tr')`); await look('larp');
+
+    // The notebook shows the list or a note, and the phone's way back leads to the list.
+    const panes = () => q.run(`['list', 'editor'].filter(id => document.getElementById(id).checkVisibility()).join()`);
+    await q.run(`fetch('/api/notes/phone', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: 'Shopping\\nmilk', base: null }) })`);
+    await q.go('/notebook/', `document.querySelector('#list button')`); assert.equal(await panes(), 'list'); await look('notes');
+    await q.run(`document.querySelector('#list button').click()`); assert.equal(await panes(), 'editor'); await look('note');
+    await q.run(`document.getElementById('to-list').click()`); await q.until(`document.getElementById('list').checkVisibility()`); assert.equal(await panes(), 'list');
+    await q.run(`document.getElementById('new').click()`); await q.until(`document.getElementById('editor').checkVisibility() && document.activeElement.id === 'editor'`); await q.on('Input.insertText', { text: 'From a phone' });
+    await q.run(`document.getElementById('japanese').click()`); await look('note-japanese'); await q.run(`document.getElementById('japanese').click()`);
+    await q.run('history.back()'); await q.until(`document.getElementById('list').checkVisibility() && /From a phone/.test(document.getElementById('list').textContent)`); assert.equal(await panes(), 'list');
+    await q.until(`window.Notebook.notes.find(n => n.body === 'From a phone').updated`);
+    await q.run(`[...document.querySelectorAll('#list button')].find(b => /From a phone/.test(b.textContent)).click()`); await q.until(`document.getElementById('editor').value === 'From a phone'`);
+    await q.run(`document.getElementById('delete').click()`); await q.until(`document.getElementById('list').checkVisibility() && document.getElementById('restore').checkVisibility()`); assert.equal(await panes(), 'list'); await look('note-deleted');
+    await q.run(`document.getElementById('restore').click()`); await q.until(`document.getElementById('editor').checkVisibility() && document.getElementById('editor').value === 'From a phone'`);
+    await q.run(`document.getElementById('delete').click()`); await q.until(`window.Notebook.notes.every(n => n.body !== 'From a phone')`);
+    await q.go('/login/'); await look('login');
+  step('every page fits a phone, and the notebook shows the list or a note');
+  }
 
   const real = problems.filter(p => !/ERR_BLOCKED_BY_CLIENT|ERR_FAILED/.test(p));
   assert.deepEqual(real, [], 'errors in the browser console');

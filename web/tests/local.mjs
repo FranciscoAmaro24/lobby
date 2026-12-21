@@ -18,7 +18,10 @@ export function database() {
     all: async () => ({ results: db.prepare(sql).all(...args).map(r => ({ ...r })) }),
     run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
   });
-  return { prepare: sql => statement(sql) };
+  return {
+    prepare: sql => statement(sql),
+    async batch(list) { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
+  };
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 export const assets = {

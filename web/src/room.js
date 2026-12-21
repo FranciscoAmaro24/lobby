@@ -9,6 +9,11 @@ export class Room {
   }
   async fetch(request) {
     if (new URL(request.url).pathname === '/tell') { this.send(await request.text()); return new Response('ok'); }
+    if (new URL(request.url).pathname === '/leave') {
+      const name = await request.text();
+      for (const s of this.state.getWebSockets()) if (s.deserializeAttachment()?.name === name) try { s.close(1008, 'account deleted'); } catch { /* already closed */ }
+      return new Response('ok');
+    }
     const open = this.state.getWebSockets(), name = decodeURIComponent(request.headers.get('X-User'));
     const own = open.filter(s => s.deserializeAttachment()?.name === name);
     if (open.length >= MAX_OPEN || own.length >= MAX_EACH) return new Response('too many open notebooks', { status: 429 });

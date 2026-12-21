@@ -69,27 +69,12 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #editor.blank::before { content: attr(data-placeholder); color: var(--soft); float: left; height: 0; pointer-events: none; }
 #empty { padding: 28px 32px; }
 
-@media (max-width: 680px) {
-  body { grid-template-columns: 1fr; grid-template-rows: 40vh 1fr; }
-  aside { border-right: 0; border-bottom: 1px solid var(--line); }
-}
 #keys { position: sticky; bottom: 0; padding: 12px 32px; border-top: 1px solid var(--line); background: var(--bg); }
 #keys .chart { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; max-width: 620px; }
 #keys .extra { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; max-width: 620px; }
 #keys button { padding: 5px 0; min-width: 0; font-size: 17px; line-height: 1.4; touch-action: manipulation; }
 #keys .extra button { flex: 1 0 auto; padding: 5px 9px; font-size: 14px; }
 #keys p { margin: 8px 0 0; color: var(--soft); font-size: 13px; }
-@media (max-width: 700px) {
-  #keys { padding: 8px; }
-  #keys p { display: none; }
-  /* A phone has no room for the list as well: the note fills the screen above the keys. */
-  body:has(#keys:not([hidden])) { display: block; height: 100dvh; min-height: 0; overflow: hidden; }
-  body:has(#keys:not([hidden])) aside { display: none; }
-  body:has(#keys:not([hidden])) main { display: flex; flex-direction: column; height: 100dvh; min-height: 0; }
-  body:has(#keys:not([hidden])) #tools { flex-wrap: nowrap; overflow-x: auto; flex: none; padding: 8px; }
-  body:has(#keys:not([hidden])) #tools button { flex: none; }
-  body:has(#keys:not([hidden])) #editor { min-height: 0; padding-bottom: 16px; }
-}
 #editor { caret-color: var(--ink); }
 /* See RAINBOW and PLAIN in rich.js. Browsers write a colour as an attribute or as a style. */
 #editor :is(font[color="#010203"], [style*="color: rgb(1, 2, 3)"]), #palette .rainbow {
@@ -109,3 +94,25 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .cursor { position: absolute; width: 2px; margin-left: -1px; }
 .cursor span { position: absolute; left: 0; bottom: 100%; padding: 0 5px; color: #fff; font-size: 12px; line-height: 17px; white-space: nowrap; }
 .cursor span.below { bottom: auto; top: 100%; }
+#to-list { display: none; }
+/* A phone shows the list or one note (.reading, see app.js). --h is the height above the phone's own keyboard. */
+@media (max-width: 700px) {
+  body { display: flex; flex-direction: column; height: var(--h, 100dvh); overflow: hidden; }
+  aside { flex: 1; border-right: 0; }
+  body.reading aside { display: none; }
+  body.reading main { flex: 1; }
+  body:not(.reading) :is(#tools, #editor, #keys, #conflict, #delete, #cursors) { display: none; }
+  body:not(.reading) .bar { border-top: 1px solid var(--line); border-bottom: 0; }
+  body:not(.reading) .bar:not(:has(#status.error, #restore:not([hidden]))) { display: none; }
+  #to-list { display: inline-block; margin-right: 10px; }
+  body:not(.reading) #to-list { display: none; }
+  .bar { padding: 8px 16px; gap: 10px; }
+  #restore { max-width: 130px; }
+  #conflict { padding: 10px 16px; }
+  #tools { flex: none; flex-wrap: nowrap; overflow-x: auto; padding: 8px 16px; }
+  #tools button { flex: none; }
+  #editor { min-height: 0; padding: 16px 16px 32px; }
+  #empty { padding: 20px 16px; }
+  #keys { padding: 8px; }
+  #keys p { display: none; }
+}

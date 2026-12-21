@@ -126,3 +126,9 @@ select { background: var(--bg); border: 1px solid var(--line); padding: 7px 10px
 #tables .typed input { font-size: 40px; width: 180px; padding: 6px 12px; background: var(--bg); border: 1px solid var(--soft); color: var(--ink); }
 #tables .typed input.wrong { border-color: var(--bad); }
 #tables #t-feedback { min-height: 1.5em; font-size: 20px; }
+
+@media (max-width: 720px) {
+  header { flex-wrap: wrap; gap: 4px 20px; }
+  nav button { white-space: nowrap; }
+  .status { gap: 16px; white-space: nowrap; }
+}

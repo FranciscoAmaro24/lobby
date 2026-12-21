@@ -6,7 +6,7 @@
   const Rec = window.KanaRecorder, LONGEST = 5000, QUIET = 800;
   const site = 'https://kiko-lobby.dev/kana-trainer/';
 
-  function create({ node, results, save, say, hush, hasVoice }) {
+  function create({ sounds, node, results, save, say, hush, hasVoice }) {
     let word = null, recent = [], phase = 'idle', mine = null, message = null, recording = null, turn = 0;
     const can = () => !!window.Lobby?.hear && Rec.can();
     const jp = text => el('span', { lang: 'ja' }, text);
@@ -54,7 +54,8 @@
       node.replaceChildren(...[
         el('h1', { tabindex: '-1' }, 'Speak'),
         el('p', { class: 'soft' }, can() ? 'Listen to the word, then say it. You see what it sounded like, and you can play yourself back.' : 'Listen to the word and repeat it.'),
-        el('p', { class: 'said-word', lang: 'ja' }, word.id),
+        el('p', { class: 'said-word' }, window.KanaLetters.draw(word.id)),
+        sounds(),
         el('p', {}, word.romaji, el('span', { class: 'soft' }, ` · ${word.meaning}`)),
         el('div', { class: 'actions' },
           button('hear', 'Listen', 'L', hear, { disabled: !hasVoice() || !idle }),

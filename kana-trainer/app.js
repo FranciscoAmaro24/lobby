@@ -35,6 +35,7 @@
       mode: oneOf(d.mode, Object.keys(K.MODES), 'read'),
       minutes: oneOf(d.minutes, [1, 3, 5, 0], 3),
       speak: d.speak !== false,
+      sounds: d.sounds === true,
       view: { script: oneOf(d.view?.script, ['h', 'k'], 'h'), mode: oneOf(d.view?.mode, Object.keys(K.MODES), 'read') },
       // What was said in Speak, by word. The rules are in words.js.
       words: Object.fromEntries(Object.entries(d.words || {}).filter(([id, r]) => window.KanaWords.BY_ID.has(id) && window.KanaWords.validResult(r))),
@@ -69,8 +70,13 @@
   if (synth) synth.addEventListener?.('voiceschanged', findVoice);
 
   const hush = () => synth?.cancel(), hasVoice = () => !!voice;
-  const speak = window.KanaSpeak.create({ node: $('speak'), results: () => state.words, save, say, hush, hasVoice });
-  const talk = window.KanaTalk.create({ node: $('talk'), say, hush, hasVoice });
+  /** The choice to see how every letter is said, shared by Speak and Talk. Pointing at a letter always works. */
+  const sounds = () => {
+    for (const id of ['speak', 'talk']) $(id).classList.toggle('sounds', state.sounds);
+    return el('p', {}, el('label', {}, el('input', { type: 'checkbox', 'data-act': 'sounds', checked: state.sounds, onchange: e => { state.sounds = e.target.checked; save(); sounds(); } }), 'Show how every letter is said'));
+  };
+  const speak = window.KanaSpeak.create({ sounds, node: $('speak'), results: () => state.words, save, say, hush, hasVoice });
+  const talk = window.KanaTalk.create({ sounds, node: $('talk'), say, hush, hasVoice });
   /** Tabs that draw themselves and take their own keys. */
   const TABS = { speak, talk };
 
@@ -177,7 +183,7 @@
         : el('div', { class: 'options', id: 'k-options', role: 'group', 'aria-label': 'Choose the kana' }),
       el('p', { class: 'run-keys' }, el('button', { type: 'button', onclick: giveUp }, 'Show answer', el('kbd', {}, 'Enter')),
         typed ? 'Type the romaji; it moves on when right. A wrong letter shows the answer, which you then type.'
-          : 'Press 1 to 4 or click. A wrong choice shows the answer, which you then choose.'),
+          : [el('span', { class: 'keys' }, 'Press 1 to 4 or click. '), 'A wrong choice shows the answer, which you then choose.']),
       el('p', { class: 'feedback', id: 'k-feedback', 'aria-live': 'polite' }));
     run.timer = setInterval(tick, 200);
     next();
@@ -344,7 +350,7 @@
     const history = state.history.filter(h => h.mode === mode && h.script === script).slice(-80);
     put($('chart'), 
       el('h1', { tabindex: '-1' }, 'Chart'),
-      el('p', { class: 'soft' }, `Each kana shows its median time over its last five right answers in the chosen mode.${voice ? ' Click one to hear it.' : ''}`),
+      el('p', { class: 'soft' }, `Each kana shows its median time over its last five right answers in the chosen mode.${voice ? ' Choose one to hear it.' : ''}`),
       el('div', { class: 'toggles' },
         el('div', { role: 'group', 'aria-label': 'Script' }, ...radios('view-script', Object.entries(K.SCRIPTS), script, v => set('script', v))),
         el('div', { role: 'group', 'aria-label': 'Mode' }, ...radios('view-mode', Object.entries(K.MODES), mode, v => set('mode', v)))),

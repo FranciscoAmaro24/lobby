@@ -157,6 +157,13 @@ async function api(request, url, env, ctx) {
     case 'GET people': return auth.people(db, user);
     case 'POST talk': return talk(env, await body(request));
   }
+  if (area === 'people' && id !== null) {
+    if (method !== 'DELETE') throw new Problem(405, 'not allowed');
+    const username = await auth.removePerson(db, user, id);
+    // An open notebook of theirs would otherwise stay connected.
+    await env.ROOM.getByName('notebook').fetch(new Request('https://room/leave', { method: 'POST', body: username })).catch(e => console.error(e));
+    return reply({ deleted: username });
+  }
   if (area === 'users') return faces(request, db, user, id);
   if (area === 'progress' && id !== null) return progress(request, db, user, id);
   if (area === 'images') return images(request, db, user, id);
