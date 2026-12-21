@@ -160,6 +160,7 @@
       began: performance.now(), limit: cfg.minutes * 60000, score: 0,
     };
     if (run.queue) cfg.count = run.queue.length;
+    window.Scene?.suffer(0);
     $('choices').hidden = cfg.input !== 'choice';
     $('typed').hidden = cfg.input === 'choice';
     $('bar').style.visibility = run.limit || cfg.count ? '' : 'hidden';
@@ -238,6 +239,8 @@
       store.sessions.push(session); save();
     }
     renderResults(r, session, best);
+    // The robot kept a straight face during these; now it may show how it went. Half wrong is the worst it gets.
+    if (!r.cfg.feedback && r.cfg.input !== 'auto') window.Scene?.suffer(Math.ceil(10 * session.wrong / r.log.length));
     show('results');
     $('results').querySelector('h1').focus({ preventScroll: true }); // not the button: a late Enter must not restart
   }

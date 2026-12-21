@@ -2,7 +2,7 @@
    Plain WebGL, no libraries. Without WebGL the page works the same, only flat. */
 (function () {
   'use strict';
-  window.Scene = { react() {} };
+  window.Scene = { react() {}, suffer() {} };
   const canvas = document.createElement('canvas');
   canvas.id = 'scene';
   canvas.setAttribute('aria-hidden', 'true');
@@ -202,6 +202,13 @@
     }
   }
 
+  /* How badly Robaki is doing, 0 to WORST: one worse for each wrong answer, one better for each right one.
+     1 sad, 2 crying, 3 bandaged with a bent antenna, 4 smoking and an arm off, 5 turned into a tea kettle, on the boil. */
+  const WORST = 5, GREY = rgb('#77736f'), SMOKE = rgb('#6b6b75'), SKIN = rgb('#f3cfa0');
+  let pain = 0, hurt = 0; // hurt follows pain smoothly
+  function suffer(level) { pain = Math.max(0, Math.min(WORST, Math.round(level) || 0)); ask(); }
+  const fade = (a, b, k) => a.map((c, i) => c * (1 - k) + b[i] * k);
+
   function drawRobot() {
     const kind = mood && mood.kind, k = mood ? Math.min(1, mood.age / LENGTH[kind]) : 0, moving = !still.matches;
     const arc = moving ? Math.sin(Math.PI * k) : 0;
@@ -210,36 +217,87 @@
     if (kind === 'next') hop = 0.16 * arc;
     if (kind === 'wrong') shake = 0.38 * arc * Math.sin(k * Math.PI * 5);
     if (kind === 'skipped') shrug = arc;
-    const breath = 0.03 * Math.sin(time * 2.2), blink = moving && time % 3.7 < 0.13;
+    const sad = hurt / WORST, tremble = moving && pain >= 4 ? 0.025 * Math.sin(time * 47) : 0, SHELL = fade(BLUE, GREY, 0.75 * sad);
+    const breath = 0.03 * Math.sin(time * (2.2 + 3 * sad)), blink = moving && time % 3.7 < 0.13;
     const body = chain(move(home.x, home.y, 0), size(home.scale), turnY(Math.atan2(-home.x, EYE)), turnX(Math.atan2(home.y, EYE)),
-      move(0, hop - 0.12 + breath, 0), turnY(spin + 0.12 * Math.sin(time * 0.8)));
+      move(tremble, hop - 0.12 + breath, 0), turnZ(0.1 * sad), turnY(spin + 0.12 * Math.sin(time * 0.8)));
     const part = (from, box, x, y, z, color, more, ...then) => draw(box, chain(from, move(x, y, z), ...then), color, more);
     const LIT = { glow: 0.9 };
 
-    part(body, [0.95, 0.8, 0.7, 0.24], 0, -0.52, 0, BLUE);
+    if (pain >= WORST) return drawKettle(body, part, blink);
+
+    part(body, [0.95, 0.8, 0.7, 0.24], 0, -0.52, 0, SHELL);
     part(body, [0.52, 0.36, 0.14, 0.06], 0, -0.5, 0.33, PALE);
     [RED, YELLOW, GREEN].forEach((c, i) => part(body, [0.11, 0.11, 0.11, 0.055], -0.15 + 0.15 * i, -0.5, 0.41, c, { glow: 0.4 }));
     for (const s of [-1, 1]) {
-      const arm = chain(body, move(s * 0.5, -0.3 + 0.12 * shrug, 0), turnZ(s * (0.32 + 0.08 * Math.sin(time * 1.7 + s) + 2.1 * wave + 0.75 * shrug)));
+      const lost = pain >= 4 && s === 1; // this arm lies on the floor
+      const arm = lost ? chain(body, move(0.72, -1.08, 0.25), turnZ(1.45)) : chain(body, move(s * 0.5, -0.3 + 0.12 * shrug, 0), turnZ(s * (0.32 + 0.08 * Math.sin(time * 1.7 + s) + 2.1 * wave + 0.75 * shrug)));
       part(arm, [0.2, 0.56, 0.22, 0.1], 0, -0.24, 0, ORANGE);
       part(arm, [0.28, 0.28, 0.28, 0.14], 0, -0.55, 0, YELLOW);
       part(body, [0.36, 0.24, 0.5, 0.11], s * 0.25, -1.03 - (hop ? 0 : breath), 0.06, RED);
     }
-    const head = chain(body, move(0, 0.45, 0), turnY(shake + look.x * 0.4), turnX(-look.y * 0.25 + (kind === 'wrong' ? 0.12 * arc : 0)), turnZ(0.2 * shrug));
-    part(head, [1.45, 1.05, 1.0, 0.32], 0, 0, 0, BLUE);
+    const head = chain(body, move(0, 0.45 - 0.06 * sad, 0), turnY(shake + look.x * 0.4 * (1 - sad)), turnX(-look.y * 0.25 * (1 - sad) + 0.22 * sad + (kind === 'wrong' ? 0.12 * arc : 0)),
+      turnZ(0.2 * shrug));
+    part(head, [1.45, 1.05, 1.0, 0.32], 0, 0, 0, SHELL);
     part(head, [1.14, 0.7, 0.16, 0.08], 0, -0.02, 0.45, DARK);
     for (const s of [-1, 1]) {
       part(head, [0.2, 0.42, 0.42, 0.1], s * 0.76, 0, 0, RED);
       if (kind === 'right') for (const t of [-1, 1]) part(head, [0.2, 0.07, 0.07, 0.035], s * 0.26 + t * 0.055, 0.09, 0.55, CYAN, LIT, turnZ(-t * 0.8)); // two strokes, ^
+      else if (pain >= 3 && s === 1 && moving && Math.sin(time * 9) + Math.sin(time * 23) > 0.9) continue; // a flickering eye
       else part(head, [0.22, 0.22, 0.12, 0.06], s * 0.26, 0.07, 0.52, CYAN, LIT, size(1, blink ? 0.12 : 1, 1));
     }
-    if (kind === 'wrong') part(head, [0.24, 0.06, 0.06, 0.03], 0, -0.19, 0.55, CYAN, LIT);
+    if (pain && kind !== 'right') { // worried brows and a turned-down mouth
+      for (const s of [-1, 1]) part(head, [0.24, 0.06, 0.06, 0.03], s * 0.27, 0.25, 0.55, CYAN, LIT, turnZ(-s * (0.25 + 0.3 * sad)));
+      part(head, [0.2, 0.06, 0.06, 0.03], 0, -0.18, 0.55, CYAN, LIT);
+      for (const s of [-1, 1]) part(head, [0.14, 0.06, 0.06, 0.03], s * 0.12, -0.21, 0.55, CYAN, LIT, turnZ(-s * 0.7));
+    } else if (kind === 'wrong') part(head, [0.24, 0.06, 0.06, 0.03], 0, -0.19, 0.55, CYAN, LIT);
     else {
       part(head, [0.2, 0.06, 0.06, 0.03], 0, -0.21, 0.55, CYAN, LIT);
       for (const s of [-1, 1]) part(head, [0.14, 0.06, 0.06, 0.03], s * 0.12, -0.18, 0.55, CYAN, LIT, turnZ(s * 0.7));
     }
-    part(head, [0.07, 0.34, 0.07, 0.035], 0, 0.64, 0, PALE);
-    part(head, [0.26, 0.26, 0.26, 0.13], 0, 0.86, 0, kind === 'right' ? GREEN : kind === 'wrong' ? RED : YELLOW, { glow: mood && kind !== 'next' ? 0.6 : 0.2 });
+    if (pain >= 2) for (let i = 0; i < 2 + pain; i++) { // tears, from both eyes in turn
+      const t = (time * 0.9 + i / (2 + pain)) % 1, s = i % 2 ? 1 : -1;
+      part(head, [0.13, 0.13, 0.13, 0.065], s * (0.34 + 0.12 * t), 0.02 - 0.95 * t * t, 0.6 + 0.1 * t, CYAN, { glow: 0.6 }, size(1 - 0.5 * t, 1.4 - 0.5 * t, 1));
+    }
+    if (pain >= 3) for (const t of [-1, 1]) part(head, [0.42, 0.13, 0.06, 0.03], -0.42, 0.4, 0.49, SKIN, {}, turnZ(t * Math.PI / 4)); // plasters
+    if (pain >= 4) for (let i = 0; i < 3 * (pain - 2); i++) { // smoke
+      const n = 3 * (pain - 2), t = (time * 0.5 + i / n) % 1;
+      part(head, [1, 1, 1, 0.5], 0.3 + 0.25 * Math.sin(i * 2.4 + 3 * t), 0.5 + 1.1 * t, -0.3, SMOKE, {}, size(0.12 + 0.3 * Math.sin(Math.PI * t)));
+    }
+    const mast = chain(head, move(0, 0.48, 0), turnZ(pain >= 3 ? -0.8 : -0.3 * sad), move(0, -0.48, 0));
+    part(mast, [0.07, 0.34, 0.07, 0.035], 0, 0.64, 0, PALE);
+    part(mast, [0.26, 0.26, 0.26, 0.13], 0, 0.86, 0, kind === 'right' ? GREEN : kind === 'wrong' ? RED : YELLOW, { glow: mood && kind !== 'next' ? 0.6 : 0.2 });
+  }
+
+  /** Robaki at their worst: the antenna ball is the knob, the arms are the handle, and the face is on the side. */
+  function drawKettle(body, part, blink) {
+    const BALL = [1, 1, 1, 0.5], TUBE = [1, 1, 1, 0.3], LIT = { glow: 0.9 }, moving = !still.matches;
+    const rattle = moving ? Math.abs(Math.sin(time * 19)) * 0.05 : 0.03, tube = (a, b, thick, color) => draw(TUBE, chain(body, between(a, b, thick)), color);
+    for (let i = 0; i < 5; i++) { // the flame underneath
+      const lick = 1 + (moving ? 0.3 * Math.sin(time * 13 + i * 2) : 0);
+      part(body, BALL, -0.5 + 0.25 * i, -1.2, 0.1, i % 2 ? YELLOW : ORANGE, { glow: 0.8 }, size(0.22, 0.4 * lick, 0.22));
+    }
+    part(body, BALL, 0, -0.4, 0, BLUE, {}, size(1.75, 1.4, 1.5));
+    part(body, [1.15, 0.18, 1, 0.09], 0, -1.02, 0, RED);
+    part(body, [0.95, 0.14, 0.85, 0.07], 0, 0.22, 0, RED);
+    part(body, BALL, 0, 0.27 + rattle, 0, BLUE, {}, size(0.85, 0.36, 0.75));
+    part(body, BALL, 0, 0.52 + rattle, 0, YELLOW, { glow: 0.2 }, size(0.24));
+    const arch = Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (0.06 + 0.88 * i / 10); return [0.78 * Math.cos(a), 0.02 + 0.95 * Math.sin(a), 0]; });
+    arch.slice(1).forEach((b, i) => { tube(arch[i], b, 0.13, ORANGE); part(body, BALL, ...b, ORANGE, {}, size(0.13)); });
+    tube([0.6, -0.55, 0], [1.05, -0.15, 0], 0.32, BLUE); part(body, BALL, 1.05, -0.15, 0, BLUE, {}, size(0.3));
+    tube([1.05, -0.15, 0], [1.22, 0.2, 0], 0.22, BLUE); part(body, [0.32, 0.1, 0.32, 0.05], 1.23, 0.22, 0, RED, {}, turnZ(-0.45));
+    for (let i = 0; i < 9; i++) { // whistling steam
+      const t = (time * 0.9 + i / 9) % 1;
+      part(body, BALL, 1.27 + 0.4 * t + 0.07 * Math.sin(i * 2.4 + 6 * t), 0.32 + 1.15 * t, 0, PALE, { glow: 0.5 }, size(0.1 + 0.3 * Math.sin(Math.PI * t)));
+    }
+    part(body, [0.98, 0.6, 0.16, 0.08], 0, -0.4, 0.7, DARK);
+    for (const s of [-1, 1]) {
+      // Eyes squeezed shut, > <, with a tear from each.
+      for (const t of [-1, 1]) part(body, [0.2, 0.06, 0.06, 0.03], s * 0.24, -0.32 + t * 0.045, 0.8, CYAN, LIT, turnZ(s * t * (blink ? 0.25 : 0.5)));
+      const t = (time * 0.8 + (s + 1) / 4) % 1;
+      part(body, BALL, s * (0.36 + 0.06 * t), -0.38 - 0.6 * t * t, 0.82 - 0.1 * t, CYAN, { glow: 0.6 }, size(0.1, 0.15, 0.1));
+    }
+    part(body, BALL, 0, -0.54, 0.78, CYAN, LIT, size(0.15, 0.17 + rattle, 0.08)); // whistling
   }
 
   function frame(now) {
@@ -251,11 +309,13 @@
       time += step;
       const ease = 1 - Math.exp(-step * 5);
       look.x += (look.toX - look.x) * ease; look.y += (look.toY - look.y) * ease;
+      hurt += (pain - hurt) * ease;
       leap += (leapTo - leap) * (1 - Math.exp(-step * 4));
       if (mood && (mood.age += step) >= LENGTH[mood.kind]) mood = null;
       for (const b of bits) { b.age += step; b.vy -= 9 * step; b.x += b.vx * step; b.y += b.vy * step; b.z += b.vz * step; }
       bits = bits.filter(b => b.age < b.life);
     }
+    else hurt = pain;
     resize();
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -278,6 +338,7 @@
   function react(kind) {
     if (!alive || !Object.hasOwn(LENGTH, kind)) return;
     mood = { kind, age: 0 };
+    if (kind === 'wrong') suffer(pain + 1); else if (kind === 'right') suffer(pain - 1); // never for 'next', which must tell nothing
     if (!still.matches) leapTo += LEAP[kind];
     if (still.matches) {
       clearTimeout(calm);
@@ -294,7 +355,7 @@
   // ---------- starting ----------
   readSky();
   if (!build()) { canvas.style.display = 'none'; return; }
-  window.Scene = { react };
+  window.Scene = { react, suffer };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); alive = false; canvas.style.display = 'none'; });
   canvas.addEventListener('webglcontextrestored', () => { alive = build(); if (alive) { canvas.style.display = ''; ask(); } });
   addEventListener('pointermove', e => { look.toX = 2 * e.clientX / innerWidth - 1; look.toY = 1 - 2 * e.clientY / innerHeight; }, { passive: true });

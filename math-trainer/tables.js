@@ -73,6 +73,7 @@
   // ---------- a session ----------
   let run = null;
   function start(mode) {
+    window.Scene?.suffer(0);
     run = {
       mode, log: [], recent: [], due: [], began: performance.now(),
       limit: mode === 'check' ? 0 : state.minutes * 60000,
