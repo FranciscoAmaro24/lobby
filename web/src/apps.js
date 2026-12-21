@@ -6,7 +6,7 @@ export const APPS = [
     icon: '<path d="M10 5v10M5 10h10M25 5 7 27M18 23h10"/>', keys: ['math-trainer.v1', 'math-trainer.tables.v1'] },
   { id: 'kana-trainer', source: '../kana-trainer', name: 'Kana', summary: 'Hiragana and katakana: read, recall, listen and speak',
     icon: '<text x="16" y="26" text-anchor="middle" lang="ja">あ</text>', keys: ['kana-trainer.v1', 'kana-trainer.tr.v1'],
-    score: { key: 'kana-trainer.v1', what: 'hiragana and katakana known: three right answers, 1.5 seconds or less, and no recent miss' } },
+    score: { key: 'kana-trainer.v1', what: 'hiragana and katakana known: three right answers, 2 seconds or less, and no recent miss' } },
   { id: 'notebook', source: '../notebook/web', name: 'Notebook', summary: 'Notes shared by everyone in the lobby',
     icon: '<path d="M5 5h22v22H5zM5 10h22M10 16h12M10 21h7"/>', keys: [] },
   { id: 'faces', source: '../faces/web', name: 'Faces', summary: 'Change your face and name',

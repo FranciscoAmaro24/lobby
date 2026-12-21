@@ -66,7 +66,7 @@
    * Everything practice needs for one chart. language says how the page talks about it (see JAPANESE below).
    * kana(item, script) is how an item is written in a script; lookalikes(item, script, BY_ID) the items easy to mix it up with.
    */
-  function build({ rows: rowText, groups: GROUPS, scripts: SCRIPTS, kana, lookalikes, language: LANGUAGE }) {
+  function build({ rows: rowText, groups: GROUPS, scripts: SCRIPTS, kana, lookalikes, language: LANGUAGE, goal: GOAL = 1500 }) {
     const ITEMS = [], ROWS = [];
     for (const [group, kana, romaji] of rowText) {
       const ks = kana.split(' '), rs = romaji.split(' ');
@@ -140,7 +140,7 @@
     // ---------- what has been learned ----------
     // A fact is one kana in one script and one mode, keyed "mode:script:kana". It keeps its last six
     // attempts: time in ms if right, -1 if wrong. An empty list means it has been introduced but not yet answered.
-    const GOAL = 1500, KEEP = 6, NEW_AT_ONCE = 4;
+    const KEEP = 6, NEW_AT_ONCE = 4; // GOAL, the time in ms a known one must beat, comes from the language
     const MODES = { read: 'Read', recall: 'Recall', listen: 'Listen' };
     const factKey = (mode, script, item) => `${mode}:${script}:${item.id}`;
     function parseKey(key) {
@@ -233,7 +233,7 @@
     voice: /kyoko|otoya/i, // the standard macOS voices; the others are novelty voices
     voiceHelp: 'System Settings, Accessibility, Spoken Content, System voice, Manage Voices, Japanese',
   };
-  const api = { ...build({ rows: ROW_TEXT, groups: GROUPS, scripts: SCRIPTS, kana, lookalikes, language: JAPANESE }), toKata, toHira };
+  const api = { ...build({ rows: ROW_TEXT, groups: GROUPS, scripts: SCRIPTS, kana, lookalikes, language: JAPANESE, goal: 2000 }), toKata, toHira };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Kana = api;
 })(typeof window !== 'undefined' ? window : globalThis);

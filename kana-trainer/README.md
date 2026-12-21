@@ -45,7 +45,7 @@ a wrong reading from the model gives a wrong or missing sound. Practice leaves t
   when there is no Japanese voice.
 
 Each kana is tracked separately per mode and per script. New kana are introduced in chart order, while fewer than four
-seen ones are still unknown. A kana is known after three right answers, a median time of 1.5 s or less over its last
+seen ones are still unknown. A kana is known after three right answers, a median time of 2 s or less over its last
 five, and no miss in its last two. A miss must be answered before going on and comes back three questions later.
 
 The Chart tab shows each kana's speed. Hovering over a kana, or tabbing to it, shows how many times it has been seen,
