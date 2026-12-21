@@ -1,4 +1,4 @@
-/* The 3D scene behind the page: floating toy blocks, and Robaki the robot, who stands over the visible .robot-spot.
+/* The 3D scene behind the page: floating toy blocks, turning 4D cubes, and Robaki the robot, who stands over the visible .robot-spot.
    Plain WebGL, no libraries. Without WebGL the page works the same, only flat. */
 (function () {
   'use strict';
@@ -124,6 +124,41 @@
       scale: 0.6 + chance() * 0.45, turn: [chance() * 0.8 - 0.4, chance() * 6, chance() * 0.8 - 0.4], speed: 0.12 + chance() * 0.22, phase: chance() * 6 };
   });
 
+  // ---------- 4D cubes ----------
+  // A tesseract has 16 corners (every mix of ±1 in x, y, z and w) and 32 edges, between corners that differ in one place.
+  const CORNERS = Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].map(bit => (i >> bit & 1 ? 1 : -1)));
+  const EDGES = CORNERS.flatMap((_, i) => [1, 2, 4, 8].filter(bit => !(i & bit)).map(bit => [i, i | bit]));
+  // Places are fractions of the window, r is in half-heights.
+  const HYPER = [{ x: 0.84, y: -0.12, r: 0.3, phase: 0 }, { x: -0.84, y: 0.1, r: 0.3, phase: 2 }, { x: 0, y: -0.74, r: 0.24, phase: 4 }];
+  const LEAP = { right: Math.PI, wrong: -Math.PI / 2, skipped: Math.PI / 4, next: Math.PI / 2 }; // the extra 4D turn after an answer
+  let leap = 0, leapTo = 0;
+  const hyperSize = h => h.r * Math.min(1, 0.4 + 0.6 * width / 1200);
+  /** The corners after turning through the fourth dimension, seen in perspective from along w: [x, y, z, w], within about 1. */
+  function shadow(a, b) {
+    const ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+    return CORNERS.map(([x, y, z, w]) => {
+      const x1 = x * ca - w * sa, w1 = x * sa + w * ca, z1 = z * cb - w1 * sb, w2 = z * sb + w1 * cb;
+      const k = 3 / (3 - w2) / 2.6;
+      return [x1 * k, y * k, z1 * k, w2];
+    });
+  }
+  /** Turns and stretches a bar of length 1 along x so that it joins two points. */
+  function between(a, b, thick) {
+    const d = b.map((v, i) => v - a[i]), long = Math.hypot(...d) || 1e-6, u = d.map(v => v / long);
+    const side = Math.abs(u[1]) < 0.9 ? [u[2], 0, -u[0]] : [0, -u[2], u[1]], n = Math.hypot(...side), v = side.map(q => q / n);
+    const t = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    return new Float32Array([...d, 0, ...v.map(q => q * thick), 0, ...t.map(q => q * thick), 0, ...a.map((q, i) => (q + b[i]) / 2), 1]);
+  }
+  function drawHyper() {
+    const half = EYE * TAN, tint = w => { const k = Math.max(0, Math.min(1, w / 3.4 + 0.5)); return PURPLE.map((c, i) => c * (1 - k) + (k > 0.5 ? CYAN : PINK)[i] * k); };
+    for (const h of HYPER) {
+      const r = hyperSize(h) * half, t = time * 0.45 + h.phase + 0.4, points = shadow(t + leap, t * 0.6);
+      const base = chain(move(h.x * half * width / height, h.y * half, 0), turnX(0.35), turnY(0.5 + t * 0.3), size(r));
+      for (const p of points) draw([1, 1, 1, 0.5], chain(base, move(p[0], p[1], p[2]), size(0.13 + 0.025 * p[3])), tint(p[3]), { glow: 0.35 });
+      for (const [i, j] of EDGES) draw([1, 1, 1, 0.3], chain(base, between(points[i].slice(0, 3), points[j].slice(0, 3), 0.045)), tint((points[i][3] + points[j][3]) / 2), { glow: 0.35 });
+    }
+  }
+
   // ---------- drawing ----------
   const EYE = 10, TAN = Math.tan(20 * Math.PI / 180);
   const still = matchMedia('(prefers-reduced-motion: reduce)'), dark = matchMedia('(prefers-color-scheme: dark)');
@@ -149,11 +184,11 @@
     return null;
   }
 
-  /** 1 for a block clear of the robot, shrinking to 0 as it gets behind, so the robot stands out. In half-heights of the window. */
+  /** 1 for a block clear of the robot and the 4D cubes, shrinking to 0 as it gets behind one. In half-heights of the window. */
   function roomBeside(b, tall) {
-    if (!home) return 1;
-    const half = EYE * TAN, gap = Math.hypot(b.x * width / height - home.x / half, b.y - home.y / half);
-    return Math.max(0, Math.min(1, (gap - 1.5 * home.scale / half - 0.4 * b.scale / tall) / 0.12));
+    const half = EYE * TAN, wide = width / height, taken = HYPER.map(h => [h.x * wide, h.y, hyperSize(h)]);
+    if (home) taken.push([home.x / half, home.y / half, 1.5 * home.scale / half]);
+    return Math.max(0, Math.min(1, ...taken.map(([x, y, r]) => (Math.hypot(b.x * wide - x, b.y - y) - r - 0.4 * b.scale / tall) / 0.12)));
   }
   function drawBlocks() {
     for (const b of blocks) {
@@ -216,6 +251,7 @@
       time += step;
       const ease = 1 - Math.exp(-step * 5);
       look.x += (look.toX - look.x) * ease; look.y += (look.toY - look.y) * ease;
+      leap += (leapTo - leap) * (1 - Math.exp(-step * 4));
       if (mood && (mood.age += step) >= LENGTH[mood.kind]) mood = null;
       for (const b of bits) { b.age += step; b.vy -= 9 * step; b.x += b.vx * step; b.y += b.vy * step; b.z += b.vz * step; }
       bits = bits.filter(b => b.age < b.life);
@@ -228,6 +264,7 @@
     gl.uniform3fv(where.sky, sky);
     home = findHome();
     drawBlocks();
+    drawHyper();
     if (home) {
       drawRobot();
       for (const b of bits) draw([1, 1, 1, 0.2], chain(move(home.x + b.x * home.scale, home.y + b.y * home.scale, b.z * home.scale), turnY(b.age * b.spin), turnX(b.age * b.spin * 0.7), size(home.scale * 0.17 * (1 - b.age / b.life))), b.color, { glow: 0.2 });
@@ -241,6 +278,7 @@
   function react(kind) {
     if (!alive || !Object.hasOwn(LENGTH, kind)) return;
     mood = { kind, age: 0 };
+    if (!still.matches) leapTo += LEAP[kind];
     if (still.matches) {
       clearTimeout(calm);
       calm = setTimeout(() => { mood = null; ask(); }, 900);
