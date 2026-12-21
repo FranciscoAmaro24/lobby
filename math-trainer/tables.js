@@ -139,6 +139,7 @@
     E.tableRecord(state, run.fact.key, ms);
     run.log.push({ key: run.fact.key, ms });
     feedback('', '');
+    window.Scene?.react('right');
   }
   /** A wrong answer is recorded, the answer shown, and it must be typed before moving on. */
   function miss() {
@@ -150,6 +151,7 @@
     const input = document.getElementById('t-answer');
     input.value = ''; input.classList.add('wrong');
     feedback('wrong', `${f.key.replace('×', ' × ')} = ${f.answer}. Type it to go on.`);
+    window.Scene?.react('wrong');
   }
   function giveUp() { if (run && !run.fact.retyping) miss(); }
   function feedback(cls, text) {

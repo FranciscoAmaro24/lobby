@@ -5,6 +5,8 @@ Timed mental arithmetic for trading interviews. Open `index.html`, or use it fro
 - `engine.js` makes questions, wrong options and hints, and checks answers using exact fractions. No DOM.
 - `app.js` is the main interface. To add a test, add an entry to `PRESETS`.
 - `tables.js` is the times-tables mode (1×1 to 10×10, aiming for a 2-second average). `ui.js` holds shared drawing helpers.
+- `scene.js` draws the 3D robot and blocks behind the page, in plain WebGL. The robot reacts to answers, but in tests that
+  hide results until the end it only gets `next`, so it cannot give them away.
 - `node --test` runs the engine's tests.
 
 Keys: 1 to 6 pick an option, Enter submits, S skips, Esc ends.

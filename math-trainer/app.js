@@ -198,6 +198,8 @@
     if (run.limit && now - run.began >= run.limit) return finish(true);
     const { q } = run;
     run.log.push({ q, outcome, given, ms: now - run.asked });
+    // Tests that hide results until the end must not have the robot give them away.
+    window.Scene?.react(run.cfg.feedback || run.cfg.input === 'auto' ? outcome : 'next');
     run.score += outcome === 'right' ? 1 : outcome === 'wrong' ? -run.cfg.penalty : 0;
     if (run.cfg.feedback) {
       const label = { right: 'Right', wrong: 'Wrong', skipped: 'Skipped' }[outcome];

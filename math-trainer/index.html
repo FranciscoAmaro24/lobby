@@ -15,6 +15,7 @@
     <button type="button" data-go="tables">Times tables</button>
     <button type="button" data-go="progress">Progress</button>
   </nav>
+  <div class="robot-spot" aria-hidden="true"></div>
 </header>
 
 <main id="setup" hidden>
@@ -42,7 +43,10 @@
     <button type="button" id="end">End <kbd>Esc</kbd></button>
   </div>
   <div id="bar"><div></div></div>
-  <p id="prompt" aria-live="polite"></p>
+  <div class="board">
+    <p id="prompt" aria-live="polite"></p>
+    <div class="robot-spot" aria-hidden="true"></div>
+  </div>
   <div id="choices"></div>
   <form id="typed" autocomplete="off">
     <input id="answer" type="text" inputmode="text" spellcheck="false" autocapitalize="off" aria-label="Your answer">
@@ -58,6 +62,7 @@
 
 <script src="engine.js"></script>
 <script src="ui.js"></script>
+<script src="scene.js"></script>
 <script src="tables.js"></script>
 <script src="app.js"></script>
 </body>
