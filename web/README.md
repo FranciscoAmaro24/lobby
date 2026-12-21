@@ -76,7 +76,7 @@ and leave auto-reload off, since everyone in the lobby uses it.
 
 ## Larp meter
 
-`/larp/` ranks everyone by how far they are in an app, and the app's own bar shows your place. Each app can have its own
+`/larp/` (where a higher place gets more beside its name, up to a dragon for first, and which pretends to have a virus until cured with the button or Esc) ranks everyone by how far they are in an app, and the app's own bar shows your place. Each app can have its own
 meter; so far only Kana has one: the kana known in any mode, of 208. Everyone signed in can see names, faces and these
 numbers. The numbers come from each person's browser, so it can be fooled.
 
