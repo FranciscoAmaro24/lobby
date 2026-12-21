@@ -5,6 +5,7 @@ import { HEADERS, Problem, reply } from './http.js';
 import { images } from './images.js';
 import { larp, scoreOf } from './larp.js';
 import { photos } from './photos.js';
+import { speech } from './speech.js';
 export { Room } from './room.js';
 
 const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
@@ -158,6 +159,7 @@ async function api(request, url, env, ctx) {
   if (area === 'progress' && id !== null) return progress(request, db, user, id);
   if (area === 'images') return images(request, db, user, id);
   if (area === 'photos') return photos(request, db, env.PHOTOS, user, id);
+  if (area === 'speech') return speech(request, env.AI, id);
   if (area === 'notes') return notes(request, db, user, id, data => tell(env, ctx, data));
   throw new Problem(404, 'not found');
 }

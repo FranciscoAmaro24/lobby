@@ -1,6 +1,6 @@
 /** Drives the site in headless Chrome: node tests/browser.mjs [folder for screenshots]   (needs Google Chrome; run the build first) */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,8 +9,10 @@ import { invite } from './local.mjs';
 
 const shots = process.argv[2], dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
+// What the pretend microphone hears, again and again: a Japanese word from the Mac's own voice, then silence.
+execFileSync('say', ['-v', 'Kyoko', '-o', join(dir, 'said.wav'), '--data-format=LEI16@48000', '[[slnc 600]] さかな [[slnc 3000]]']);
 const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${dir}/profile`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ['--headless=new', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=AudioServiceSandbox', `--use-file-for-fake-audio-capture=${dir}/said.wav`, '--remote-debugging-port=0', `--user-data-dir=${dir}/profile`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const problems = [];
 // Never hang without a word, for example when Chrome stops answering.
 setTimeout(() => { console.error('gave up after 5 minutes'); chrome.kill('SIGKILL'); process.exit(2); }, 5 * 60_000).unref();
@@ -25,7 +27,7 @@ try {
     const m = JSON.parse(data);
     if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); return m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); }
     if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/409|status of 40[13]|ERR_INTERNET_DISCONNECTED/.test(m.params.entry.text)) problems.push(`${m.params.entry.text} ${m.params.entry.url || ''}`);
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/409|status of (40[13]|429)|ERR_INTERNET_DISCONNECTED/.test(m.params.entry.text)) problems.push(`${m.params.entry.text} ${m.params.entry.url || ''}`);
     if (m.method === 'Page.javascriptDialogOpening') cdp('Page.handleJavaScriptDialog', { accept: true }, m.sessionId);
   };
   const cdp = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
@@ -110,6 +112,27 @@ try {
   await a.run(`document.querySelector('#practice input[type=radio]:not(:checked)').click()`); assert.equal(await a.run(saved(KANA)), false); await a.until(saved(KANA));
   assert.deepEqual(await a.run(`${stored(KANA)}.then(d => d.value)`), await a.run(`JSON.parse(localStorage.getItem('${KANA}'))`));
   step('the Kana page itself saves to the account');
+
+  {
+    const act = name => `document.querySelector('#speak [data-act=${name}]')`, told = `document.querySelector('#speak .feedback').textContent`;
+    const tap = key => a.run(`document.activeElement.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '${key}', bubbles: true, cancelable: true }))`);
+    await a.run(`document.querySelector('[data-go=speak]').click(); KanaApp.speak.set('さかな')`); assert.equal(await a.run(`${act('mine')}.disabled`), true);
+    env.AI.says = '魚。'; await tap(' '); await a.until(`${act('speak')}.textContent.startsWith('Stop')`); await a.shot('speak-recording');
+    await a.until(`/^Understood: さかな/.test(${told})`); await a.shot('speak'); await a.shot('speak-phone', 390, 800);
+    const spoken = Buffer.from(env.AI.asked[0].audio, 'base64'); if (shots) writeFileSync(join(shots, 'spoken.wav'), spoken);
+    const length = (spoken.length - 44) / 32_000; assert.ok(length > 1.3 && length < 3, `it stopped by itself and was cut to the word: ${length} s`);
+    await a.run(`${act('mine')}.click()`); env.AI.says = '猫'; await a.run(`${act('speak')}.click()`); await a.until(`/^It sounded like 猫/.test(${told})`);
+    assert.match(await a.run(`document.getElementById('speak').textContent`), /To try again: さかな/);
+    env.AI.says = new Error('4006: daily free allocation'); await a.run(`${act('speak')}.click()`); await a.until(`/used up/.test(${told})`);
+    await a.until(saved(KANA)); const kept = await a.run(`${stored(KANA)}.then(d => d.value.words['さかな'])`); assert.deepEqual([kept.said, kept.right, kept.ok], [2, 1, false]);
+    // Leaving turns the microphone off and sends nothing.
+    const sent = env.AI.asked.length; await a.run(`${act('speak')}.click()`); await a.until(`KanaApp.speak.phase === 'recording'`); await a.run(`document.querySelector('[data-go=chart]').click()`);
+    await new Promise(ok => setTimeout(ok, 700)); assert.deepEqual([await a.run('KanaApp.speak.phase'), env.AI.asked.length], ['idle', sent]);
+    await a.run(`document.querySelector('[data-go=speak]').click()`); await tap('Enter'); assert.notEqual(await a.run(`document.querySelector('.said-word').textContent`), 'さかな');
+    // On the Mac there is no site to listen, so the tab only says the words.
+    await a.run(`window.Lobby = undefined; KanaApp.speak.render()`); assert.equal(await a.run(`${act('speak')} === null && /open Kana on the website/.test(document.getElementById('speak').textContent)`), true); await a.shot('speak-mac');
+  }
+  step('Speak: a word is recorded, checked and kept, and leaving turns the microphone off');
 
   // A shared computer: bob signs in after amy left something unsent.
   await a.go('/math-trainer/', synced); await a.offline(true); await a.run(addSession(8)); await a.until(`document.querySelector('.lobby-bar span').textContent`);

@@ -26,7 +26,9 @@
         facts[k] = from.facts[k];
         if (from.stats?.[k]) stats[k] = from.stats[k];
       }
-      return { ...b, ...a, facts, stats, history: byTime(a.history, b.history) };
+      const words = {};
+      for (const k of keysOf(a.words, b.words)) words[k] = (a.words?.[k]?.last ?? -1) >= (b.words?.[k]?.last ?? -1) ? a.words[k] : b.words[k];
+      return { ...b, ...a, facts, stats, ...(a.words || b.words ? { words } : {}), history: byTime(a.history, b.history) };
     },
   };
   /** mine wins where the two cannot be joined, such as settings. */

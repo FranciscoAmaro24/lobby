@@ -3,6 +3,19 @@
 Learn hiragana and katakana: all 104 of each (46 basic, 25 with dakuten and handakuten, 33 combinations).
 Open `index.html` in a browser, or open Kana in the lobby. Progress is kept in the browser's localStorage.
 
+## Speak
+
+The Speak tab has 118 everyday words. **Listen** says the word with the system's Japanese voice. On the website, **Speak**
+records you until you stop, shows what it sounded like, and **Play mine** plays you back. Words that were not understood
+come up more often. Keys: L, Space, M, and Enter for the next word.
+
+It tells you whether the word can be recognised, not how good your accent is. The recogniser is also told six words it may be, one of
+which is right, because single words are hard to hear without that; so it is a little lenient. There are only whole words, because
+a single kana is too short to recognise. Recordings are not kept. In the Mac lobby the tab only says the words, because
+listening needs the website (`window.Lobby.hear`, from `web/pages/lobby.js`).
+
+To add a word, add a line to `words.js` with every way it may be written, since the recogniser prefers kanji.
+
 ## Modes
 
 - **Read**: a kana is shown and you type its romaji. Hepburn is expected; Kunrei and Nihon-shiki spellings
@@ -26,7 +39,9 @@ practice uses; for kana practised before the counts existed, they start from tho
 | File | What it does |
 |---|---|
 | `kana.js` | The kana, spellings, look-alikes, options and practice rules. No DOM |
-| `kana.test.js` | Tests: `node --test` |
+| `words.js` | The words for Speak, and the rules for what counts as understood. No DOM |
+| `speak.js` | The Speak tab: recording, playing back and asking the site |
+| `kana.test.js`, `words.test.js` | Tests: `node --test` |
 | `app.js` | Practice settings, a session, the chart |
 | `ui.js` | Drawing helpers, a copy of `../math-trainer/ui.js` (each lobby page is its own origin, so they cannot share a file) |
 | `style.css` | Styles, light and dark |

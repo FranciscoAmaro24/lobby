@@ -51,7 +51,9 @@ function rooms() {
   const open = new Set(), room = new Room({ acceptWebSocket: s => open.add(s), getWebSockets: () => [...open] });
   return { getByName: () => ({ fetch: async r => room.fetch(r) }), say: (client, text) => room.webSocketMessage(client.server, text), leave: client => { open.delete(client.server); room.webSocketClose(client.server); } };
 }
-export const environment = () => ({ DB: database(), ASSETS: assets, PHOTOS: bucket(), ROOM: rooms() });
+/** Hears whatever the test puts in `says`, and keeps what it was given. */
+const listener = () => ({ says: '', asked: [], async run(model, input) { this.asked.push({ model, ...input }); if (this.says instanceof Error) throw this.says; return { text: this.says }; } });
+export const environment = () => ({ AI: listener(), DB: database(), ASSETS: assets, PHOTOS: bucket(), ROOM: rooms() });
 /** Puts an invite in the database and returns its code. */
 export async function invite(env, { owner = 0, uses = 1, expires = Date.now() + 60_000 } = {}) {
   const code = randomBytes(32).toString('hex');

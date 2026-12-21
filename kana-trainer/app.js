@@ -36,6 +36,8 @@
       minutes: oneOf(d.minutes, [1, 3, 5, 0], 3),
       speak: d.speak !== false,
       view: { script: oneOf(d.view?.script, ['h', 'k'], 'h'), mode: oneOf(d.view?.mode, Object.keys(K.MODES), 'read') },
+      // What was said in Speak, by word. The rules are in words.js.
+      words: Object.fromEntries(Object.entries(d.words || {}).filter(([id, r]) => window.KanaWords.BY_ID.has(id) && window.KanaWords.validResult(r))),
       history: Array.isArray(d.history) ? d.history.filter(h => h && isNum(h.at) && isNum(h.known) && K.MODES[h.mode] && K.SCRIPTS[h.script]) : [],
     };
   }
@@ -66,16 +68,19 @@
   }
   if (synth) synth.addEventListener?.('voiceschanged', findVoice);
 
+  const speak = window.KanaSpeak.create({ node: $('speak'), results: () => state.words, save, say, hush: () => synth?.cancel(), hasVoice: () => !!voice });
+
   // ---------- views ----------
   let view = 'practice';
   function show(name) {
+    if (name !== 'speak') speak.leave();
     view = name;
     for (const m of document.querySelectorAll('main')) m.hidden = m.id !== name;
     for (const b of document.querySelectorAll('nav button')) b.toggleAttribute('aria-current', b.dataset.go === name);
   }
   function render() {
     if (run) return;
-    if (view === 'chart') renderChart(); else renderPractice();
+    if (view === 'chart') renderChart(); else if (view === 'speak') speak.render(); else renderPractice();
   }
   for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => {
     if (run) finish();
@@ -282,6 +287,7 @@
   document.addEventListener('keydown', e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!run) {
+      if (view === 'speak') { speak.key(e); return; }
       if (e.key === 'Enter' && view === 'practice' && !e.target.closest('button')) {
         e.preventDefault(); start(false);
       }
@@ -347,8 +353,8 @@
       history.length > 1 ? el('section', { class: 'block' }, el('h2', {}, `Kana known after each session, ${K.MODES[mode].toLowerCase()}, ${K.SCRIPTS[script].toLowerCase()}`),
         chart(history, { value: h => h.known, format: String, steps: [5, 10, 20, 25, 50], what: 'Kana known' })) : null,
       Object.keys(state.facts).length || Object.keys(state.stats).length ? el('div', { class: 'actions' }, el('button', { type: 'button', onclick: () => {
-        if (confirm('Delete every kana time and the history, for all modes and both scripts? This cannot be undone.')) {
-          state.facts = {}; state.stats = {}; state.history = []; lastSession = null; save(); renderChart();
+        if (confirm('Delete every kana time, the history and your spoken words, for all modes and both scripts? This cannot be undone.')) {
+          state.facts = {}; state.stats = {}; state.history = []; state.words = {}; lastSession = null; save(); renderChart();
         }
       } }, 'Delete all kana history')) : null);
   }
@@ -437,5 +443,5 @@
   show('practice');
   render();
   // Tests reach in through this; the page itself does not use it.
-  window.KanaApp = { state, start, finish, get run() { return run; } };
+  window.KanaApp = { state, start, finish, speak, get run() { return run; } };
 })();

@@ -340,3 +340,25 @@ test('pages carry the security headers; unknown ones are 404', async () => {
   assert.equal(r.status, 200); assert.match(r.text, /lobby\.js/); assert.match(r.headers.get('Content-Security-Policy'), /default-src 'self'/);
   for (const p of ['/nothing', '/kana-trainer/kana.test.js', '/api/nothing']) assert.equal((await call('GET', p)).status, 404);
 });
+
+test('a spoken word is listened to, and nothing else is accepted', async () => {
+  const env = environment(), a = await member(env, 'kiko');
+  const send = (word, bytes, { cookie = a.cookie, origin = SITE, method = 'POST' } = {}) => worker.fetch(new Request(`${SITE}/api/speech${word === null ? '' : `/${encodeURIComponent(word)}`}`,
+    { method, headers: { Origin: origin, ...(cookie ? { Cookie: cookie } : {}) }, body: method === 'GET' ? undefined : new Uint8Array(bytes).fill(1) }), env);
+  env.AI.says = '魚。'; let r = await send('さかな', 32_000);
+  assert.deepEqual([r.status, await r.json()], [200, { heard: '魚', understood: true }]);
+  const [{ audio, language, vad_filter: vad, initial_prompt: hint }] = env.AI.asked, file = Buffer.from(audio, 'base64');
+  assert.deepEqual([language, vad, file.toString('latin1', 0, 4), file.readUInt32LE(40), file.length], ['ja', true, 'RIFF', 64_000, 64_044]);
+  assert.deepEqual([file[44], file[44 + 16_000], file[44 + 48_000]], [0, 1, 0]);
+  assert.equal(hint.split('、').length, 6); assert.match(hint, /さかな/);
+  env.AI.says = 'ねこ、さかな。'; assert.deepEqual(await (await send('さかな', 32_000)).json(), { heard: 'ねこ', understood: false });
+  env.AI.says = ''; assert.deepEqual(await (await send('さかな', 32_000)).json(), { heard: '', understood: false });
+  const asked = env.AI.asked.length;
+  for (const [status, ...args] of [[404, 'nothing', 32_000], [405, null, 32_000], [413, 'さかな', 192_002], [400, 'さかな', 100], [400, 'さかな', 32_001], [401, 'さかな', 32_000, { cookie: '' }], [403, 'さかな', 32_000, { origin: 'https://example.com' }], [405, 'さかな', 0, { method: 'GET' }]])
+    assert.equal((await send(...args)).status, status, String(args));
+  assert.equal(env.AI.asked.length, asked);
+  const { error } = console; console.error = () => {};
+  env.AI.says = new Error('4006: you have used up your daily free allocation of 10,000 neurons'); r = await send('さかな', 32_000); assert.equal(r.status, 429); assert.match((await r.json()).error, /used up/);
+  env.AI.says = new Error('secret detail'); r = await send('さかな', 32_000); assert.equal(r.status, 503); assert.doesNotMatch((await r.json()).error, /secret/);
+  console.error = error;
+});

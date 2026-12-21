@@ -42,6 +42,15 @@
       body: data && JSON.stringify(data), ...extra });
     return { status: r.status, data: await r.json().catch(() => ({})) };
   }
+  /** What the site can do for an app that a page on its own cannot. Kana uses this to have a word listened to. */
+  window.Lobby = {
+    async hear(word, sound) {
+      const r = await fetch(`/api/speech/${encodeURIComponent(word)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: sound, signal: AbortSignal.timeout(20_000) });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(r.status === 401 ? 'Reload the page to sign in again.' : data.error || 'Something went wrong.');
+      return data;
+    },
+  };
   const state = Object.fromEntries(KEYS.map(k => [k, { base: 0, writes: 0, theirs: null, timer: null, sending: false, wait: 5000, ready: false, sent: 0 }]));
   const setBase = (k, v) => { state[k].base = v; put(BASE + k, String(v)); };
   /** What to send: this page's copy, joined with anything another device saved while this page was open. */

@@ -16,3 +16,8 @@ test('each kana keeps its latest practice', () => {
   assert.deepEqual(r.facts, { x: [1], y: [2], z: [2] }); assert.deepEqual(r.stats, { x: { last: 5 }, y: { last: 2 } });
 });
 test('a missing side gives the other', () => { assert.deepEqual(merge('kana-trainer.v1', null, { a: 1 }), { a: 1 }); assert.deepEqual(merge('kana-trainer.v1', { a: 1 }, null), { a: 1 }); });
+test('each spoken word keeps its latest result', () => {
+  const r = merge('kana-trainer.v1', { words: { x: { last: 5 }, y: { last: 1 } } }, { words: { x: { last: 4 }, y: { last: 2 }, z: { last: 3 } } });
+  assert.deepEqual(r.words, { x: { last: 5 }, y: { last: 2 }, z: { last: 3 } });
+  assert.deepEqual(merge('kana-trainer.v1', { words: { x: { last: 5 } } }, {}).words, { x: { last: 5 } });
+});

@@ -4,7 +4,7 @@
 export const APPS = [
   { id: 'math-trainer', source: '../math-trainer', name: 'Robaki Bobaki', summary: 'Timed mental arithmetic and times tables',
     icon: '<path d="M10 5v10M5 10h10M25 5 7 27M18 23h10"/>', keys: ['math-trainer.v1', 'math-trainer.tables.v1'] },
-  { id: 'kana-trainer', source: '../kana-trainer', name: 'Kana', summary: 'Hiragana and katakana: read, recall and listen',
+  { id: 'kana-trainer', source: '../kana-trainer', name: 'Kana', summary: 'Hiragana and katakana: read, recall, listen and speak',
     icon: '<text x="16" y="26" text-anchor="middle" lang="ja">あ</text>', keys: ['kana-trainer.v1'],
     score: { key: 'kana-trainer.v1', what: 'hiragana and katakana known: three right answers, 1.5 seconds or less, and no recent miss' } },
   { id: 'notebook', source: '../notebook/web', name: 'Notebook', summary: 'Notes shared by everyone in the lobby',

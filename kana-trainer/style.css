@@ -80,6 +80,10 @@ label input { accent-color: var(--accent); margin: 0; }
 .feedback { min-height: 1.5em; font-size: 20px; }
 .wrong { color: var(--bad); } .right { color: var(--good); }
 
+.said-word { font-size: 72px; line-height: 1.2; margin: 12px 0 4px; }
+.level { height: 3px; background: var(--panel); margin: 0 0 16px; max-width: 420px; }
+.level div { height: 100%; width: 0; background: var(--accent); }
+
 /* the chart */
 .toggles { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 16px 0; }
 .toggles > div { display: flex; flex-wrap: wrap; gap: 6px 16px; }
