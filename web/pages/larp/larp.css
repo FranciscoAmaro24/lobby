@@ -73,11 +73,11 @@ h1 { font-size: 40px; font-weight: 900; font-style: italic; letter-spacing: -1px
 .flight .dragon { position: static; height: auto; display: block; }
 .banner { left: 0; width: max-content; background: #ffe600; color: #c40000; font-weight: 900; font-size: 16px; line-height: 30px; white-space: nowrap; animation: slide 60s linear infinite; z-index: 5; }
 .banner.top { top: 0; } .banner.bottom { bottom: 0; animation-direction: reverse; background: #16003b; color: #3dff8b; }
-.pop { pointer-events: auto; background: #ece9d8; color: #111; border: 3px solid hsl(var(--hue) 80% 40%); border-radius: 8px 8px 0 0; box-shadow: 6px 6px 0 rgb(0 0 0 / .4); font: 14px/1.4 Tahoma, "Segoe UI", system-ui, sans-serif; transform: rotate(var(--tilt)); animation: pop .25s ease-out; cursor: move; touch-action: none; user-select: none; z-index: 3; will-change: transform; } /* its own layer, or every one is painted again each frame */
+.pop { pointer-events: auto; background: #ece9d8; color: #111; border: 3px solid hsl(var(--hue) 80% 40%); box-shadow: 6px 6px 0 rgb(0 0 0 / .4); font: 14px/1.4 Tahoma, "Segoe UI", system-ui, sans-serif; transform: rotate(var(--tilt)); animation: pop .25s ease-out; cursor: move; touch-action: none; user-select: none; z-index: 3; } /* square corners: tilted round ones halve the frame rate */
 .pop-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: linear-gradient(90deg, hsl(var(--hue) 80% 32%), hsl(calc(var(--hue) + 50) 80% 40%)); color: #fff; padding: 4px 4px 4px 8px; }
 .pop-title button { background: #d8321f; color: #fff; border: 1px solid #fff; padding: 0; width: 26px; height: 24px; min-height: 0; line-height: 1; }
 .pop-text { padding: 12px 12px 6px; } .pop-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 6px 10px 12px; }
-.pop-buttons button { background: #fff; color: #111; border: 1px solid #555; border-radius: 4px; padding: 4px 12px; min-height: 0; }
+.pop-buttons button { background: #fff; color: #111; border: 1px solid #555; padding: 4px 12px; min-height: 0; }
 .load { height: 16px; border: 1px solid #555; background: #fff; margin-top: 8px; overflow: hidden; } .load i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #2ebd4e 0 10px, #fff 10px 13px); animation: load 6s ease-in-out infinite alternate; }
 @keyframes drop { to { transform: translate(var(--drift), calc(100vh + 220px)) rotate(var(--spin)); } }
 @keyframes spark { to { transform: translate(var(--x), var(--y)) scale(.2) rotate(200deg); opacity: 0; } }
