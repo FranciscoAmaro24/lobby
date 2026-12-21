@@ -29,15 +29,17 @@ for (const app of APPS) {
   html = replaceOnce(html, '</body>', `<script src="/merge.js"></script>\n<script src="/lobby.js" data-keys="${app.keys.join(' ')}" data-all="${KEYS.join(' ')}" data-larp="${app.score ? app.id : ''}" data-scripts="${scripts.join(' ')}"></script>\n</body>`, app.id);
   writeFileSync(file, html);
 }
-// Scripts and styles get ?v=<hash of the file>, so browsers can keep them until they change (see worker.js).
+// The site's icon, in the tab and on a phone's home screen. The apps' own pages have none.
+const NO_ICON = '<link rel="icon" href="data:,">', ICON = '<link rel="icon" type="image/png" href="/icon.png">\n<link rel="apple-touch-icon" href="/icon-large.png">';
+// Scripts, styles and icons get ?v=<hash of the file>, so browsers can keep them until they change (see worker.js).
 const stamp = (folder, ref) => {
   const file = ref.startsWith('/') ? join(dist, ref) : join(folder, ref);
   return `${ref}?v=${createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12)}`;
 };
 for (const name of readdirSync(dist, { recursive: true }).filter(n => n.endsWith('.html'))) {
   const file = join(dist, name), folder = dirname(file);
-  writeFileSync(file, readFileSync(file, 'utf8')
-    .replace(/\b(src|href)="([^":?]+\.(?:js|css))"/g, (_, attribute, ref) => `${attribute}="${stamp(folder, ref)}"`)
+  writeFileSync(file, replaceOnce(readFileSync(file, 'utf8'), NO_ICON, ICON, name)
+    .replace(/\b(src|href)="([^":?]+\.(?:js|css|png))"/g, (_, attribute, ref) => `${attribute}="${stamp(folder, ref)}"`)
     .replace(/data-scripts="([^"]*)"/g, (_, list) => `data-scripts="${list.split(' ').filter(Boolean).map(ref => stamp(folder, ref)).join(' ')}"`));
 }
 console.log(`Built ${APPS.length} apps in dist/`);

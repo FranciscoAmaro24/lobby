@@ -15,7 +15,7 @@ const NOTE_ID = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,119}$/;
 const NS = 1e6; // the notebook page counts in nanoseconds, the database in milliseconds
 
 // What the sign-in page needs before anyone is signed in. Every other file needs a session.
-const PUBLIC = new Set(['/login/', '/login/login.js', '/password.js', '/home.css', '/faces/face.js']);
+const PUBLIC = new Set(['/login/', '/login/login.js', '/password.js', '/home.css', '/faces/face.js', '/icon.png', '/icon-large.png']);
 const page = (text, status) => new Response(`<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lobby</title><p>${text}</p>`,
   { status, headers: { ...HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 

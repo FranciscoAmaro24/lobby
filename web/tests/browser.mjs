@@ -364,6 +364,7 @@ try {
   const c = await device(), d = await device();
   const fill = (dev, values, button) => dev.run(`(() => { for (const [k, v] of Object.entries(${JSON.stringify(values)})) document.getElementById(k).value = v; document.getElementById('${button}').click(); })()`);
   await c.go(`/login/#invite=${await invite(env, { owner: 1 })}`, `document.title === 'Join the lobby'`); 
+  for (const rel of ['icon', 'apple-touch-icon']) assert.deepEqual(await c.run(`fetch(document.querySelector('link[rel="${rel}"]').href).then(r => [r.status, r.headers.get('Content-Type')])`), [200, 'image/png'], `${rel}, before signing in`);
   await fill(c, { username: 'kiko', password: 'short' }, 'go'); await c.until(`/at least 10/.test(document.getElementById('status').textContent)`);
   await fill(c, { password: 'green lamp river' }, 'go');
   await c.until(`location.pathname === '/faces/' && document.getElementById('name')?.value === 'kiko'`);
