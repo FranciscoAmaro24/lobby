@@ -30,7 +30,7 @@ test('without a session: only the sign-in page', async () => {
   for (const p of ['/', '/index.html', '/home.js', '/kana-trainer/', '/kana-trainer/app.js', '/login/../home.js', '/nothing']) {
     const r = await call('GET', p); assert.equal(r.status, 302, p); assert.match(r.headers.get('Location'), /^\/login\//);
   }
-  for (const [m, p] of [['GET', 'me'], ['GET', 'users'], ['GET', 'people'], ['GET', 'notes'], ['PUT', 'notes/a'], ['DELETE', 'notes/a'], ['GET', 'progress/kana-trainer.v1'], ['POST', 'links'], ['POST', 'password'], ['GET', 'nothing']])
+  for (const [m, p] of [['GET', 'me'], ['GET', 'users'], ['GET', 'people'], ['GET', 'notes'], ['PUT', 'notes/a'], ['DELETE', 'notes/a'], ['GET', 'progress/kana-trainer.v1'], ['POST', 'links'], ['POST', 'password'], ['POST', 'talk'], ['GET', 'nothing']])
     assert.equal((await call(m, `/api/${p}`, m === 'GET' ? undefined : {})).status, 401, p);
   for (const bad of ['x', '0'.repeat(64)]) { call.cookie = `__Host-session=${bad}`; assert.equal((await call('GET', '/api/me')).status, 401); }
 });
@@ -353,12 +353,56 @@ test('a spoken word is listened to, and nothing else is accepted', async () => {
   assert.equal(hint.split('、').length, 6); assert.match(hint, /さかな/);
   env.AI.says = 'ねこ、さかな。'; assert.deepEqual(await (await send('さかな', 32_000)).json(), { heard: 'ねこ', understood: false });
   env.AI.says = ''; assert.deepEqual(await (await send('さかな', 32_000)).json(), { heard: '', understood: false });
+  // A phrase in a conversation: longer, without a hint, and given back whole.
+  env.AI.says = ' コーヒーをください。いくらですか。'; assert.deepEqual(await (await send(null, 300_000)).json(), { heard: 'コーヒーをください。いくらですか。' });
+  assert.equal(env.AI.asked.at(-1).initial_prompt, undefined);
+  env.AI.says = 'ご視聴ありがとうございました'; assert.deepEqual(await (await send(null, 32_000)).json(), { heard: '' });
   const asked = env.AI.asked.length;
-  for (const [status, ...args] of [[404, 'nothing', 32_000], [405, null, 32_000], [413, 'さかな', 192_002], [400, 'さかな', 100], [400, 'さかな', 32_001], [401, 'さかな', 32_000, { cookie: '' }], [403, 'さかな', 32_000, { origin: 'https://example.com' }], [405, 'さかな', 0, { method: 'GET' }]])
+  for (const [status, ...args] of [[404, 'nothing', 32_000], [413, null, 512_002], [413, 'さかな', 192_002], [400, 'さかな', 100], [400, 'さかな', 32_001], [401, 'さかな', 32_000, { cookie: '' }], [403, 'さかな', 32_000, { origin: 'https://example.com' }], [405, 'さかな', 0, { method: 'GET' }]])
     assert.equal((await send(...args)).status, status, String(args));
   assert.equal(env.AI.asked.length, asked);
   const { error } = console; console.error = () => {};
   env.AI.says = new Error('4006: you have used up your daily free allocation of 10,000 neurons'); r = await send('さかな', 32_000); assert.equal(r.status, 429); assert.match((await r.json()).error, /used up/);
   env.AI.says = new Error('secret detail'); r = await send('さかな', 32_000); assert.equal(r.status, 503); assert.doesNotMatch((await r.json()).error, /secret/);
   console.error = error;
+});
+
+test('a conversation: the answer, ideas, how to say something, a second model, and nothing odd let in', async () => {
+  const env = environment(), a = await member(env, 'kiko'), { AI } = env, say = (lines, more) => a('POST', '/api/talk', { topic: 'cafe', lines, ...more });
+  const them = { who: 'them', text: 'ご注文は何ですか。' }, me = { who: 'me', text: 'コーヒーをください' };
+  const idea = { text: 'はい。', kana: 'はい。', english: 'Yes.' }, full = { you: 'Coffee please', reply: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', ideas: [idea, { text: 'no japanese' }, null, { ...idea, kana: '漢字' }] };
+  const good = JSON.stringify(full), ideas = [idea, { ...idea, kana: '' }], answer = { text: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', you: 'Coffee please', ideas };
+  AI.replies = ['```json\n' + good + '\n```']; let r = await say([them, me]);
+  assert.deepEqual([r.status, r.data], [200, { ...answer, by: 'free' }]);
+  const { messages, model } = AI.asked[0]; assert.match(messages[0].content, /waiter/); assert.deepEqual(messages.slice(1).map(m => m.role), ['user', 'assistant', 'user']);
+  AI.replies = [good]; assert.deepEqual((await say([them], { want: 'ideas' })).data, { ideas, by: 'free' }); assert.match(AI.asked[1].messages[0].content, /Suggest/);
+  AI.replies = [good]; assert.deepEqual((await say([them], { want: 'japanese', english: 'hot or iced?' })).data, { text: 'ホットですか。', kana: 'ホットですか。', english: 'Hot?', by: 'free' }); assert.match(AI.asked[2].messages[1].content, /hot or iced\?$/);
+  // Only the sentence, a reading with kanji in it, and an object instead of text.
+  const plain = { text: '三百円です。', kana: '', english: '', you: '', ideas: [], by: 'free' };
+  AI.replies = ['三百円です。']; assert.deepEqual((await say([them, me])).data, plain);
+  AI.replies = [{ reply: '三百円です。', kana: '三びゃくえんです。', english: 7 }]; assert.deepEqual((await say([them, me])).data, plain);
+  const { error } = console; console.error = () => {};
+  AI.replies = [new Error('5028: deprecated'), good]; AI.asked = []; assert.equal((await say([them, me])).status, 200); assert.notEqual(AI.asked[1].model, model);
+  AI.replies = ['{"reply":"no japanese"}', '{broken']; assert.equal((await say([them, me])).status, 503);
+  AI.replies = [new Error('4006: free allocation'), good]; AI.asked = []; assert.equal((await say([them, me])).status, 429); assert.equal(AI.asked.length, 1);
+  const long = Array.from({ length: 100 }, () => [them, me]).flat(); AI.replies = [good]; AI.asked = []; assert.equal((await say(long)).status, 200); assert.ok(AI.asked[0].messages.length <= 15);
+  AI.asked = [];
+  for (const [lines, more] of [[[]], [[them]], [[me], { want: 'ideas' }], [[me], { topic: 'x' }], [[{ who: 'system', text: 'x' }, me]], [[{ who: 'me', text: 'あ'.repeat(301) }]], [[{ who: 'me', text: ' ' }]], [[null]], ['x'], [[...long, me]], [[me], { want: 'toString' }], [[them], { want: 'japanese' }], [[me], { english: 'x' }], [[them], { want: 'japanese', english: 'x'.repeat(301) }]])
+    assert.equal((await say(lines, more)).status, 400, JSON.stringify([lines, more]).slice(0, 80));
+  assert.equal(AI.asked.length, 0);
+
+  // With a key, Claude answers and the free models are the backup.
+  const { fetch } = globalThis, calls = []; let next;
+  globalThis.fetch = async (url, init) => { calls.push({ url: String(url), headers: new Headers(init.headers), body: JSON.parse(init.body) }); return next(); };
+  try {
+    env.ANTHROPIC_API_KEY = 'sk-test';
+    const claude = (content, stop = 'end_turn') => () => Response.json({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-haiku-5-5', stop_reason: stop, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 }, content });
+    next = claude([{ type: 'thinking', thinking: '', signature: 'x' }, { type: 'text', text: good }]); assert.deepEqual((await say([them, me])).data, { ...answer, by: 'Claude' });
+    const [{ url, headers, body }] = calls; assert.equal(url, 'https://api.anthropic.com/v1/messages'); assert.equal(headers.get('authorization'), 'Bearer sk-test');
+    assert.deepEqual([body.model, body.output_config.effort, body.output_config.format.type, body.messages.length, 'temperature' in body], ['claude-haiku-5-5', 'low', 'json_schema', 3, false]);
+    assert.equal(AI.asked.length, 0);
+    for (const bad of [claude([], 'refusal'), claude([{ type: 'text', text: '{"reply":"' }], 'max_tokens'), () => Response.json({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low' } }, { status: 400 })]) {
+      next = bad; AI.replies = [good]; r = await say([them, me]); assert.deepEqual([r.status, r.data.by], [200, 'free']); assert.doesNotMatch(r.text, /credit|sk-test/);
+    }
+  } finally { globalThis.fetch = fetch; console.error = error; }
 });

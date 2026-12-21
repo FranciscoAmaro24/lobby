@@ -1,10 +1,11 @@
-/** Listens to one word said in Kana. The recording is passed to Cloudflare's speech recognition and not kept. */
+/** Listens to what is said in Kana: a word from its list, or a phrase in a conversation. The recording is passed to Cloudflare's speech recognition and not kept. */
 import Words from '../../kana-trainer/words.js';
+import { aiProblem } from './ai.js';
 import { Problem, reply } from './http.js';
 
 const MODEL = '@cf/openai/whisper-large-v3-turbo';
 // The browser sends bare samples: 16-bit, one channel, 16,000 a second. So the length in bytes is the length in time.
-const RATE = 16_000, MIN = RATE * 2 * 0.1, MAX = RATE * 2 * 6;
+const RATE = 16_000, MIN = RATE * 2 * 0.1, MAX_WORD = RATE * 2 * 6, MAX_PHRASE = RATE * 2 * 16;
 
 /** A WAV file with half a second of silence on each side; words that start at once are often misheard. */
 function wav(samples) {
@@ -30,9 +31,9 @@ function hint(word) {
 }
 
 export async function speech(request, ai, id) {
-  if (request.method !== 'POST' || id === null) throw new Problem(405, 'not allowed');
-  const word = Words.BY_ID.get(id);
-  if (!word) throw new Problem(404, 'not found');
+  if (request.method !== 'POST') throw new Problem(405, 'not allowed');
+  const word = id === null ? null : Words.BY_ID.get(id), MAX = word ? MAX_WORD : MAX_PHRASE;
+  if (word === undefined) throw new Problem(404, 'not found');
   if (Number(request.headers.get('Content-Length')) > MAX) throw new Problem(413, 'That recording is too long.');
   const samples = new Uint8Array(await request.arrayBuffer());
   if (samples.length > MAX) throw new Problem(413, 'That recording is too long.');
@@ -40,12 +41,11 @@ export async function speech(request, ai, id) {
   let text;
   try {
     // vad_filter leaves out silence, for which the model otherwise makes up a sentence.
-    ({ text } = await ai.run(MODEL, { audio: base64(wav(samples)), language: 'ja', vad_filter: true, initial_prompt: hint(word) }));
+    ({ text } = await ai.run(MODEL, { audio: base64(wav(samples)), language: 'ja', vad_filter: true, ...(word ? { initial_prompt: hint(word) } : {}) }));
   } catch (e) {
-    console.error(e);
-    if (/\b(4006|3036)\b|free allocation/i.test(e?.message)) throw new Problem(429, 'The free listening for today is used up. It starts again at midnight UTC.');
-    throw new Problem(503, 'Listening is not working right now. Try again in a moment.');
+    throw aiProblem(e);
   }
+  if (!word) return reply({ heard: Words.phraseHeard(text) });
   const heard = Words.firstHeard(text);
   return reply({ heard, understood: Words.understood(word, heard) });
 }

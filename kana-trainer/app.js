@@ -68,19 +68,23 @@
   }
   if (synth) synth.addEventListener?.('voiceschanged', findVoice);
 
-  const speak = window.KanaSpeak.create({ node: $('speak'), results: () => state.words, save, say, hush: () => synth?.cancel(), hasVoice: () => !!voice });
+  const hush = () => synth?.cancel(), hasVoice = () => !!voice;
+  const speak = window.KanaSpeak.create({ node: $('speak'), results: () => state.words, save, say, hush, hasVoice });
+  const talk = window.KanaTalk.create({ node: $('talk'), say, hush, hasVoice });
+  /** Tabs that draw themselves and take their own keys. */
+  const TABS = { speak, talk };
 
   // ---------- views ----------
   let view = 'practice';
   function show(name) {
-    if (name !== 'speak') speak.leave();
+    if (name !== view) TABS[view]?.leave();
     view = name;
     for (const m of document.querySelectorAll('main')) m.hidden = m.id !== name;
     for (const b of document.querySelectorAll('nav button')) b.toggleAttribute('aria-current', b.dataset.go === name);
   }
   function render() {
     if (run) return;
-    if (view === 'chart') renderChart(); else if (view === 'speak') speak.render(); else renderPractice();
+    if (view === 'chart') renderChart(); else if (TABS[view]) TABS[view].render(); else renderPractice();
   }
   for (const b of document.querySelectorAll('nav button')) b.addEventListener('click', () => {
     if (run) finish();
@@ -287,7 +291,7 @@
   document.addEventListener('keydown', e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     if (!run) {
-      if (view === 'speak') { speak.key(e); return; }
+      if (TABS[view]) { TABS[view].key(e); return; }
       if (e.key === 'Enter' && view === 'practice' && !e.target.closest('button')) {
         e.preventDefault(); start(false);
       }
@@ -443,5 +447,5 @@
   show('practice');
   render();
   // Tests reach in through this; the page itself does not use it.
-  window.KanaApp = { state, start, finish, speak, get run() { return run; } };
+  window.KanaApp = { state, start, finish, speak, talk, get run() { return run; } };
 })();

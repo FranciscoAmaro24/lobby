@@ -6,6 +6,7 @@ import { images } from './images.js';
 import { larp, scoreOf } from './larp.js';
 import { photos } from './photos.js';
 import { speech } from './speech.js';
+import { talk } from './talk.js';
 export { Room } from './room.js';
 
 const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
@@ -154,6 +155,7 @@ async function api(request, url, env, ctx) {
     case 'GET room': return room(request, url, env, user);
     case 'GET larp': return larp(db, user);
     case 'GET people': return auth.people(db, user);
+    case 'POST talk': return talk(env, await body(request));
   }
   if (area === 'users') return faces(request, db, user, id);
   if (area === 'progress' && id !== null) return progress(request, db, user, id);

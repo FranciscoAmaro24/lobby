@@ -3,32 +3,12 @@
 (function () {
   'use strict';
   const W = window.KanaWords, { el, figures } = window.UI;
-  const RATE = 16000, LONGEST = 5000, QUIET = 800;
+  const Rec = window.KanaRecorder, LONGEST = 5000, QUIET = 800;
   const site = 'https://kiko-lobby.dev/kana-trainer/';
 
-  let sound = null;
-  /** One audio context, made at a click because browsers refuse it before. */
-  function audio() { sound ||= new AudioContext(); sound.resume(); return sound; }
-
-  /** The recording as 16,000 samples a second, cut to the part with sound and made louder. Null if there was none. */
-  async function clean(blob) {
-    const whole = await audio().decodeAudioData(await blob.arrayBuffer());
-    const offline = new OfflineAudioContext(1, Math.max(1, Math.ceil(whole.duration * RATE)), RATE), from = offline.createBufferSource();
-    from.buffer = whole; from.connect(offline.destination); from.start();
-    const all = (await offline.startRendering()).getChannelData(0), FRAME = 320, loud = [];
-    for (let i = 0; i < all.length; i += FRAME) loud.push(Math.sqrt(all.subarray(i, i + FRAME).reduce((t, x) => t + x * x, 0) / FRAME));
-    const top = Math.max(0, ...loud);
-    if (top < 0.005) return null;
-    const on = l => l > top * 0.06, margin = RATE / 5;
-    const cut = all.slice(Math.max(0, loud.findIndex(on) * FRAME - margin), Math.min(all.length, (loud.findLastIndex(on) + 1) * FRAME + margin));
-    const peak = cut.reduce((t, x) => Math.max(t, Math.abs(x)), 0);
-    return cut.map(x => x * 0.9 / peak);
-  }
-  const samples = floats => Int16Array.from(floats, x => Math.round(Math.max(-1, Math.min(1, x)) * 32767));
-
   function create({ node, results, save, say, hush, hasVoice }) {
-    let word = null, recent = [], phase = 'idle', mine = null, message = null, stopRecording = null, turn = 0, playing = null;
-    const can = () => !!window.Lobby?.hear && !!navigator.mediaDevices?.getUserMedia && !!window.MediaRecorder;
+    let word = null, recent = [], phase = 'idle', mine = null, message = null, recording = null, turn = 0;
+    const can = () => !!window.Lobby?.hear && Rec.can();
     const jp = text => el('span', { lang: 'ja' }, text);
 
     function set(id) {
@@ -37,70 +17,33 @@
     }
     function next() { if (phase !== 'idle') return; set(W.pick(results(), recent).id); render(); }
     function hear() { if (phase !== 'idle') return; quiet(); say(word.id); }
-    function quiet() { hush(); try { playing?.stop(); } catch { /* already over */ } playing = null; }
-    function hearMine() {
-      if (!mine || phase !== 'idle') return;
-      quiet();
-      const context = audio(), buffer = context.createBuffer(1, mine.length, RATE);
-      buffer.copyToChannel(mine, 0);
-      playing = context.createBufferSource(); playing.buffer = buffer; playing.connect(context.destination); playing.start();
-    }
+    function quiet() { hush(); Rec.silence(); }
+    function hearMine() { if (mine && phase === 'idle') { quiet(); Rec.play(mine); } }
 
-    /** Records until you stop speaking, press again, or five seconds pass. The microphone is only on during this. */
-    function capture(stream) {
-      return new Promise((ok, no) => {
-        const recorder = new MediaRecorder(stream), parts = [], context = audio(), input = context.createMediaStreamSource(stream), meter = context.createAnalyser();
-        const wave = new Float32Array(meter.fftSize), began = performance.now();
-        let floor = Infinity, heardAt = 0;
-        input.connect(meter);
-        const timer = setInterval(() => {
-          meter.getFloatTimeDomainData(wave);
-          const level = Math.sqrt(wave.reduce((t, x) => t + x * x, 0) / wave.length), now = performance.now();
-          const bar = node.querySelector('.level div'); if (bar) bar.style.width = `${Math.min(100, level * 500)}%`;
-          if (level > 0) floor = Math.min(floor, level);
-          if (level > Math.max(0.012, Math.min(floor * 3, 0.05))) heardAt = now;
-          if ((heardAt && now - heardAt > QUIET) || now - began > LONGEST) stopRecording();
-        }, 50);
-        const end = () => { clearInterval(timer); input.disconnect(); for (const t of stream.getTracks()) t.stop(); stopRecording = null; };
-        recorder.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
-        recorder.onstop = () => { end(); ok(new Blob(parts, { type: recorder.mimeType })); };
-        recorder.onerror = e => { end(); no(e.error || new Error('The recording stopped.')); };
-        stopRecording = () => { if (recorder.state !== 'inactive') recorder.stop(); };
-        recorder.start();
-      });
-    }
     async function speak() {
-      if (phase === 'recording') return stopRecording?.();
+      if (phase === 'recording') return recording.stop();
       if (phase !== 'idle' || !can()) return;
-      quiet(); audio();
+      quiet();
       const t = ++turn, said = word, here = () => t === turn;
       const to = (p, m = null) => { phase = p; message = m; render(); };
       to('opening');
       try {
-        let stream;
-        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-        catch (e) { throw new Error(e.name === 'NotAllowedError' ? 'The microphone is blocked. Allow it for this site in your browser, then try again.' : 'No microphone could be opened.'); }
-        if (!here()) { for (const track of stream.getTracks()) track.stop(); return; }
-        to('recording');
-        const blob = await capture(stream);
-        if (!here()) return;
-        to('checking');
-        const cut = await clean(blob);
+        recording = Rec.start({ longest: LONGEST, quiet: QUIET, onstart: () => to('recording'), onstop: () => to('checking'),
+          onlevel: l => { const bar = node.querySelector('.level div'); if (bar) bar.style.width = `${100 * l}%`; } });
+        const cut = await recording.done;
         if (!here()) return;
         if (!cut) return to('idle', ['wrong', 'Nothing was heard. Check that the right microphone is on.']);
         mine = cut;
-        const { heard, understood } = await window.Lobby.hear(said.id, samples(cut).buffer);
+        const { heard, understood } = await window.Lobby.hear(said.id, Rec.bytes(cut));
         // The answer counts even if you have moved to another tab.
         if (heard) { W.record(results(), said.id, understood); save(); }
         if (!here()) return;
         to('idle', !heard ? ['wrong', 'No word was made out. Try again, a little louder.']
           : understood ? ['right', 'Understood: ', jp(said.id)] : ['wrong', 'It sounded like ', jp(heard), '. Listen again and compare.']);
-      } catch (e) {
-        if (here()) to('idle', ['wrong', e.name === 'TimeoutError' ? 'That took too long. Try again.' : e instanceof TypeError ? 'The site could not be reached.' : e.message]);
-      }
+      } catch (e) { if (here()) to('idle', ['wrong', Rec.problem(e)]); }
     }
     /** Another tab was opened: the microphone goes off and nothing more is said. */
-    function leave() { if (phase === 'idle' && !playing) return; turn++; stopRecording?.(); phase = 'idle'; message = null; quiet(); }
+    function leave() { turn++; recording?.cancel(); if (phase !== 'idle') { phase = 'idle'; message = null; } Rec.silence(); }
 
     function render() {
       if (!word) set(W.pick(results()).id);

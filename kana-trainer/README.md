@@ -16,6 +16,19 @@ listening needs the website (`window.Lobby.hear`, from `web/pages/lobby.js`).
 
 To add a word, add a line to `words.js` with every way it may be written, since the recogniser prefers kanji.
 
+## Talk
+
+A short spoken conversation in simple Japanese, on the website only. Choose a situation, say something (or type it), and a
+language model answers in writing and aloud. Each answer comes with three things you could
+say back, with their reading and English; hide them for a challenge. Type English to see how to say it in Japanese.
+**See an example** shows a whole conversation, and **Undo my last line** takes back one that was misheard. The reading and the
+English of the other person's lines stay hidden until you ask for them.
+
+**Save to the notebook** first shows every line with a box for its translation: write your own, or let the model fill in the
+empty ones. The notebook is shared by everyone. Nothing else of a conversation is kept; it is gone when the page closes.
+
+The model can be wrong, and it guesses past your mistakes. To add a situation, with its example, add it to `topics.js`.
+
 ## Modes
 
 - **Read**: a kana is shown and you type its romaji. Hepburn is expected; Kunrei and Nihon-shiki spellings
@@ -40,7 +53,9 @@ practice uses; for kana practised before the counts existed, they start from tho
 |---|---|
 | `kana.js` | The kana, spellings, look-alikes, options and practice rules. No DOM |
 | `words.js` | The words for Speak, and the rules for what counts as understood. No DOM |
-| `speak.js` | The Speak tab: recording, playing back and asking the site |
+| `speak.js` | The Speak tab |
+| `talk.js`, `topics.js` | The Talk tab, and its situations |
+| `recorder.js` | Records from the microphone and plays it back, for both |
 | `kana.test.js`, `words.test.js` | Tests: `node --test` |
 | `app.js` | Practice settings, a session, the chart |
 | `ui.js` | Drawing helpers, a copy of `../math-trainer/ui.js` (each lobby page is its own origin, so they cannot share a file) |

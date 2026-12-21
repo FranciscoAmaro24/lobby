@@ -42,13 +42,25 @@
       body: data && JSON.stringify(data), ...extra });
     return { status: r.status, data: await r.json().catch(() => ({})) };
   }
-  /** What the site can do for an app that a page on its own cannot. Kana uses this to have a word listened to. */
+  function good({ status, data }) {
+    if (status !== 200) throw new Error(status === 401 ? 'Reload the page to sign in again.' : data.error || 'Something went wrong.');
+    return data;
+  }
+  /** What the site can do for an app that a page on its own cannot. Kana's Speak and Talk tabs use it. */
   window.Lobby = {
+    name: null,
+    /** What was said: a word from Speak's list, or anything if word is null. */
     async hear(word, sound) {
-      const r = await fetch(`/api/speech/${encodeURIComponent(word)}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: sound, signal: AbortSignal.timeout(20_000) });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(r.status === 401 ? 'Reload the page to sign in again.' : data.error || 'Something went wrong.');
-      return data;
+      const r = await fetch(`/api/speech${word === null ? '' : `/${encodeURIComponent(word)}`}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: sound, signal: AbortSignal.timeout(20_000) });
+      return good({ status: r.status, data: await r.json().catch(() => ({})) });
+    },
+    /** The next line of a conversation, ideas for what to say, or how to say something. */
+    talk: async question => good(await api('POST', '/api/talk', question, { signal: AbortSignal.timeout(40_000) })),
+    /** Adds a note to the shared notebook and gives its address. */
+    async addNote(text) {
+      const { id } = good(await api('POST', '/api/notes', {}));
+      good(await api('PUT', `/api/notes/${encodeURIComponent(id)}`, { body: text, base: null }));
+      return '/notebook/';
     },
   };
   const state = Object.fromEntries(KEYS.map(k => [k, { base: 0, writes: 0, theirs: null, timer: null, sending: false, wait: 5000, ready: false, sent: 0 }]));
@@ -124,6 +136,7 @@
     const me = await api('GET', '/api/me');
     if (me.status !== 200) throw new Error(String(me.status));
     changeOwner(me.data.id);
+    window.Lobby.name = me.data.username;
     await Promise.all(KEYS.map(async k => {
       const { status, data } = await api('GET', `/api/progress/${k}`);
       if (status !== 200) throw new Error(String(status));

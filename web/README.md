@@ -6,7 +6,8 @@ photos, `kiko-lobby-photos`, and a Durable Object (`src/room.js`) that knows who
 folders beside this one when the site is built, so a change to an app reaches the site at the next deploy.
 
 ```sh
-npm test                       # builds, then runs the tests; nothing to install
+npm install                    # once: the Claude SDK, the only dependency
+npm test                       # builds, then runs the tests
 node tests/browser.mjs         # the whole site in headless Chrome
 npm run dev                    # http://127.0.0.1:8810/ with a temporary database
 npm run deploy                 # tests, then puts it online (needs: npx wrangler login)
@@ -61,9 +62,15 @@ and styles for a week (`build.mjs` puts a hash in their address), practice is se
 notebook has one live connection instead of asking for changes. If that fails, it asks every 15 to 60 seconds, and stops after 5
 minutes without anyone there.
 
-Kana's Speak tab uses Cloudflare's speech recognition (`src/speech.js`), which has its own free allowance: 10,000 units a day, by
-the listed price about 200 minutes of sound. On the free plan it then refuses until midnight UTC, and the page says so; it
-cannot cost money unless the account is moved to the paid plan. Recordings are at most 6 seconds and are not stored.
+Kana's Speak and Talk tabs use Cloudflare's models (`src/speech.js`, `src/talk.js`), which have their own free allowance: 10,000 units a day, by
+the listed prices about 200 minutes of sound, or roughly 400 exchanges in Talk. On the free plan it then refuses until midnight UTC, and the page says so; it
+cannot cost money unless the account is moved to the paid plan. Recordings are at most 16 seconds and are not stored.
+Cloudflare retires models now and then: `src/talk.js` has a second one, and the log (`npx wrangler tail`) says when the first fails.
+
+Talk can use Claude Haiku instead, which costs money (roughly a dollar for a few thousand exchanges). It does so when the worker has
+a key: `npx wrangler secret put ANTHROPIC_API_KEY`, and `npx wrangler secret delete ANTHROPIC_API_KEY` to go back. If Claude fails, for
+example because the credit is used up, the free models answer. Give the key its own workspace with a spend limit in the Claude Console,
+and leave auto-reload off, since everyone in the lobby uses it.
 
 ## Larp meter
 

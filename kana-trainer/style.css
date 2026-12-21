@@ -84,6 +84,22 @@ label input { accent-color: var(--accent); margin: 0; }
 .level { height: 3px; background: var(--panel); margin: 0 0 16px; max-width: 420px; }
 .level div { height: 100%; width: 0; background: var(--accent); }
 
+/* a conversation */
+.lines { list-style: none; margin: 20px 0; padding: 0; max-width: 68ch; }
+.lines li { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 0 0 16px; }
+.lines li.me { border-color: var(--accent); }
+.lines .who { color: var(--soft); font-size: 14px; }
+.lines .said { font-size: 22px; line-height: 1.5; margin: 0; }
+.lines p { margin: 2px 0; }
+.lines .link { font-size: 14px; margin-right: 14px; }
+.lines input, .type input { width: 100%; padding: 8px 10px; background: var(--bg); border: 1px solid var(--soft); }
+.type { display: flex; gap: 10px; max-width: 68ch; } .type input { flex: 1; min-width: 0; }
+
+.help { max-width: 68ch; margin: 0 0 16px; }
+.help p { margin: 0; } .help ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.help li { border-top: 1px solid var(--line); padding: 8px 0; }
+.help .link { font-size: 14px; margin-left: 6px; }
+
 /* the chart */
 .toggles { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 16px 0; }
 .toggles > div { display: flex; flex-wrap: wrap; gap: 6px 16px; }

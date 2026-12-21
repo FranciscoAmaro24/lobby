@@ -154,6 +154,8 @@
     const first = String(text ?? '').split(/[、。,.!?！？]/).map(t => t.trim()).find(Boolean) || '';
     return /ご視聴|次回予告|^単語/.test(first) ? '' : first;
   }
+  /** A whole phrase, or nothing if it is what the model makes up for silence. */
+  const phraseHeard = text => { const t = String(text ?? '').trim(); return /ご(視|清)聴ありがとう|次回予告/.test(t) || !/[\p{L}\p{N}]/u.test(t) ? '' : t.slice(0, 300); };
   /** Whether the word is what was heard. Saying it twice is fine. */
   function understood(word, heard) {
     const t = letters(heard);
@@ -177,7 +179,7 @@
     return list.at(-1);
   }
 
-  const api = { WORDS, BY_ID, letters, romaji, firstHeard, understood, validResult, record, pick };
+  const api = { WORDS, BY_ID, letters, romaji, firstHeard, phraseHeard, understood, validResult, record, pick };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KanaWords = api;
 })(typeof window !== 'undefined' ? window : globalThis);

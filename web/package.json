@@ -7,5 +7,8 @@
     "test": "node scripts/build.mjs && node --test",
     "dev": "node scripts/build.mjs && node tests/dev-server.mjs",
     "deploy": "npm test && npx wrangler deploy"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.23.0"
   }
 }

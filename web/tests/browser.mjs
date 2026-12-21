@@ -27,7 +27,9 @@ try {
     const m = JSON.parse(data);
     if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); return m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); }
     if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
-    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/409|status of (40[13]|429)|ERR_INTERNET_DISCONNECTED/.test(m.params.entry.text)) problems.push(`${m.params.entry.text} ${m.params.entry.url || ''}`);
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/409|status of (40[13]|429)|ERR_INTERNET_DISCONNECTED/.test(m.params.entry.text)
+      // The Talk step makes both models fail once, on purpose.
+      && !(/status of 503/.test(m.params.entry.text) && /\/api\/talk$/.test(m.params.entry.url))) problems.push(`${m.params.entry.text} ${m.params.entry.url || ''}`);
     if (m.method === 'Page.javascriptDialogOpening') cdp('Page.handleJavaScriptDialog', { accept: true }, m.sessionId);
   };
   const cdp = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
@@ -133,6 +135,36 @@ try {
     await a.run(`window.Lobby = undefined; KanaApp.speak.render()`); assert.equal(await a.run(`${act('speak')} === null && /open Kana on the website/.test(document.getElementById('speak').textContent)`), true); await a.shot('speak-mac');
   }
   step('Speak: a word is recorded, checked and kept, and leaving turns the microphone off');
+
+  {
+    const act = name => `document.querySelector('#talk [data-act=${name}]')`, click = name => a.run(`${act(name)}.click()`), told = `document.querySelector('#talk .feedback').textContent`;
+    const said = `[...document.querySelectorAll('#talk .said')].map(p => p.textContent).join('|')`, idle = n => a.until(`KanaApp.talk.phase === 'idle' && KanaApp.talk.lines.length === ${n}`);
+    const reply = (you, text, english, ideas = [{ text: 'アイスです。', kana: 'アイス です。', english: 'Iced.' }]) => JSON.stringify({ you, reply: text, kana: 'ホット ですか。', english, ideas }), page = `document.getElementById('talk').textContent`;
+    await a.go('/kana-trainer/', synced); await a.run(`document.querySelector('[data-go=talk]').click()`); await a.shot('talk-start');
+    await click('example'); assert.match(await a.run(page), /Example: At a café.*四百円です。/s); await a.shot('talk-example', 1200, 1000);
+    await click('begin'); await idle(1); assert.match(await a.run(page), /You could answer: .*コーヒーをください。.*Coffee, please\./s);
+    env.AI.says = 'コーヒーをください。'; env.AI.replies = [reply('A coffee, please.', 'ホットですか。', 'Hot?')];
+    await click('speak'); await idle(3);
+    assert.match(await a.run(said), /\|コーヒーをください。\|ホットですか。$/);
+    assert.match(await a.run(page), /アイスです。/);
+    env.AI.replies = [reply('', '', '', [{ text: '熱いのをください。', kana: 'あついのを ください。', english: 'A hot one, please.' }])]; await click('idea'); await a.until(`/熱いのをください。/.test(${page}) && !/アイスです。/.test(${page})`);
+    await a.run(`document.querySelectorAll('#talk li:last-child .link')[document.querySelectorAll('#talk li:last-child .link').length - 1].click()`);
+    // A failure keeps what you said, to send again; and a misheard line can be taken back.
+    const type = text => a.run(`(() => { const i = ${act('type')}; i.value = '${text}'; i.dispatchEvent(new Event('input')); i.form.requestSubmit(); })()`);
+    env.AI.replies = [reply('', '砂糖はありますか。', 'Is there sugar?')]; await type('do you have sugar'); await a.until(`/You can say it like this:砂糖はありますか。/.test(${page})`); await idle(3); await a.shot('talk', 1200, 1100); await a.shot('talk-phone', 390, 1200);
+    env.AI.replies = [new Error('x'), new Error('x')]; await type('はい'); await a.until(`/not working/.test(${told})`); assert.deepEqual([await a.run(`${act('type')}.value`), await a.run('KanaApp.talk.lines.length')], ['はい', 3]);
+    env.AI.replies = [reply('Yes', 'わかりました。', 'Understood.')]; await type('はい'); await idle(5); await click('undo'); await idle(3);
+    // Saving: your own translation stays, the model fills in the others.
+    await click('save'); await a.run(`(() => { const i = document.querySelectorAll('#talk li input')[1]; i.value = 'Coffee *please*'; i.dispatchEvent(new Event('input')); })()`);
+    await click('fill'); await a.shot('talk-save'); await click('store'); await a.until(`/Saved/.test(${told})`);
+    const { notes } = await a.run(`fetch('/api/notes').then(r => r.json())`), note = notes.find(n => n.body.startsWith('# Talk: At a café'));
+    assert.deepEqual(note.body.split('\n').slice(2), ['', '**Waiter:** いらっしゃいませ。ご注文は何ですか。', '*Welcome. What would you like to order?*', '', '**amy:** コーヒーをください。', '*Coffee please*', '', '**Waiter:** ホットですか。', '*Hot?*']);
+    await a.go('/notebook/', `/コーヒーをください/.test(document.body.textContent)`); await a.shot('talk-note');
+    assert.equal(await a.run(`fetch('/api/notes/' + encodeURIComponent(${JSON.stringify(note.id)}), { method: 'DELETE' }).then(r => r.status)`), 200);
+    await a.go('/kana-trainer/', synced); await a.run(`document.querySelector('[data-go=talk]').click(); window.Lobby = undefined; KanaApp.talk.render()`); assert.match(await a.run(`document.getElementById('talk').textContent`), /need the website/);
+    await a.go('/');
+  }
+  step('Talk: say something, get an answer, and save it to the notebook with translations');
 
   // A shared computer: bob signs in after amy left something unsent.
   await a.go('/math-trainer/', synced); await a.offline(true); await a.run(addSession(8)); await a.until(`document.querySelector('.lobby-bar span').textContent`);
