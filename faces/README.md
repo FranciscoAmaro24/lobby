@@ -13,7 +13,7 @@ Each user is two files in `~/Library/Application Support/Lobby/Users` (or `FACES
 `<id>.json`, the face and its name, and `<id>.png`, a 256 pixel icon. The lobby reads that folder and shows the
 icons on its home screen. Deleting moves both files to `.trash` in the same folder.
 
-- Parts: face shape and skin, hair (13 styles, flip), eyebrows, eyes, nose, mouth, glasses, beard, mole, blush,
+- Parts: face shape and skin, hair (54 styles, 13 of them in the manner of Avatar: The Last Airbender; flip), eyebrows, eyes, nose, mouth, glasses, beard, mole, blush,
   freckles, and a favourite colour for the shirt and background.
 - Keys: ⌘S saves, ⌘Z undoes. Random makes a new face and keeps the name.
 - Only this machine can reach the server: it listens on 127.0.0.1, refuses other Host names, and writes need an
