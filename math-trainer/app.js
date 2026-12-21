@@ -1,7 +1,7 @@
 /* Interface. All text goes in through textContent, never innerHTML. */
 (function () {
   'use strict';
-  const E = window.Engine;
+  const E = window.Engine, F = window.Fight;
   const $ = id => document.getElementById(id);
   const { el, svg, table, mathText, figures, secs, signed, share, clock, day, stamp, fitted, chart } = window.UI;
 
@@ -10,25 +10,28 @@
   const PRESETS = [
     { id: 'warmup', name: 'Warm-up', blurb: '2 min, + and −, multiple choice',
       note: 'Whole-number addition and subtraction, four options, as many as you can in two minutes.',
-      cfg: { topics: ['add', 'sub'], types: ['integer'], level: 'medium', missing: false, input: 'choice', choices: 4, minutes: 2, count: 0, penalty: 0, feedback: true, focus: false } },
+      cfg: { topics: ['add', 'sub'], types: ['integer'], level: 'medium', missing: false, input: 'choice', choices: 4, minutes: 2, count: 0, penalty: 0, feedback: true, focus: false, fight: false } },
     { id: 'sprint', name: 'Arithmetic sprint', blurb: '2 min, typed, speed only',
       note: 'The Zetamac format: correct answers are accepted as soon as you type them. Candidates commonly report 50 or more as competitive. That is folklore, not a published cutoff.',
-      cfg: { topics: ARITH, types: ['integer'], level: 'medium', missing: false, input: 'auto', choices: 4, minutes: 2, count: 0, penalty: 0, feedback: false, focus: false } },
+      cfg: { topics: ARITH, types: ['integer'], level: 'medium', missing: false, input: 'auto', choices: 4, minutes: 2, count: 0, penalty: 0, feedback: false, focus: false, fight: false } },
     { id: '80in8', name: '80 in 8', blurb: '8 min, 80 questions, −1 for wrong',
       note: 'Modelled on candidate reports of the Optiver test. Firms do not publish the format; some candidates report −2 for a wrong answer. Prep sites suggest aiming for a net score of about 55.',
-      cfg: { topics: ARITH, types: E.TYPES, level: 'medium', missing: true, input: 'choice', choices: 4, minutes: 8, count: 80, penalty: 1, feedback: false, focus: false } },
+      cfg: { topics: ARITH, types: E.TYPES, level: 'medium', missing: true, input: 'choice', choices: 4, minutes: 8, count: 80, penalty: 1, feedback: false, focus: false, fight: false } },
     { id: '75in10', name: '75 in 10', blurb: '10 min, 75 questions, typed, −1 for wrong',
       note: 'Modelled on candidate reports from Flow Traders: larger products and decimals, negative marking.',
-      cfg: { topics: ARITH, types: ['integer', 'decimal'], level: 'hard', missing: false, input: 'typed', choices: 4, minutes: 10, count: 75, penalty: 1, feedback: false, focus: false } },
+      cfg: { topics: ARITH, types: ['integer', 'decimal'], level: 'hard', missing: false, input: 'typed', choices: 4, minutes: 10, count: 75, penalty: 1, feedback: false, focus: false, fight: false } },
     { id: 'desk', name: 'Trading desk', blurb: '5 min, P&L, odds, EV, percentages',
       note: 'The sums a trader does out loud: P&L, mid prices, expected value, break-even rates, odds, basis points, average price and delta hedges.',
-      cfg: { topics: ['percent', 'trading'], types: ['integer'], level: 'medium', missing: false, input: 'typed', choices: 4, minutes: 5, count: 0, penalty: 0, feedback: true, focus: false } },
+      cfg: { topics: ['percent', 'trading'], types: ['integer'], level: 'medium', missing: false, input: 'typed', choices: 4, minutes: 5, count: 0, penalty: 0, feedback: true, focus: false, fight: false } },
     { id: 'sequences', name: 'Sequences', blurb: '10 min, 20 questions, typed',
       note: 'Find the next term. Often a separate section in trading assessments.',
-      cfg: { topics: ['sequence'], types: ['integer'], level: 'medium', missing: false, input: 'typed', choices: 4, minutes: 10, count: 20, penalty: 0, feedback: true, focus: false } },
+      cfg: { topics: ['sequence'], types: ['integer'], level: 'medium', missing: false, input: 'typed', choices: 4, minutes: 10, count: 20, penalty: 0, feedback: true, focus: false, fight: false } },
     { id: 'weak', name: 'Weak spots', blurb: 'No clock, 30 questions, with feedback',
       note: 'Asks more of whatever you have been getting wrong or answering slowly in your recent sessions.',
-      cfg: { topics: [...ARITH, 'percent'], types: E.TYPES, level: 'medium', missing: true, input: 'typed', choices: 4, minutes: 0, count: 30, penalty: 0, feedback: true, focus: true } },
+      cfg: { topics: [...ARITH, 'percent'], types: E.TYPES, level: 'medium', missing: true, input: 'typed', choices: 4, minutes: 0, count: 30, penalty: 0, feedback: true, focus: true, fight: false } },
+    { id: 'ufc', name: 'UFC mode', blurb: '3 rounds of 1 min, answers are punches',
+      note: 'Ultimate Figures Championship. Right answers punch the other robot, quicker ones harder, and every third in a row is an uppercut. Wrong answers, skips and 8 seconds of thinking get Robaki punched. Your score is damage given less damage taken, plus the seconds left after a knockout.',
+      cfg: { topics: ARITH, types: ['integer'], level: 'medium', missing: false, input: 'choice', choices: 4, minutes: 3, count: 0, penalty: 0, feedback: true, focus: false, fight: true } },
   ];
   const FIELDS = [
     { key: 'topics', label: 'Topics', many: true, options: [['add', 'Addition'], ['sub', 'Subtraction'], ['mul', 'Multiplication'], ['div', 'Division'], ['percent', 'Percentages'], ['trading', 'Trading'], ['sequence', 'Sequences']] },
@@ -42,6 +45,7 @@
     { key: 'penalty', label: 'Wrong answer', options: [[0, 'No penalty'], [1, '−1'], [2, '−2']], off: c => c.input === 'auto' },
     { key: 'feedback', label: 'Feedback', options: [[false, 'At the end'], [true, 'After each question']] },
     { key: 'focus', label: 'Weak spots', options: [[false, 'Off'], [true, 'Ask them more often']] },
+    { key: 'fight', label: 'UFC mode', options: [[false, 'Off'], [true, 'Answers are punches']] },
   ];
   const clone = v => JSON.parse(JSON.stringify(v));
 
@@ -65,7 +69,7 @@
     const ops = cfg.topics.map(t => E.SYMBOL[t] || optionLabel('topics', t).toLowerCase()).join(' ');
     const types = cfg.topics.some(t => ARITH.includes(t)) ? cfg.types.map(t => optionLabel('types', t).toLowerCase()).join(', ') : '';
     const bits = [ops, types, cfg.level, cfg.missing && 'gaps', cfg.input === 'choice' ? `${cfg.choices} options` : cfg.input,
-      cfg.minutes ? `${cfg.minutes} min` : 'untimed', cfg.count && `${cfg.count} questions`, cfg.penalty && `−${cfg.penalty}`, cfg.feedback && 'feedback', cfg.focus && 'weak spots'];
+      cfg.minutes ? `${cfg.minutes} min` : 'untimed', cfg.count && `${cfg.count} questions`, cfg.penalty && `−${cfg.penalty}`, cfg.feedback && 'feedback', cfg.focus && 'weak spots', cfg.fight && 'UFC'];
     return `Custom: ${bits.filter(Boolean).join(', ')}`;
   }
 
@@ -161,6 +165,12 @@
     };
     if (run.queue) cfg.count = run.queue.length;
     window.Scene?.suffer(0);
+    run.fight = cfg.fight ? F.create() : null;
+    run.jab = run.began;
+    $('run').classList.toggle('fight', cfg.fight);
+    $('arena').hidden = !cfg.fight;
+    window.Scene?.fight(run.fight);
+    if (run.fight) { $('foe-name').textContent = run.fight.name; drawHealth(); }
     $('choices').hidden = cfg.input !== 'choice';
     $('typed').hidden = cfg.input === 'choice';
     $('bar').style.visibility = run.limit || cfg.count ? '' : 'hidden';
@@ -171,6 +181,30 @@
     run.timer = setInterval(tick, 100);
     next();
   }
+  // ---------- UFC mode ----------
+  function drawHealth() {
+    for (const who of ['me', 'foe']) {
+      const hp = run.fight[who];
+      $(`${who}-health`).textContent = String(hp);
+      $(`${who}-bar`).style.width = `${100 * hp / F.HEALTH}%`;
+      $(`${who}-bar`).className = hp <= 30 ? 'low' : '';
+    }
+  }
+  /** One punch, and what to say about it. After a knockout the ring stays up for a moment before the results. */
+  function exchange(what, ms) {
+    const f = run.fight, b = F.blow(f, what, ms);
+    run.jab = performance.now();
+    drawHealth();
+    window.Scene?.fight(f, b);
+    if (F.over(f)) {
+      const r = run;
+      r.ended = performance.now();
+      r.hold = setTimeout(() => run === r && finish(true), 2200);
+      return ' Knockout!';
+    }
+    return b.hit === 'foe' ? ` ${b.big ? 'Uppercut' : 'Punch'}, ${b.hurt} damage.` : ` ${f.name} hits Robaki for ${b.hurt}.`;
+  }
+
   function next() {
     if (run.cfg.count && run.log.length >= run.cfg.count) return finish(true);
     let q;
@@ -186,27 +220,34 @@
     tick();
   }
   function tick() {
-    if (!run) return;
+    if (!run || run.ended) return;
     const gone = performance.now() - run.began, { cfg, log, limit } = run;
     if (limit && gone >= limit) return finish(true);
+    if (run.fight && performance.now() - run.jab >= F.STALL_MS) {
+      const said = exchange('stall');
+      $('feedback').replaceChildren(el('span', { class: 'wrong' }, 'Too slow.'), said);
+      if (run.ended) return;
+    }
     $('clock').textContent = clock(limit ? limit - gone : gone);
-    $('count').textContent = cfg.count ? `Question ${Math.min(log.length + 1, cfg.count)} of ${cfg.count}` : `Question ${log.length + 1}`;
-    $('score').textContent = cfg.feedback || cfg.input === 'auto' ? `Score ${signed(run.score)}` : '';
+    $('count').textContent = cfg.count ? `Question ${Math.min(log.length + 1, cfg.count)} of ${cfg.count}` : run.fight ? `Round ${F.round(gone, limit)}` : `Question ${log.length + 1}`;
+    $('score').textContent = run.fight ? `Combo ${run.fight.combo}` : cfg.feedback || cfg.input === 'auto' ? `Score ${signed(run.score)}` : '';
     $('bar').firstElementChild.style.width = `${100 * (limit ? 1 - gone / limit : cfg.count ? log.length / cfg.count : 0)}%`;
   }
   function record(outcome, given = '') {
+    if (run.ended) return; // knocked out: waiting for the results
     const now = performance.now();
     if (run.limit && now - run.began >= run.limit) return finish(true);
     const { q } = run;
     run.log.push({ q, outcome, given, ms: now - run.asked });
     // Tests that hide results until the end must not have the robot give them away.
-    window.Scene?.react(run.cfg.feedback || run.cfg.input === 'auto' ? outcome : 'next');
+    const said = run.fight ? exchange(outcome, now - run.asked) : '';
+    if (!run.fight) window.Scene?.react(run.cfg.feedback || run.cfg.input === 'auto' ? outcome : 'next');
     run.score += outcome === 'right' ? 1 : outcome === 'wrong' ? -run.cfg.penalty : 0;
-    if (run.cfg.feedback) {
+    if (run.cfg.feedback || run.fight) {
       const label = { right: 'Right', wrong: 'Wrong', skipped: 'Skipped' }[outcome];
-      $('feedback').replaceChildren(el('span', { class: outcome }, `${label}. `), solved(q), ...(outcome !== 'right' && q.how ? [el('br'), el('span', { class: 'soft' }, q.how)] : []));
+      $('feedback').replaceChildren(el('span', { class: outcome }, `${label}. `), solved(q), said && `.${said}`, ...(outcome !== 'right' && q.how ? [el('br'), el('span', { class: 'soft' }, q.how)] : []));
     }
-    next();
+    if (!run.ended) next();
   }
   const solved = q => {
     const a = q.answerText + (q.unit || '');
@@ -219,8 +260,11 @@
   function finish(complete) {
     const r = run;
     if (!r) return;
-    clearInterval(r.timer); run = null;
+    clearInterval(r.timer); clearTimeout(r.hold); run = null;
+    window.Scene?.fight(null);
     if (!r.log.length) return show('setup');
+    const spent = Math.min((r.ended || performance.now()) - r.began, r.limit || Infinity);
+    complete ||= !!r.ended;
     const tally = k => r.log.filter(l => l.outcome === k).length;
     const cats = {};
     for (const l of r.log) {
@@ -228,9 +272,10 @@
       c.n++; c.ms += l.ms;
       if (l.outcome === 'right') { c.right++; (c.times ||= []).push(Math.round(l.ms)); }
     }
+    if (r.fight) r.score = F.score(r.fight, r.limit && r.limit - spent);
     const session = {
       at: Date.now(), name: describe(r.cfg), score: r.score, right: tally('right'), wrong: tally('wrong'), skipped: tally('skipped'),
-      ms: Math.min(performance.now() - r.began, r.limit || Infinity), complete: !!complete, cats, level: r.cfg.level, input: r.cfg.input,
+      ms: spent, complete: !!complete, cats, level: r.cfg.level, input: r.cfg.input,
     };
     let best = null;
     if (!r.queue) {
@@ -238,9 +283,11 @@
       best = before.length ? Math.max(...before.map(s => s.score)) : null;
       store.sessions.push(session); save();
     }
+    if (r.fight) r.verdict = F.verdict(r.fight, F.round(spent, r.limit), !complete);
     renderResults(r, session, best);
     // The robot kept a straight face during these; now it may show how it went. Half wrong is the worst it gets.
-    if (!r.cfg.feedback && r.cfg.input !== 'auto') window.Scene?.suffer(Math.ceil(10 * session.wrong / r.log.length));
+    if (r.fight) window.Scene?.suffer(5 * (1 - r.fight.me / F.HEALTH));
+    else if (!r.cfg.feedback && r.cfg.input !== 'auto') window.Scene?.suffer(Math.ceil(10 * session.wrong / r.log.length));
     show('results');
     $('results').querySelector('h1').focus({ preventScroll: true }); // not the button: a late Enter must not restart
   }
@@ -265,12 +312,12 @@
     const heads = [{ text: 'Question' }, { text: 'You' }, { text: 'Time', num: true }, { text: 'Quicker way' }];
     const rows = list => list.map(l => [solved(l.q), l.outcome === 'skipped' ? 'skipped' : el('span', { class: l.outcome }, l.given), secs(l.ms), l.q.how || '–']);
     $('results').replaceChildren(
-      el('h1', { tabindex: '-1' }, `Score ${signed(s.score)}`),
+      el('h1', { tabindex: '-1' }, r.verdict ? `${r.verdict}. Score ${signed(s.score)}` : `Score ${signed(s.score)}`),
       el('p', { class: 'soft' }, `${s.name}. ${note}`),
       figures([['Right', String(s.right)], ['Wrong', String(s.wrong)], ['Skipped', String(s.skipped)], ['Accuracy', share(s.right, s.right + s.wrong)], ['Time each', secs(r.log.reduce((t, l) => t + l.ms, 0) / n)]]),
       el('div', { class: 'actions' },
         el('button', { class: 'primary', type: 'button', onclick: again }, 'Go again'),
-        el('button', { type: 'button', onclick: () => start({ cfg: { ...r.cfg, minutes: 0, focus: false, feedback: true }, questions: repeat.map(l => l.q) }) }, missed.length ? `Repeat the ${missed.length} missed` : 'Repeat the slowest'),
+        el('button', { type: 'button', onclick: () => start({ cfg: { ...r.cfg, minutes: 0, focus: false, feedback: true, fight: false }, questions: repeat.map(l => l.q) }) }, missed.length ? `Repeat the ${missed.length} missed` : 'Repeat the slowest'),
         el('button', { type: 'button', onclick: () => show('setup') }, 'Change settings')),
       ...(missed.length ? [el('section', { class: 'block' }, el('h2', {}, 'Missed'), table(heads, rows(missed)))] : []),
       ...(slow.length ? [el('section', { class: 'block' }, el('h2', {}, 'Slowest right answers'), table(heads, rows(slow)))] : []),

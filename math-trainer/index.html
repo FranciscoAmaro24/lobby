@@ -43,6 +43,11 @@
     <button type="button" id="end">End <kbd>Esc</kbd></button>
   </div>
   <div id="bar"><div></div></div>
+  <div id="arena" hidden>
+    <div class="fighter"><span>Robaki</span><b id="me-health"></b><div class="health"><div id="me-bar"></div></div></div>
+    <div class="fighter foe"><span id="foe-name"></span><b id="foe-health"></b><div class="health"><div id="foe-bar"></div></div></div>
+    <div class="ring-spot" aria-hidden="true"></div>
+  </div>
   <div class="board">
     <p id="prompt" aria-live="polite"></p>
     <div class="robot-spot" aria-hidden="true"></div>
@@ -61,6 +66,7 @@
 <main id="tables" hidden></main>
 
 <script src="engine.js"></script>
+<script src="fight.js"></script>
 <script src="ui.js"></script>
 <script src="scene.js"></script>
 <script src="tables.js"></script>

@@ -8,6 +8,7 @@ Timed mental arithmetic for trading interviews. Open `index.html`, or use it fro
 - `scene.js` draws the 3D robot, blocks and turning 4D cubes (tesseracts) behind the page, in plain WebGL. The robot reacts to answers, but in tests that
   hide results until the end it only gets `next`, so it cannot give them away.
   Each wrong answer makes the robot suffer more, in five steps (the last is a tea kettle), and each right one heals a step.
+- `fight.js` holds the rules of UFC mode: health, damage, rounds and the score. No DOM.
 - `node --test` runs the engine's tests.
 
 Keys: 1 to 6 pick an option, Enter submits, S skips, Esc ends.

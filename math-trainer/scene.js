@@ -2,7 +2,7 @@
    Plain WebGL, no libraries. Without WebGL the page works the same, only flat. */
 (function () {
   'use strict';
-  window.Scene = { react() {}, suffer() {} };
+  window.Scene = { react() {}, suffer() {}, fight() {} };
   const canvas = document.createElement('canvas');
   canvas.id = 'scene';
   canvas.setAttribute('aria-hidden', 'true');
@@ -187,6 +187,7 @@
   /** 1 for a block clear of the robot and the 4D cubes, shrinking to 0 as it gets behind one. In half-heights of the window. */
   function roomBeside(b, tall) {
     const half = EYE * TAN, wide = width / height, taken = HYPER.map(h => [h.x * wide, h.y, hyperSize(h)]);
+    if (bout && bout.ring) taken.push([bout.ring.x / half, bout.ring.y / half, 2.6 * bout.ring.scale / half]);
     if (home) taken.push([home.x / half, home.y / half, 1.5 * home.scale / half]);
     return Math.max(0, Math.min(1, ...taken.map(([x, y, r]) => (Math.hypot(b.x * wide - x, b.y - y) - r - 0.4 * b.scale / tall) / 0.12)));
   }
@@ -209,7 +210,9 @@
   function suffer(level) { pain = Math.max(0, Math.min(WORST, Math.round(level) || 0)); ask(); }
   const fade = (a, b, k) => a.map((c, i) => c * (1 - k) + b[i] * k);
 
-  function drawRobot() {
+  const ROBAKI = { shell: BLUE, trim: RED, arm: ORANGE, hand: YELLOW, eye: CYAN };
+  /** who: where it stands (home), how it is doing (pain, hurt, mood), its paint, and in the ring its pose (box). */
+  function drawRobot({ home, pain, hurt, mood, paint, box }) {
     const kind = mood && mood.kind, k = mood ? Math.min(1, mood.age / LENGTH[kind]) : 0, moving = !still.matches;
     const arc = moving ? Math.sin(Math.PI * k) : 0;
     let hop = 0, spin = 0, shake = 0, shrug = 0, wave = 0;
@@ -217,14 +220,15 @@
     if (kind === 'next') hop = 0.16 * arc;
     if (kind === 'wrong') shake = 0.38 * arc * Math.sin(k * Math.PI * 5);
     if (kind === 'skipped') shrug = arc;
-    const sad = hurt / WORST, tremble = moving && pain >= 4 ? 0.025 * Math.sin(time * 47) : 0, SHELL = fade(BLUE, GREY, 0.75 * sad);
+    const sad = hurt / WORST, tremble = moving && pain >= 4 ? 0.025 * Math.sin(time * 47) : 0, SHELL = fade(paint.shell, GREY, 0.75 * sad), EYE_COLOR = paint.eye;
     const breath = 0.03 * Math.sin(time * (2.2 + 3 * sad)), blink = moving && time % 3.7 < 0.13;
     const body = chain(move(home.x, home.y, 0), size(home.scale), turnY(Math.atan2(-home.x, EYE)), turnX(Math.atan2(home.y, EYE)),
-      move(tremble, hop - 0.12 + breath, 0), turnZ(0.1 * sad), turnY(spin + 0.12 * Math.sin(time * 0.8)));
+      move(tremble, hop - 0.12 + breath + (box ? 0.05 * Math.abs(Math.sin(time * 5 + box.turn)) : 0), 0), turnZ(box ? 0 : 0.1 * sad),
+      turnY(spin + 0.12 * Math.sin(time * 0.8) + (box ? box.turn : 0)), ...(box ? [move(0, 0, 0.75 * box.punch - 0.3 * box.reel), turnX(0.15 * box.punch - 0.4 * box.reel)] : []));
     const part = (from, box, x, y, z, color, more, ...then) => draw(box, chain(from, move(x, y, z), ...then), color, more);
     const LIT = { glow: 0.9 };
 
-    if (pain >= WORST) return drawKettle(body, part, blink);
+    if (pain >= WORST) return drawKettle(body, part, blink, paint);
 
     part(body, [0.95, 0.8, 0.7, 0.24], 0, -0.52, 0, SHELL);
     part(body, [0.52, 0.36, 0.14, 0.06], 0, -0.5, 0.33, PALE);
@@ -232,28 +236,37 @@
     for (const s of [-1, 1]) {
       const lost = pain >= 4 && s === 1; // this arm lies on the floor
       const arm = lost ? chain(body, move(0.72, -1.08, 0.25), turnZ(1.45)) : chain(body, move(s * 0.5, -0.3 + 0.12 * shrug, 0), turnZ(s * (0.32 + 0.08 * Math.sin(time * 1.7 + s) + 2.1 * wave + 0.75 * shrug)));
-      part(arm, [0.2, 0.56, 0.22, 0.1], 0, -0.24, 0, ORANGE);
-      part(arm, [0.28, 0.28, 0.28, 0.14], 0, -0.55, 0, YELLOW);
-      part(body, [0.36, 0.24, 0.5, 0.11], s * 0.25, -1.03 - (hop ? 0 : breath), 0.06, RED);
+      // In the ring: fists up, and the left one goes straight out, or up from below for an uppercut.
+      if (box && !lost) {
+        const out = s === -1 ? box.punch : 0;
+        arm.set(chain(body, move(s * 0.5, -0.25, 0.1 + 0.3 * out), turnX(-1.9 + (box.big ? -0.5 : 0.35) * out), turnZ(-s * 0.25 * (1 - out)), size(1, 1 + 0.35 * out, 1)));
+      }
+      part(arm, [0.2, 0.56, 0.22, 0.1], 0, -0.24, 0, paint.arm);
+      if (box) part(arm, [1, 1, 1, 0.5], 0, -0.62, 0, paint.trim, {}, size(0.46));
+      else part(arm, [0.28, 0.28, 0.28, 0.14], 0, -0.55, 0, paint.hand);
+      part(body, [0.36, 0.24, 0.5, 0.11], s * 0.25, -1.03 - (hop ? 0 : breath), 0.06, paint.trim);
     }
-    const head = chain(body, move(0, 0.45 - 0.06 * sad, 0), turnY(shake + look.x * 0.4 * (1 - sad)), turnX(-look.y * 0.25 * (1 - sad) + 0.22 * sad + (kind === 'wrong' ? 0.12 * arc : 0)),
+    const head = chain(body, move(0, 0.45 - 0.06 * sad, 0), turnY(shake + (box ? 0 : look.x * 0.4 * (1 - sad))), turnX((box ? 0 : -look.y * 0.25 * (1 - sad)) + 0.22 * sad + (kind === 'wrong' ? 0.12 * arc : 0)),
       turnZ(0.2 * shrug));
     part(head, [1.45, 1.05, 1.0, 0.32], 0, 0, 0, SHELL);
     part(head, [1.14, 0.7, 0.16, 0.08], 0, -0.02, 0.45, DARK);
     for (const s of [-1, 1]) {
-      part(head, [0.2, 0.42, 0.42, 0.1], s * 0.76, 0, 0, RED);
-      if (kind === 'right') for (const t of [-1, 1]) part(head, [0.2, 0.07, 0.07, 0.035], s * 0.26 + t * 0.055, 0.09, 0.55, CYAN, LIT, turnZ(-t * 0.8)); // two strokes, ^
+      part(head, [0.2, 0.42, 0.42, 0.1], s * 0.76, 0, 0, paint.trim);
+      if (kind === 'right') for (const t of [-1, 1]) part(head, [0.2, 0.07, 0.07, 0.035], s * 0.26 + t * 0.055, 0.09, 0.55, EYE_COLOR, LIT, turnZ(-t * 0.8)); // two strokes, ^
       else if (pain >= 3 && s === 1 && moving && Math.sin(time * 9) + Math.sin(time * 23) > 0.9) continue; // a flickering eye
-      else part(head, [0.22, 0.22, 0.12, 0.06], s * 0.26, 0.07, 0.52, CYAN, LIT, size(1, blink ? 0.12 : 1, 1));
+      else part(head, [0.22, 0.22, 0.12, 0.06], s * 0.26, 0.07, 0.52, EYE_COLOR, LIT, size(1, blink ? 0.12 : 1, 1));
     }
     if (pain && kind !== 'right') { // worried brows and a turned-down mouth
-      for (const s of [-1, 1]) part(head, [0.24, 0.06, 0.06, 0.03], s * 0.27, 0.25, 0.55, CYAN, LIT, turnZ(-s * (0.25 + 0.3 * sad)));
-      part(head, [0.2, 0.06, 0.06, 0.03], 0, -0.18, 0.55, CYAN, LIT);
-      for (const s of [-1, 1]) part(head, [0.14, 0.06, 0.06, 0.03], s * 0.12, -0.21, 0.55, CYAN, LIT, turnZ(-s * 0.7));
-    } else if (kind === 'wrong') part(head, [0.24, 0.06, 0.06, 0.03], 0, -0.19, 0.55, CYAN, LIT);
+      for (const s of [-1, 1]) part(head, [0.24, 0.06, 0.06, 0.03], s * 0.27, 0.25, 0.55, EYE_COLOR, LIT, turnZ(-s * (0.25 + 0.3 * sad)));
+      part(head, [0.2, 0.06, 0.06, 0.03], 0, -0.18, 0.55, EYE_COLOR, LIT);
+      for (const s of [-1, 1]) part(head, [0.14, 0.06, 0.06, 0.03], s * 0.12, -0.21, 0.55, EYE_COLOR, LIT, turnZ(-s * 0.7));
+    } else if (paint.angry) { // glaring brows and a straight mouth
+      for (const s of [-1, 1]) part(head, [0.3, 0.08, 0.06, 0.03], s * 0.27, 0.24, 0.55, EYE_COLOR, LIT, turnZ(s * 0.45));
+      part(head, [0.34, 0.06, 0.06, 0.03], 0, -0.2, 0.55, EYE_COLOR, LIT);
+    } else if (kind === 'wrong') part(head, [0.24, 0.06, 0.06, 0.03], 0, -0.19, 0.55, EYE_COLOR, LIT);
     else {
-      part(head, [0.2, 0.06, 0.06, 0.03], 0, -0.21, 0.55, CYAN, LIT);
-      for (const s of [-1, 1]) part(head, [0.14, 0.06, 0.06, 0.03], s * 0.12, -0.18, 0.55, CYAN, LIT, turnZ(s * 0.7));
+      part(head, [0.2, 0.06, 0.06, 0.03], 0, -0.21, 0.55, EYE_COLOR, LIT);
+      for (const s of [-1, 1]) part(head, [0.14, 0.06, 0.06, 0.03], s * 0.12, -0.18, 0.55, EYE_COLOR, LIT, turnZ(s * 0.7));
     }
     if (pain >= 2) for (let i = 0; i < 2 + pain; i++) { // tears, from both eyes in turn
       const t = (time * 0.9 + i / (2 + pain)) % 1, s = i % 2 ? 1 : -1;
@@ -270,22 +283,22 @@
   }
 
   /** Robaki at their worst: the antenna ball is the knob, the arms are the handle, and the face is on the side. */
-  function drawKettle(body, part, blink) {
+  function drawKettle(body, part, blink, paint) {
     const BALL = [1, 1, 1, 0.5], TUBE = [1, 1, 1, 0.3], LIT = { glow: 0.9 }, moving = !still.matches;
     const rattle = moving ? Math.abs(Math.sin(time * 19)) * 0.05 : 0.03, tube = (a, b, thick, color) => draw(TUBE, chain(body, between(a, b, thick)), color);
     for (let i = 0; i < 5; i++) { // the flame underneath
       const lick = 1 + (moving ? 0.3 * Math.sin(time * 13 + i * 2) : 0);
       part(body, BALL, -0.5 + 0.25 * i, -1.2, 0.1, i % 2 ? YELLOW : ORANGE, { glow: 0.8 }, size(0.22, 0.4 * lick, 0.22));
     }
-    part(body, BALL, 0, -0.4, 0, BLUE, {}, size(1.75, 1.4, 1.5));
-    part(body, [1.15, 0.18, 1, 0.09], 0, -1.02, 0, RED);
-    part(body, [0.95, 0.14, 0.85, 0.07], 0, 0.22, 0, RED);
-    part(body, BALL, 0, 0.27 + rattle, 0, BLUE, {}, size(0.85, 0.36, 0.75));
-    part(body, BALL, 0, 0.52 + rattle, 0, YELLOW, { glow: 0.2 }, size(0.24));
+    part(body, BALL, 0, -0.4, 0, paint.shell, {}, size(1.75, 1.4, 1.5));
+    part(body, [1.15, 0.18, 1, 0.09], 0, -1.02, 0, paint.trim);
+    part(body, [0.95, 0.14, 0.85, 0.07], 0, 0.22, 0, paint.trim);
+    part(body, BALL, 0, 0.27 + rattle, 0, paint.shell, {}, size(0.85, 0.36, 0.75));
+    part(body, BALL, 0, 0.52 + rattle, 0, paint.hand, { glow: 0.2 }, size(0.24));
     const arch = Array.from({ length: 11 }, (_, i) => { const a = Math.PI * (0.06 + 0.88 * i / 10); return [0.78 * Math.cos(a), 0.02 + 0.95 * Math.sin(a), 0]; });
-    arch.slice(1).forEach((b, i) => { tube(arch[i], b, 0.13, ORANGE); part(body, BALL, ...b, ORANGE, {}, size(0.13)); });
-    tube([0.6, -0.55, 0], [1.05, -0.15, 0], 0.32, BLUE); part(body, BALL, 1.05, -0.15, 0, BLUE, {}, size(0.3));
-    tube([1.05, -0.15, 0], [1.22, 0.2, 0], 0.22, BLUE); part(body, [0.32, 0.1, 0.32, 0.05], 1.23, 0.22, 0, RED, {}, turnZ(-0.45));
+    arch.slice(1).forEach((b, i) => { tube(arch[i], b, 0.13, paint.arm); part(body, BALL, ...b, paint.arm, {}, size(0.13)); });
+    tube([0.6, -0.55, 0], [1.05, -0.15, 0], 0.32, paint.shell); part(body, BALL, 1.05, -0.15, 0, paint.shell, {}, size(0.3));
+    tube([1.05, -0.15, 0], [1.22, 0.2, 0], 0.22, paint.shell); part(body, [0.32, 0.1, 0.32, 0.05], 1.23, 0.22, 0, paint.trim, {}, turnZ(-0.45));
     for (let i = 0; i < 9; i++) { // whistling steam
       const t = (time * 0.9 + i / 9) % 1;
       part(body, BALL, 1.27 + 0.4 * t + 0.07 * Math.sin(i * 2.4 + 6 * t), 0.32 + 1.15 * t, 0, PALE, { glow: 0.5 }, size(0.1 + 0.3 * Math.sin(Math.PI * t)));
@@ -293,11 +306,69 @@
     part(body, [0.98, 0.6, 0.16, 0.08], 0, -0.4, 0.7, DARK);
     for (const s of [-1, 1]) {
       // Eyes squeezed shut, > <, with a tear from each.
-      for (const t of [-1, 1]) part(body, [0.2, 0.06, 0.06, 0.03], s * 0.24, -0.32 + t * 0.045, 0.8, CYAN, LIT, turnZ(s * t * (blink ? 0.25 : 0.5)));
+      for (const t of [-1, 1]) part(body, [0.2, 0.06, 0.06, 0.03], s * 0.24, -0.32 + t * 0.045, 0.8, paint.eye, LIT, turnZ(s * t * (blink ? 0.25 : 0.5)));
       const t = (time * 0.8 + (s + 1) / 4) % 1;
       part(body, BALL, s * (0.36 + 0.06 * t), -0.38 - 0.6 * t * t, 0.82 - 0.1 * t, CYAN, { glow: 0.6 }, size(0.1, 0.15, 0.1));
     }
-    part(body, BALL, 0, -0.54, 0.78, CYAN, LIT, size(0.15, 0.17 + rattle, 0.08)); // whistling
+    part(body, BALL, 0, -0.54, 0.78, paint.eye, LIT, size(0.15, 0.17 + rattle, 0.08)); // whistling
+  }
+
+  // ---------- UFC mode ----------
+  const FOES = [
+    { shell: rgb('#c93a3a'), trim: rgb('#3a3f4d'), arm: rgb('#8b8f9c'), hand: YELLOW, eye: rgb('#ffd84a'), angry: true },
+    { shell: rgb('#2f9e58'), trim: PURPLE, arm: rgb('#1f6d3d'), hand: ORANGE, eye: rgb('#ff7a66'), angry: true },
+    { shell: rgb('#6b45c4'), trim: rgb('#e8890c'), arm: rgb('#a98be8'), hand: GREEN, eye: rgb('#9dff8a'), angry: true },
+  ];
+  const PUNCH = 0.5;
+  let bout = null;
+  /** state: { me, foe, who } with healths out of 100, or null to leave the ring. hit: the last blow, { hit: 'me' | 'foe', big }. */
+  function fight(state, hit) {
+    if (!state) { bout = null; bits = []; return ask(); }
+    if (!bout || !hit) { bout = { foe: FOES[state.who % FOES.length], hurt: { me: 0, foe: 0 } }; bits = []; mood = null; }
+    const level = hp => (hp <= 0 ? WORST : hp > 80 ? 0 : hp > 60 ? 1 : hp > 40 ? 2 : hp > 20 ? 3 : 4);
+    bout.pain = { me: level(state.me), foe: level(state.foe) };
+    if (hit) {
+      bout.blow = { ...hit, age: 0 };
+      if (!still.matches) {
+        leapTo += LEAP[hit.hit === 'foe' ? 'right' : 'wrong'];
+        const side = hit.hit === 'foe' ? 1 : -1;
+        bits = Array.from({ length: hit.big ? 30 : 14 }, () => ({ x: side * 0.55, y: 0.3, z: 0.7, vx: side * Math.random() * 3 - side * 0.8, vy: 1 + Math.random() * 3.5, vz: Math.random() * 2, age: -0.12, life: 0.6, spin: 8, color: hit.big ? BRIGHT[Math.floor(Math.random() * BRIGHT.length)] : YELLOW }));
+      }
+    }
+    ask();
+  }
+  function stepFight(step, ease) {
+    for (const who of ['me', 'foe']) bout.hurt[who] += (bout.pain[who] - bout.hurt[who]) * ease;
+    if (bout.blow && (bout.blow.age += step) > 1) bout.blow = null;
+  }
+  function findRing() {
+    const b = document.querySelector('.ring-spot')?.getBoundingClientRect();
+    if (!b || !b.width || !b.height) return bout.ring = null;
+    const unit = 2 * EYE * TAN / height, scale = Math.min(b.height / 3.7, b.width / 5.8) * unit;
+    return bout.ring = { x: (b.left + b.width / 2 - width / 2) * unit, y: (height / 2 - b.bottom) * unit + 2.05 * scale, scale };
+  }
+  function drawFight(ring) {
+    const { scale } = ring, BAR3 = [1, 1, 1, 0.3], R = 2.55;
+    // An octagon tipped towards you: four crossed planks make the floor, then posts and rails.
+    const floor = chain(move(ring.x, ring.y - 1.27 * scale, 0), size(scale), turnX(Math.atan2(ring.y, EYE) + 0.3), move(0, -0.08, 0));
+    const deep = R * Math.cos(Math.PI / 8), side = 2 * R * Math.sin(Math.PI / 8);
+    for (let i = 0; i < 4; i++) draw([1, 1, 1, 0.02], chain(floor, turnY(Math.PI / 4 * i), size(2 * deep, 0.14, side)), PALE, { glow: 0.2 });
+    draw([1, 1, 1, 0.02], chain(floor, move(0, 0.075, 0), size(1.7, 0.02, 1.1)), BLUE, { glow: 0.3 });
+    const corner = i => { const a = Math.PI / 4 * (i + 0.5); return [R * Math.cos(a), 0, R * Math.sin(a)]; };
+    for (let i = 0; i < 8; i++) {
+      const [a, b] = [corner(i), corner(i + 1)], front = a[2] > 0 && b[2] > 0, up = (p, y) => [p[0], y, p[2]], post = a[2] > 0 ? 0.35 : 1.15;
+      draw(BAR3, chain(floor, between(up(a, 0), up(a, post), 0.13)), i % 2 ? RED : DARK);
+      for (const y of front ? [0.3] : a[2] > 0 || b[2] > 0 ? [0.3] : [0.35, 0.7, 1.05]) draw(BAR3, chain(floor, between(up(a, y), up(b, y), 0.05)), i % 2 ? RED : BLUE);
+    }
+    const blow = bout.blow, k = blow ? Math.min(1, blow.age / PUNCH) : 1, moving = !still.matches;
+    for (const who of ['me', 'foe']) {
+      const s = who === 'me' ? -1 : 1, landed = blow && moving, hits = landed && blow.hit !== who, takes = landed && blow.hit === who;
+      drawRobot({
+        home: { x: ring.x + s * 1.2 * scale, y: ring.y, scale }, pain: bout.pain[who], hurt: still.matches ? bout.pain[who] : bout.hurt[who], mood: null, paint: who === 'me' ? ROBAKI : bout.foe,
+        box: { turn: -s * 1.0, punch: hits ? Math.sin(Math.PI * k) : 0, big: !!(blow && blow.big), reel: takes ? (blow.big ? 1.5 : 1) * Math.sin(Math.PI * Math.max(0, Math.min(1, (blow.age - 0.12) / 0.6))) : 0 },
+      });
+    }
+    for (const b of bits) if (b.age > 0) draw([1, 1, 1, 0.2], chain(move(ring.x + b.x * scale, ring.y + b.y * scale, b.z * scale), turnY(b.age * b.spin), size(scale * 0.18 * (1 - b.age / b.life))), b.color, { glow: 0.5 });
   }
 
   function frame(now) {
@@ -314,6 +385,7 @@
       if (mood && (mood.age += step) >= LENGTH[mood.kind]) mood = null;
       for (const b of bits) { b.age += step; b.vy -= 9 * step; b.x += b.vx * step; b.y += b.vy * step; b.z += b.vz * step; }
       bits = bits.filter(b => b.age < b.life);
+      if (bout) stepFight(step, ease);
     }
     else hurt = pain;
     resize();
@@ -323,14 +395,17 @@
     gl.uniformMatrix4fv(where.view, false, mul(new Float32Array([f * height / width, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0]), move(0, 0, -EYE)));
     gl.uniform3fv(where.sky, sky);
     home = findHome();
+    const ring = bout && findRing();
     drawBlocks();
     drawHyper();
+    if (ring) drawFight(ring);
     if (home) {
-      drawRobot();
+      drawRobot({ home, pain, hurt, mood, paint: ROBAKI });
       for (const b of bits) draw([1, 1, 1, 0.2], chain(move(home.x + b.x * home.scale, home.y + b.y * home.scale, b.z * home.scale), turnY(b.age * b.spin), turnX(b.age * b.spin * 0.7), size(home.scale * 0.17 * (1 - b.age / b.life))), b.color, { glow: 0.2 });
     }
     if (moving) ask();
   }
+
   function ask() { if (!asked && alive && !document.hidden) asked = requestAnimationFrame(frame); }
 
   // ---------- reactions ----------
@@ -355,7 +430,7 @@
   // ---------- starting ----------
   readSky();
   if (!build()) { canvas.style.display = 'none'; return; }
-  window.Scene = { react, suffer };
+  window.Scene = { react, suffer, fight };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); alive = false; canvas.style.display = 'none'; });
   canvas.addEventListener('webglcontextrestored', () => { alive = build(); if (alive) { canvas.style.display = ''; ask(); } });
   addEventListener('pointermove', e => { look.toX = 2 * e.clientX / innerWidth - 1; look.toY = 1 - 2 * e.clientY / innerHeight; }, { passive: true });
