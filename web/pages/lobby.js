@@ -49,9 +49,9 @@
   /** What the site can do for an app that a page on its own cannot. Kana's Speak and Talk tabs use it. */
   window.Lobby = {
     name: null,
-    /** What was said: a word from Speak's list, or anything if word is null. */
-    async hear(word, sound) {
-      const r = await fetch(`/api/speech${word === null ? '' : `/${encodeURIComponent(word)}`}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: sound, signal: AbortSignal.timeout(20_000) });
+    /** What was said: a word from Speak's list, or anything if word is null. lang is 'ja' (the default) or 'tr'. */
+    async hear(word, sound, lang) {
+      const r = await fetch(`/api/speech${word === null ? '' : `/${encodeURIComponent(word)}`}${lang ? `?lang=${encodeURIComponent(lang)}` : ''}`, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: sound, signal: AbortSignal.timeout(20_000) });
       return good({ status: r.status, data: await r.json().catch(() => ({})) });
     },
     /** The next line of a conversation, ideas for what to say, or how to say something. */

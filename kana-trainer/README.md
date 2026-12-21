@@ -53,17 +53,28 @@ right and wrong, its median and best time and when it was last asked. Below the 
 every kana seen, sortable by any column. These lifetime counts are kept separately from the last six attempts that
 practice uses; for kana practised before the counts existed, they start from those six.
 
+## Turkish
+
+On the website, someone signed in as **kiko** (in any case) gets the same game in Turkish, called Türkçe. Practice has the 8 vowels
+and each of 20 consonants with every vowel, 168 syllables in all. Read asks for the sound in English letters: ç is ch, ş sh, c j,
+j zh, ı uh, i ee or i, ö oe or ur, u oo or u, ü ue or ew; so çü is chue. ğ starts no word, so it has no row, but Speak and Talk show
+it. Speak has 96 words and Talk the same five situations, in Turkish, without readings, since Turkish is said as it is written.
+Talk cannot tell typed Turkish from English, so it has a **How do I say this?** button. Listening needs a Turkish voice (Yelda on macOS).
+Turkish progress is kept apart, in `kana-trainer.tr.v1`, and does not count for the larp meter. In the Mac lobby there is no name,
+so it is always Japanese.
+
 ## Files
 
 | File | What it does |
 |---|---|
-| `kana.js` | The kana, spellings, look-alikes, options and practice rules. No DOM |
+| `kana.js` | The kana, spellings, look-alikes, options and practice rules (`build`, for any chart). No DOM |
+| `turkish.js` | Turkish: syllables, words, letter sounds and situations; swaps them in for kiko |
 | `words.js` | The words for Speak, and the rules for what counts as understood. No DOM |
 | `speak.js` | The Speak tab |
 | `talk.js`, `topics.js` | The Talk tab, and its situations |
 | `letters.js` | How each letter of a text is said |
 | `recorder.js` | Records from the microphone and plays it back, for both |
-| `kana.test.js`, `words.test.js` | Tests: `node --test` |
+| `kana.test.js`, `words.test.js`, `turkish.test.js` | Tests: `node --test` |
 | `app.js` | Practice settings, a session, the chart |
 | `ui.js` | Drawing helpers, a copy of `../math-trainer/ui.js` (each lobby page is its own origin, so they cannot share a file) |
 | `style.css` | Styles, light and dark |

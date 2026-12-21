@@ -1,4 +1,6 @@
-/** Listens to what is said in Kana: a word from its list, or a phrase in a conversation. The recording is passed to Cloudflare's speech recognition and not kept. */
+/** Listens to what is said in Kana: a word from its list, or a phrase in a conversation, in Japanese or (with ?lang=tr) Turkish.
+ *  The recording is passed to Cloudflare's speech recognition and not kept. */
+import Turkish from '../../kana-trainer/turkish.js';
 import Words from '../../kana-trainer/words.js';
 import { aiProblem } from './ai.js';
 import { Problem, reply } from './http.js';
@@ -23,16 +25,20 @@ function base64(b) {
   for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
   return btoa(s);
 }
+/** Each language's words, and how its hint is written. */
+const LANGUAGES = { ja: { ...Words, hint: ids => `単語: ${ids.join('、')}。` }, tr: Turkish.words };
 /** The word among five others, in random order. This helps a lot with single words, and wrong words are still heard as themselves. */
-function hint(word) {
-  const list = [word], rest = Words.WORDS.filter(w => w !== word);
+function hint(words, word) {
+  const list = [word], rest = words.WORDS.filter(w => w !== word);
   while (list.length < 6) list.push(...rest.splice(Math.floor(Math.random() * rest.length), 1));
-  return `単語: ${list.map(w => [Math.random(), w.id]).sort((a, b) => a[0] - b[0]).map(([, id]) => id).join('、')}。`;
+  return words.hint(list.map(w => [Math.random(), w.id]).sort((a, b) => a[0] - b[0]).map(([, id]) => id));
 }
 
 export async function speech(request, ai, id) {
   if (request.method !== 'POST') throw new Problem(405, 'not allowed');
-  const word = id === null ? null : Words.BY_ID.get(id), MAX = word ? MAX_WORD : MAX_PHRASE;
+  const language = new URL(request.url).searchParams.get('lang') || 'ja', words = Object.hasOwn(LANGUAGES, language) && LANGUAGES[language];
+  if (!words) throw new Problem(400, 'bad request');
+  const word = id === null ? null : words.BY_ID.get(id), MAX = word ? MAX_WORD : MAX_PHRASE;
   if (word === undefined) throw new Problem(404, 'not found');
   if (Number(request.headers.get('Content-Length')) > MAX) throw new Problem(413, 'That recording is too long.');
   const samples = new Uint8Array(await request.arrayBuffer());
@@ -41,11 +47,11 @@ export async function speech(request, ai, id) {
   let text;
   try {
     // vad_filter leaves out silence, for which the model otherwise makes up a sentence.
-    ({ text } = await ai.run(MODEL, { audio: base64(wav(samples)), language: 'ja', vad_filter: true, ...(word ? { initial_prompt: hint(word) } : {}) }));
+    ({ text } = await ai.run(MODEL, { audio: base64(wav(samples)), language, vad_filter: true, ...(word ? { initial_prompt: hint(words, word) } : {}) }));
   } catch (e) {
     throw aiProblem(e);
   }
-  if (!word) return reply({ heard: Words.phraseHeard(text) });
-  const heard = Words.firstHeard(text);
-  return reply({ heard, understood: Words.understood(word, heard) });
+  if (!word) return reply({ heard: words.phraseHeard(text) });
+  const heard = words.firstHeard(text);
+  return reply({ heard, understood: words.understood(word, heard) });
 }
