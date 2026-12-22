@@ -560,6 +560,13 @@ try {
     assert.ok(Math.abs(across) < 0.4 && await faced() > 0.9, `still facing the side in the air: ${across}`);
     await a.shot('watashiwa-side-jump');
     await key('keyUp', ...DOWN[0]); await a.until(`Watashiwa.world.position().air === 0`, 'landing');
+    // A key pressed only once in the air moves you: a jump forward, then D takes it to the right.
+    await a.run(`Watashiwa.world.respawn()`);
+    await key('keyDown', 'KeyW', 'w', 87); await a.until(`Watashiwa.world.speed > 4`, 'running ahead');
+    await key('keyDown', ...DOWN[2]); await key('keyUp', ...DOWN[2]); await a.until(`Watashiwa.world.position().air > 0.2`, 'a jump ahead');
+    await key('keyUp', 'KeyW', 'w', 87); await key('keyDown', ...DOWN[0]);
+    await a.until(`Watashiwa.world.velocity.x > 2.5 && Watashiwa.world.position().air > 0`, 'moved to the right in the air');
+    await key('keyUp', ...DOWN[0]); await a.until(`Watashiwa.world.position().air === 0`, 'landing');
     // W held in the air flies where you look: a jump, then a quarter turn with the mouse (as the lock would give it).
     await a.run(`Watashiwa.world.respawn()`);
     await key('keyDown', 'KeyW', 'w', 87); await key('keyDown', 'Space', ' ', 32); await key('keyUp', 'Space', ' ', 32);

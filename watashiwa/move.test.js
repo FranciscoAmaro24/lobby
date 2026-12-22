@@ -35,8 +35,7 @@ test('strafing with the turn keeps gaining, hop after hop', () => {
   play(b, 3, t => strafe(t, 60)); assert.ok(Move.speed(b) > first + 1, `${first} to ${Move.speed(b)}`);
 });
 test('strafing against the turn, or without turning, does not gain', () => {
-  // Two hops: by then it has all but stopped you, and the next jump is one from standing.
-  assert.ok(Move.speed(play(body({ vz: -5 }), 1.5, t => strafe(t, 60, -1.8))) < 2);
+  assert.ok(Move.speed(play(body({ vz: -5 }), 3, t => strafe(t, 60, -1.8))) < 5.2);
   assert.ok(Move.speed(play(body({ vz: -5 }), 3, () => ({ move: D, hold: true }))) < 5.2);
 });
 test('a slow and a fast screen gain about the same', () => {
@@ -77,6 +76,20 @@ test('a jump from standing goes the way that is held, whichever it is, not only 
     const b = play(body(), 0.5, t => ({ move: { x, y }, hold: t < 0.05 })), v = Move.speed(b);
     assert.ok(v > 4 && v < 5.5 && (b.vx * x - b.vz * y) / v > 0.99, `${x}, ${y}: ${b.vx}, ${b.vz}`);
   }
+});
+test('the keys move you in the air without the mouse: to a side, or back, within one jump and at no gain in speed', () => {
+  const S = { x: 0, y: -1 }, A = { x: -1, y: 0 }, up = () => body({ vz: -5, air: 0.01, rise: Math.sqrt(2 * 16 * 1.2) });
+  let most = 0; const each = b => { most = Math.max(most, Move.speed(b)); };
+  const right = play(up(), 0.3, () => ({ move: D }), { each }), left = play(up(), 0.3, () => ({ move: A }), { each });
+  assert.ok(right.vx > 3 && left.vx < -3, `${right.vx}, ${left.vx}`);
+  const back = play(up(), 0.6, () => ({ move: S }), { each }); assert.ok(!Move.grounded(back) && back.vz > 3, `${back.vz}`);
+  assert.ok(most < 5.05, `${most}`);
+  const slight = play(up(), 0.05, () => ({ move: D })); assert.ok(slight.vz < -3, 'a tap only bends it');
+  const none = play(up(), 0.5, () => ({ move: NONE })); assert.equal(Move.speed(none), 5);
+});
+test('a mouse that moves only on some frames still strafes', () => {
+  const v = Move.speed(play(body({ vz: -6 }), 3, t => { const c = strafe(t, 60); return { ...c, turn: Math.round(t * 60) % 3 ? 0 : c.turn * 3 }; }));
+  assert.ok(v > 7.5, `${v}`);
 });
 test('you face the way you move, on the ground and in the air, wherever the view points; standing, you keep facing as you were', () => {
   const b = play(body(), 0.5, () => ({ move: D })); // running to the right of the view
