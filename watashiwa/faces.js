@@ -8,12 +8,14 @@
     for (const c of String(text)) h = Math.imul(h ^ c.codePointAt(0), 16777619);
     return () => { h = (h + 0x6d2b79f5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
+  const LEAVE = ['eyes', 'mouth', 'glasses'];
   const faceOf = (face, username) => face ? root.Face.sanitize(face) : root.Face.random(seeded(username || 'someone'));
   /** A texture of the face, SIZE pixels square, drawn with hard pixels. */
   function make(face, username) {
     const f = faceOf(face, username), F = root.Face;
-    // Without the picture's background square: around the face is the head's own skin.
-    const [tag, attrs, , ...parts] = F.draw(f);
+    // Without the picture's background square: around the face is the head's own skin. The eyes, mouth and glasses are
+    // blocks on the head (models.js), so the picture leaves them out.
+    const [tag, attrs, , ...parts] = F.draw(f, { leave: LEAVE });
     const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(F.toSVG([tag, attrs, ...parts]))}`;
     return new Promise((ok, no) => {
       const img = new Image();
@@ -30,5 +32,5 @@
       img.src = url;
     });
   }
-  root.FaceTexture = { SIZE, make, faceOf };
+  root.FaceTexture = { SIZE, LEAVE, make, faceOf };
 })(window);

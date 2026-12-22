@@ -171,8 +171,9 @@
       const f = { x: -Math.sin(you.yaw), z: -Math.cos(you.yaw) }, r = { x: Math.cos(you.yaw), z: -Math.sin(you.yaw) };
       const vx = (f.x * c.move.y + r.x * c.move.x) * SPEED * dt, vz = (f.z * c.move.y + r.z * c.move.x) * SPEED * dt;
       const moving = Math.hypot(vx, vz) > 1e-4;
-      for (const [nx, nz] of [[you.x + vx, you.z], [you.x, you.z + vz]]) {
-        const b = blocked(nx, nz);
+      // One axis at a time, so you slide along a wall; each from where the last one left you.
+      for (const [dx, dz] of [[vx, 0], [0, vz]]) {
+        const nx = you.x + dx, nz = you.z + dz, b = blocked(nx, nz);
         if (!b) { you.x = nx; you.z = nz; } else if (b.area && time - blockedSaid > 2) { blockedSaid = time; onBlocked(b.area); }
       }
       if (moving) { player.group.rotation.y = Math.atan2(vx, vz); you.walk += dt * 10; } else you.walk = 0;

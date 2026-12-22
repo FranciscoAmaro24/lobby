@@ -337,14 +337,22 @@
     }
   }
 
-  /** The whole face as a tree, on a 200 by 200 square. */
-  function draw(input) {
+  /** Where the eyes and mouth sit on the 200 by 200 square: their middles, the eyes' distance apart, sizes and tilt in degrees. */
+  function layout(input) {
     const a = sanitize(input);
+    return { eyeY: 96 + 2 * a.eyes.y, gap: 40 + 3 * a.eyes.gap, eyeSize: scaleOf(a.eyes.size), eyeTilt: 5 * a.eyes.tilt,
+      mouthY: 142 + 2 * a.mouth.y, mouthSize: scaleOf(a.mouth.size) };
+  }
+
+  /** The whole face as a tree, on a 200 by 200 square. leave: parts not to draw ('eyes', 'mouth', 'glasses'), for a face that
+   * shows them some other way, as Watashiwa's 3D heads do. */
+  function draw(input, { leave = [] } = {}) {
+    const a = sanitize(input), skip = new Set(leave);
     const s = SHAPES[a.face.shape], skin = colorOf(SKIN, a.face.skin), hair = colorOf(HAIR_COLORS, a.hair.color);
     const fav = colorOf(FAVOURITE, a.color);
-    const eyeY = 96 + 2 * a.eyes.y, gap = 40 + 3 * a.eyes.gap;
+    const { eyeY, gap, mouthY } = layout(a);
     const browY = eyeY - 18 + 2 * a.brows.y, browGap = gap + 3 * a.brows.gap;
-    const noseY = 120 + 2 * a.nose.y, mouthY = 142 + 2 * a.mouth.y;
+    const noseY = 120 + 2 * a.nose.y;
     const [hairBack, hairFront] = hairParts(a.hair.style);
     const hairGroup = parts => g({ fill: hair, color: hair, transform: `${a.hair.flip ? 'translate(200 0) scale(-1 1) ' : ''}translate(100 0) scale(${s.rx / 52} 1) translate(-100 0)` }, ...parts);
     // A feature drawn for the left side is mirrored for the right, so tilts and shapes stay symmetric.
@@ -365,11 +373,11 @@
       ...(a.extras.mole ? [circle(100 + 3 * a.extras.moleX, 130 + 3 * a.extras.moleY, 2.2, darker(skin, 0.55))] : []),
       ...beard(a.extras.beard, hair, s, mouthY),
       g({ transform: `translate(100 ${noseY}) scale(${scaleOf(a.nose.size)})` }, ...noseShape(a.nose.style, skin)),
-      g({ transform: `translate(100 ${mouthY}) scale(${scaleOf(a.mouth.size)})` }, ...mouthShape(a.mouth.style, colorOf(LIP_COLORS, a.mouth.color))),
-      ...pair(gap / 2, eyeY, 5 * a.eyes.tilt, scaleOf(a.eyes.size), eyeShape(a.eyes.style, colorOf(EYE_COLORS, a.eyes.color), darker(skin, 0.06))),
+      ...(skip.has('mouth') ? [] : [g({ transform: `translate(100 ${mouthY}) scale(${scaleOf(a.mouth.size)})` }, ...mouthShape(a.mouth.style, colorOf(LIP_COLORS, a.mouth.color)))]),
+      ...(skip.has('eyes') ? [] : pair(gap / 2, eyeY, 5 * a.eyes.tilt, scaleOf(a.eyes.size), eyeShape(a.eyes.style, colorOf(EYE_COLORS, a.eyes.color), darker(skin, 0.06)))),
       ...pair(browGap / 2, browY, 5 * a.brows.tilt, scaleOf(a.brows.size), browShape(a.brows.style, colorOf(HAIR_COLORS, a.brows.color))),
       hairGroup(hairFront),
-      ...glasses(a.extras.glasses, colorOf(GLASS_COLORS, a.extras.glassesColor), gap, eyeY, a.eyes.size),
+      ...(skip.has('glasses') ? [] : glasses(a.extras.glasses, colorOf(GLASS_COLORS, a.extras.glassesColor), gap, eyeY, a.eyes.size)),
     ];
   }
 
@@ -381,7 +389,7 @@
     return kids.length ? `<${tag}${a}>${kids.map(toSVG).join('')}</${tag}>` : `<${tag}${a}/>`;
   }
 
-  const api = { SPEC, SHAPES, HAIR, BROWS, EYES, NOSES, MOUTHS, GLASSES, BEARDS, SKIN, HAIR_COLORS, EYE_COLORS, LIP_COLORS, GLASS_COLORS, FAVOURITE,
+  const api = { layout, SPEC, SHAPES, HAIR, BROWS, EYES, NOSES, MOUTHS, GLASSES, BEARDS, SKIN, HAIR_COLORS, EYE_COLORS, LIP_COLORS, GLASS_COLORS, FAVOURITE,
     NAME_MAX, sanitize, blank, random, draw, toSVG, mix, colorOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Face = api;

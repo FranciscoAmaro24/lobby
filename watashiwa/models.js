@@ -7,6 +7,7 @@
   const mat = color => { if (!materials.has(color)) materials.set(color, new T.MeshLambertMaterial({ color })); return materials.get(color); };
   const glow = color => { const k = `glow${color}`; if (!materials.has(k)) materials.set(k, new T.MeshBasicMaterial({ color })); return materials.get(k); };
   const hex = c => typeof c === 'string' ? parseInt(c.slice(1), 16) : c;
+  const darker = (c, by) => [16, 8, 0].reduce((n, sh) => n | (Math.round(((c >> sh) & 255) * (1 - by)) << sh), 0);
   /** A box: size [w, h, d], centre [x, y, z], colour or material, turned by rot [x, y, z]. */
   function box(parent, size, at, color, rot) {
     const m = new T.Mesh(new T.BoxGeometry(...size), typeof color === 'object' ? color : mat(color));
@@ -96,6 +97,77 @@
     rebel: (g, c) => { cap(g, c, 0.08); spikes(g, c, 4); fringe(g, c, 0.14, -0.12, 0.4); },
   };
 
+  // ---------- eyes, mouths and glasses ----------
+  // Built from the same choices the Faces app draws them from, on the 200 by 200 square: P() turns a point of that square into
+  // the head's front. The face picture (faces.js) leaves these three out, so they are not drawn twice.
+  // BIG: eyes and mouths are a little larger than in the picture, each around its own middle, so they read from a distance.
+  const PX = 0.62 / 144, FRONT = H + 0.004, BIG = 1.3;
+  const P = (x, y) => [(x - 100) * PX, (94 - y) * PX];
+  // A flat block w by h square-pixels, its middle at (x, y) of the feature's own square (y downwards, as in the picture).
+  const bit = (g, w, h, x, y, color, layer = 0, turn = 0) =>
+    box(g, [Math.max(w, 2.6) * PX, Math.max(h, 2.6) * PX, 0.008], [x * PX, -y * PX, layer * 0.006], color, turn ? [0, 0, -turn] : null);
+  const INK = 0x2b2220, WHITE = 0xf4f4f0, DARK = 0x4a1f1c;
+  function eye(g, style, iris, lid) {
+    const look = r => { bit(g, r * 2, r * 2, 1, 0.5, iris, 1); bit(g, r * 0.9, r * 0.9, 1, 0.5, 0x111111, 2); bit(g, r * 0.6, r * 0.6, 2.8, -1.6, 0xffffff, 3); };
+    const white = (w, h) => { bit(g, w + 2.4, h + 2.4, 0, 0, INK, -1); bit(g, w, h, 0, 0, WHITE, 0); };
+    switch (style) {
+      case 'dot': bit(g, 9, 9, 0, 0, INK); break;
+      case 'oval': white(20, 14); look(4.6); break;
+      case 'almond': white(22, 9); look(4); break;
+      case 'sleepy': white(22, 9); look(4); bit(g, 24, 5, 0, -3, lid, 4); bit(g, 24, 1.6, 0, -0.6, INK, 4); break;
+      case 'lashes': white(18, 17); look(5); for (const [x, y, t] of [[8, -8, 0.8], [11, -4.5, 0.5], [3, -10, 1.2]]) bit(g, 5, 1.6, x, y, INK, 1, t); break;
+      case 'happy': bit(g, 8, 2.6, 0, -3.5, INK); for (const x of [-1, 1]) bit(g, 7, 2.6, x * 6, -0.5, INK, 0, -x * 0.7); break;
+      case 'wide': white(22, 22); look(6); break;
+      default: white(18, 18); look(5.4);
+    }
+  }
+  function mouth(g, style, lip) {
+    const curve = (up, c) => { bit(g, 11, 3, 0, up * 4, c); for (const x of [-1, 1]) bit(g, 8, 3, x * 9.5, up * 1, c, 0, x * up * 0.5); };
+    switch (style) {
+      case 'grin': bit(g, 30, 10, 0, 3, DARK); bit(g, 25, 3, 0, -1, WHITE, 1); break;
+      case 'flat': bit(g, 22, 3, 0, 0, lip); break;
+      case 'small': bit(g, 8, 10, 0, 0, DARK); break;
+      case 'smirk': bit(g, 14, 3, -4, 2.5, lip); bit(g, 11, 3, 7.5, -1, lip, 0, 0.55); break;
+      case 'laugh': bit(g, 30, 13, 0, 4, DARK); bit(g, 14, 5, 0, 7.5, 0xe27a8c, 1); break;
+      case 'frown': curve(-1, lip); break;
+      case 'lips': bit(g, 28, 8, 0, 1, lip); bit(g, 26, 1.6, 0, 0.5, darker(lip, 0.35), 1); break;
+      default: curve(1, lip);
+    }
+  }
+  function glasses(g, style, c, l, size) {
+    const s = 1 + 0.05 * size, half = l.gap / 2, w = 13 * s, h = 11 * s, t = 2.6, y = l.eyeY;
+    const at = (x, yy) => P(x, yy);
+    const piece = (pw, ph, x, yy, color = c, z = 0) => { const [px, py] = at(x, yy); box(g, [pw * PX, ph * PX, 0.012], [px, py, z], color); };
+    for (const cx of [100 - half, 100 + half]) {
+      if (style === 'half') { piece(2 * w, 3.6, cx, y - 2); continue; }
+      if (style === 'sun') piece(2 * w - 1, 2 * h - 1, cx, y, 0x1d1d1f, -0.003);
+      const r = style === 'round', inset = r ? 3.5 : 0;
+      piece(2 * w - 2 * inset, t, cx, y - h); piece(2 * w - 2 * inset, t, cx, y + h);
+      piece(t, 2 * h - 2 * inset, cx - w, y); piece(t, 2 * h - 2 * inset, cx + w, y);
+      if (r) for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) piece(5, t, cx + dx * (w - 1.8), y + dy * (h - 1.8));
+    }
+    piece(2 * (half - w) + 2, 2.2, 100, y - 3); // the bridge
+    // The arms go back along the sides of the head to the ears.
+    for (const x of [-1, 1]) { const [, py] = at(0, y - 3); box(g, [0.012, 2.2 * PX, H], [x * (H + 0.008), py, -H / 2 + 0.004], c); piece(4, 2.2, 100 + x * (half + w + 1), y - 3); }
+  }
+  function features(head, a) {
+    const F = root.Face, l = F.layout(a), skin = F.SKIN[a.face.skin] || F.SKIN[1];
+    const eyes = joint(head, [0, 0, FRONT]); eyes.name = 'eyes';
+    for (const side of [-1, 1]) {
+      const [x, y] = P(100 + side * l.gap / 2, l.eyeY), one = joint(eyes, [x, y, 0]);
+      // The right eye is the left one mirrored, so tilts and shapes stay even.
+      one.scale.set(BIG * l.eyeSize * (side < 0 ? 1 : -1), BIG * l.eyeSize, 1); one.rotation.z = -side * l.eyeTilt * Math.PI / 180;
+      eye(one, a.eyes.style, hex(F.EYE_COLORS[a.eyes.color] || F.EYE_COLORS[0]), darker(hex(skin), 0.06));
+    }
+    const [mx, my] = P(100, l.mouthY), m = joint(head, [mx, my, FRONT]); m.name = 'mouth';
+    m.scale.set(BIG * l.mouthSize, BIG * l.mouthSize, 1);
+    mouth(m, a.mouth.style, hex(F.LIP_COLORS[a.mouth.color] || F.LIP_COLORS[0]));
+    if (a.extras.glasses !== 'none') {
+      const gl = joint(head, [0, 0, FRONT + 0.02]); gl.name = 'glasses';
+      glasses(gl, a.extras.glasses, hex(F.GLASS_COLORS[a.extras.glassesColor] || F.GLASS_COLORS[0]), l, a.eyes.size);
+    }
+  }
+
   function person({ face = null, clothes = null } = {}) {
     const F = root.Face, a = face ? F.sanitize(face) : null;
     const skin = a ? hex(F.SKIN[a.face.skin] || F.SKIN[1]) : 0xf1c7a0;
@@ -114,6 +186,7 @@
     for (const s of [-1, 1]) box(head, [0.06, 0.14, 0.1], [s * (H + 0.03), 0, 0], skin); // ears
     const hair = joint(head, [0, 0, 0]);
     (HAIR[a?.hair.style] || HAIR.crop)(hair, hairColor);
+    if (a) features(head, a);
     return { group: g, head, hair, front, swing };
   }
 

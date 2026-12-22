@@ -512,6 +512,16 @@ try {
     await new Promise(ok => setTimeout(ok, 1000));
     await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
     assert.notEqual(await where(), before, 'W walks');
+    // A and D walk to the left and to the right of where the camera looks, from a spot with room on both sides.
+    const side = async (code, key, vk) => {
+      const x0 = await a.run(`Watashiwa.world.position().x + 0`);
+      await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk });
+      await new Promise(ok => setTimeout(ok, 600));
+      await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk });
+      return (await a.run(`Watashiwa.world.position().x + 0`)) - x0;
+    };
+    assert.ok(await side('KeyA', 'a', 65) < -0.5, 'A walks left');
+    assert.ok(await side('KeyD', 'd', 68) > 0.5, 'D walks right');
     await a.shot('watashiwa-world');
     await a.run(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === 'village' && e.mode === 'read'); e.x = p.x + 0.6; e.z = p.z; })()`);
     await a.until(`Watashiwa.met`, 'an enemy met');
@@ -615,6 +625,22 @@ try {
     })()`);
     assert.deepEqual(faces.missing, []); assert.equal(faces.drawn, true);
     assert.ok(faces.heads >= 6 && faces.hair >= 6, JSON.stringify(faces));
+    // Eyes, mouths and glasses are blocks on the head, each style its own, and are not also drawn flat on the face.
+    const parts = await a.run(`(() => {
+      const look = (face, name) => { const head = Models.make('person', { face: Face.sanitize(face) }).head, o = head.getObjectByName(name); if (!o) return 'none';
+        head.updateMatrixWorld(true);
+        const l = []; o.traverse(m => { if (m.isMesh) l.push(m.geometry.parameters.width.toFixed(3) + m.getWorldPosition(new THREE.Vector3()).toArray().map(n => n.toFixed(3)).join()); }); return l.join(';'); };
+      return {
+        eyes: new Set(Face.EYES.map(style => look({ eyes: { style } }, 'eyes'))).size,
+        mouths: new Set(Face.MOUTHS.map(style => look({ mouth: { style } }, 'mouth'))).size,
+        glasses: Face.GLASSES.map(glasses => look({ extras: { glasses } }, 'glasses')),
+        moved: look({ eyes: { y: 3, gap: 2 } }, 'eyes') !== look({}, 'eyes'),
+      };
+    })()`);
+    assert.equal(parts.eyes, 8, JSON.stringify(parts)); assert.equal(parts.mouths, 8, JSON.stringify(parts));
+    assert.equal(parts.glasses[0], 'none'); assert.equal(new Set(parts.glasses.slice(1)).size, 4, JSON.stringify(parts.glasses));
+    assert.equal(parts.moved, true, 'the eyes follow where the face puts them');
+    assert.equal(await a.run(`FaceTexture.LEAVE.join()`), 'eyes,mouth,glasses');
     // Everyone in a row, for the picture.
     await a.run(`(() => { const p = Watashiwa.world.position(); Watashiwa.world.gallery(${JSON.stringify(kinds)}, p); })()`);
     await new Promise(ok => setTimeout(ok, 600)); await a.shot('watashiwa-kinds');

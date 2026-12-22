@@ -55,3 +55,18 @@ test('the name never reaches the drawing, and text is escaped', () => {
   assert.ok(!text.includes('script'));
   assert.equal(F.toSVG(['text', { title: '"<&>' }]), '<text title="&quot;&lt;&amp;&gt;"/>');
 });
+
+test('draw can leave out the eyes, mouth and glasses, for a face that models them some other way', () => {
+  const face = F.sanitize({ eyes: { color: 4 }, mouth: { color: 3 }, extras: { glasses: 'round', glassesColor: 4 } });
+  const all = F.toSVG(F.draw(face)), some = F.toSVG(F.draw(face, { leave: ['eyes', 'mouth', 'glasses'] }));
+  for (const c of [F.EYE_COLORS[4], F.LIP_COLORS[3], F.GLASS_COLORS[4]]) {
+    assert.ok(all.includes(c), `${c} is drawn`); assert.ok(!some.includes(c), `${c} is left out`);
+  }
+  assert.ok(some.includes(F.SKIN[face.face.skin]), 'the rest of the face is still there');
+  assert.equal(F.toSVG(F.draw(face, {})), all);
+});
+
+test('layout gives where the eyes and mouth sit, the same numbers draw uses', () => {
+  const l = F.layout({ eyes: { y: 2, gap: -1, size: 1, tilt: 2 }, mouth: { y: -1, size: 2 } });
+  assert.deepEqual(l, { eyeY: 100, gap: 37, eyeSize: 1.1, eyeTilt: 10, mouthY: 140, mouthSize: 1.2 });
+});
