@@ -31,6 +31,12 @@
       return { ...b, ...a, facts, stats, ...(a.words || b.words ? { words } : {}), history: byTime(a.history, b.history) };
     },
   };
+  // Watashiwa: the most beaten in each area from either device; where you stood and the settings from the later copy.
+  MERGE['watashiwa.v1'] = (a, b) => {
+    const beaten = {}, later = (b.updated || 0) > (a.updated || 0) ? b : a;
+    for (const k of keysOf(a.beaten, b.beaten)) beaten[k] = Math.max(Number(object(a.beaten)[k]) || 0, Number(object(b.beaten)[k]) || 0);
+    return { ...a, ...later, beaten };
+  };
   // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), keeps the same shape.
   MERGE['kana-trainer.tr.v1'] = MERGE['kana-trainer.v1'];
   /** mine wins where the two cannot be joined, such as settings. */

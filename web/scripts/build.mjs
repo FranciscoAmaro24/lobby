@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
+import { buildSync } from 'esbuild';
 import { APPS, KEYS } from '../src/apps.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist');
@@ -13,6 +14,9 @@ const replaceOnce = (text, from, to, what) => {
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist);
 cpSync(join(root, 'pages'), dist, { recursive: true });
+// Three.js, for Watashiwa's 3D world, as one plain script that sets window.THREE: pages load only plain scripts, from this site.
+buildSync({ stdin: { contents: "export * from 'three';", resolveDir: root }, bundle: true, format: 'iife', globalName: 'THREE',
+  minify: true, legalComments: 'eof', outfile: join(dist, 'vendor/three.js'), logLevel: 'warning' });
 const items = APPS.map(a => `    <li><a href="/${a.id}/"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true">${a.icon}</svg><div>${a.name}<span>${a.summary}</span></div></a></li>`).join('\n');
 const home = join(dist, 'index.html');
 writeFileSync(home, replaceOnce(readFileSync(home, 'utf8'), '<!--APPS-->', items, 'index.html'));

@@ -89,6 +89,9 @@ and notes from the Mac lobby". The Mac lobby and the site do not sync after that
 
 Add it to `src/apps.js`. If it keeps progress in `localStorage`, list the keys there and add a rule to `pages/merge.js`.
 For a larp meter, give it a `score` there and a rule in `src/larp.js`.
+Two apps may keep the same key: Watashiwa writes Kana's `kana-trainer.v1`, so its duels count as Kana practice.
+Pages load only plain scripts from this site. A library from npm is bundled into one by `scripts/build.mjs`, as Three.js
+is into `/vendor/three.js` for Watashiwa.
 
 ## On a phone
 

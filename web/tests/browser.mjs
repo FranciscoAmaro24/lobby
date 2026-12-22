@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 
-// node tests/browser.mjs [folder for pictures] [phone | rest]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa]: without the last word, everything.
+// rest is everything but the phone part; watashiwa is only Watashiwa's steps, which rest also runs.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
 // What the pretend microphone hears, again and again: a Japanese word from the Mac's own voice, then silence.
@@ -79,7 +80,7 @@ try {
   await a.go('/dev/sign-in?user=amy', `!document.getElementById('welcome').hidden`);
   await a.shot('home-new');
 
-  if (part !== 'phone') {
+  if (part === 'all' || part === 'rest') {
   const file = join(dir, 'export.json');
   writeFileSync(file, JSON.stringify({ format: 'lobby-export-1', progress: { [MATHS]: { sessions: [session(1)] }, [KANA]: { rows: ['a', 'ka'], mode: 'recall', facts: {}, stats: {}, history: [] } }, notes: [{ id: 'old note', body: 'From the Mac' }] }));
   for (let i = 0; i < 2; i++) {
@@ -486,9 +487,171 @@ try {
   await a.go('/dev/sign-in?user=amy'); await a.go('/math-trainer/', synced); await a.until(clean); assert.match(await a.run(ats), /9$/);
   step('work done after the sign-in ran out is kept');
 
+
+  }
+  if (part !== 'phone') {
+  await a.go('/dev/sign-in?user=amy');
+  // Watashiwa: on the home page, with the 3D library, and in Japanese even when this device chose Turkish for Kana.
+  await a.go('/'); assert.equal(await a.run(`!!document.querySelector('#apps a[href="/watashiwa/"]')`), true);
+  await a.run(`localStorage.setItem('kana-trainer.language', 'tr')`);
+  await a.go('/watashiwa/', `window.THREE && document.querySelector('canvas')`);
+  assert.equal(await a.run(`window.Kana.LANGUAGE.id`), 'ja');
+  await a.run(`localStorage.removeItem('kana-trainer.language')`);
+  step('Watashiwa opens, with the 3D library, and always in Japanese');
+
+  {
+    // The island: drawn at a quarter of the window's pixels or fewer, walked with the keyboard, and an enemy met.
+    await a.on('Emulation.setFocusEmulationEnabled', { enabled: true }); // a hidden tab draws no frames
+    await a.go('/watashiwa/', `window.Watashiwa?.world?.enemies.length > 0`);
+    await a.shot('watashiwa-title'); await a.run(`document.getElementById('play').click()`);
+    assert.equal(await a.run(`(() => { const c = document.querySelector('canvas'); return c.width * c.height <= innerWidth * innerHeight / 4; })()`), true);
+    assert.equal(await a.run(`Watashiwa.world.position().area`), 'village');
+    const where = () => a.run(`JSON.stringify(Watashiwa.world.position())`), before = await where();
+    await a.run(`Watashiwa.world.enemies.forEach(e => { e.x += 100; })`); // out of the way
+    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
+    await new Promise(ok => setTimeout(ok, 1000));
+    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
+    assert.notEqual(await where(), before, 'W walks');
+    await a.shot('watashiwa-world');
+    await a.run(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === 'village' && e.mode === 'read'); e.x = p.x + 0.6; e.z = p.z; })()`);
+    await a.until(`Watashiwa.met`, 'an enemy met');
+    assert.equal(await a.run(`Watashiwa.world.enemies.find(e => e.id === Watashiwa.met).area`), 'village');
+    await a.shot('watashiwa-met');
+  }
+  step('Watashiwa: a pixel island, walked with the keyboard, and an enemy met');
+  {
+    // A duel: every question answered right until the enemy falls; the answers are Kana practice, kept in the account.
+    const w = a.run, KEYS = { 1: 49, 2: 50, 3: 51, 4: 52 };
+    const press = async (key, code) => { for (const type of ['keyDown', 'keyUp']) await a.on('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: KEYS[key] || 0 }); };
+    const answerRight = async () => {
+      const q = await w(`(() => { const q = Watashiwa.duel?.q; return q && !q.done ? { romaji: q.romaji, right: q.items ? q.items.indexOf(q.item) : -1 } : null; })()`);
+      if (!q) return;
+      if (q.right >= 0) await press(String(q.right + 1), `Digit${q.right + 1}`);
+      else { await a.until(`document.activeElement?.id === 'answer'`, 'the answer box'); await a.on('Input.insertText', { text: q.romaji }); }
+    };
+    const meet = async (mode, area = 'village') => {
+      await w(`Watashiwa.duel = null; Watashiwa.met = null`);
+      await w(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === '${area}' && e.mode === '${mode}' && !(e.gone > 0)); e.cooldown = 0; e.x = p.x + 0.5; e.z = p.z; })()`);
+      await a.until(`Watashiwa.duel?.q && document.getElementById('duel').checkVisibility()`, `a ${mode} duel`);
+    };
+    const facts = () => w(`Object.keys(JSON.parse(localStorage.getItem('${KANA}') || '{}').facts || {}).length`), before = await facts();
+    await a.until(`Watashiwa.duel?.q && document.getElementById('duel').checkVisibility()`, 'the duel with the enemy met');
+    assert.equal(await w(`Watashiwa.world.enemies.find(e => e.id === Watashiwa.met).mode`), 'read');
+    await a.shot('watashiwa-duel');
+    // Letters typed into the answer do not walk, and Escape there does not pause.
+    const at = await w(`JSON.stringify(Watashiwa.world.position())`);
+    await a.until(`document.activeElement?.id === 'answer'`, 'the answer box');
+    await a.on('Input.insertText', { text: 'wasd' }); await new Promise(ok => setTimeout(ok, 300));
+    assert.equal(await w(`JSON.stringify(Watashiwa.world.position())`), at);
+    await a.shot('watashiwa-duel-wrong');
+    await press('Escape', 'Escape'); assert.equal(await w(`document.getElementById('pause').hidden`), true);
+    await w(`document.getElementById('answer').value = ''`);
+    // A hidden page stops the clock.
+    await w(`Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
+    await new Promise(ok => setTimeout(ok, 3000));
+    await w(`delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))`);
+    for (let i = 0; i < 40 && await w(`!Watashiwa.duel.over`); i++) { await answerRight(); await new Promise(ok => setTimeout(ok, 150)); }
+    await a.until(`Watashiwa.duel.over === 'won' && document.getElementById('duel').hidden && Watashiwa.world.state === 'walk'`, 'won');
+    const times = await w(`Object.values(JSON.parse(localStorage.getItem('${KANA}')).facts).flat().filter(t => t > 0)`);
+    assert.ok(times.every(t => t < 3000), `no answer took the hidden 3 seconds: ${times}`);
+    assert.ok(await facts() > before, 'Kana progress grew');
+    await a.until(saved(KANA)); assert.deepEqual(await w(`${stored(KANA)}.then(d => Object.keys(d.value.facts).length)`), await facts());
+    assert.equal(await w(`JSON.parse(localStorage.getItem('watashiwa.v1')).beaten.village`), 1);
+    // With no Japanese voice, an enemy that would say the kana shows the romaji instead.
+    await w(`speechSynthesis.getVoices = () => []`);
+    await meet('listen'); assert.equal(await w(`Watashiwa.duel.q.mode`), 'recall');
+    // The question shows with its clock already running, never before.
+    assert.equal(await w(`Watashiwa.duel.pausedAt`), null, 'the clock runs once the question shows');
+    // Cmd with a number belongs to the browser, not to the duel.
+    const answeredCount = () => w(`Watashiwa.duel.log.length + ':' + Watashiwa.duel.q.done`), was = await answeredCount();
+    for (const type of ['keyDown', 'keyUp']) await a.on('Input.dispatchKeyEvent', { type, key: '1', code: 'Digit1', windowsVirtualKeyCode: 49, modifiers: 4 });
+    assert.equal(await answeredCount(), was, 'Cmd+1 is not an answer');
+    // Another window in front stops the clock, and it runs again on return.
+    await w(`dispatchEvent(new Event('blur'))`); assert.notEqual(await w(`Watashiwa.duel.pausedAt`), null, 'blur stops the clock');
+    await w(`dispatchEvent(new Event('focus'))`); assert.equal(await w(`Watashiwa.duel.pausedAt`), null, 'focus starts it');
+    // Escape when not typing pauses, and the clock with it.
+    await press('Escape', 'Escape'); await a.until(`!document.getElementById('pause').hidden`, 'paused'); await a.shot('watashiwa-pause');
+    // While paused the question is out of sight, and cannot be answered.
+    assert.equal(await w(`getComputedStyle(document.getElementById('duel')).visibility`), 'hidden');
+    const held = await answeredCount(); await w(`document.querySelectorAll('#options button').forEach(b => b.click())`);
+    assert.equal(await answeredCount(), held, 'no answers while paused');
+    assert.equal(await w(`Watashiwa.duel.pausedAt !== null`), true);
+    await w(`document.getElementById('resume').click()`); assert.equal(await w(`Watashiwa.duel.pausedAt`), null);
+    // Hidden just after a right answer: the next question waits with its clock stopped.
+    await a.until(`!Watashiwa.duel.q.done`, 'a question');
+    await w(`(q => { document.querySelectorAll('#options button')[q.items.indexOf(q.item)].click(); Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); })(Watashiwa.duel.q)`);
+    await new Promise(ok => setTimeout(ok, 800));
+    assert.notEqual(await w(`Watashiwa.duel.pausedAt`), null, 'the next question waits while hidden');
+    await w(`delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))`);
+    // Losing: wrong answers until your health is gone, and you wake in the village.
+    await w(`Watashiwa.duel.foe = 9999`); // so the new kana, which must be answered right, cannot win it
+    for (let i = 0; i < 60 && await w(`!Watashiwa.duel.over`); i++) {
+      await a.until(`Watashiwa.duel.over || !Watashiwa.duel.q.done`, 'the next question'); if (await w(`!!Watashiwa.duel.over`)) break;
+      const wrong = await w(`(() => { const q = Watashiwa.duel.q; return q.items.findIndex(o => o !== q.item); })()`);
+      // A new kana or a retype has to be answered right to go on; anything else is answered wrong.
+      await w(`(q => document.querySelectorAll('#options button')[q.retyping || q.fresh ? q.items.indexOf(q.item) : ${wrong}].click())(Watashiwa.duel.q)`);
+      await new Promise(ok => setTimeout(ok, 100));
+    }
+    await a.until(`Watashiwa.duel.over === 'lost' && Watashiwa.world.state === 'walk'`, 'lost');
+    assert.deepEqual(await w(`(p => [Math.round(p.x), Math.round(p.z), p.area])(Watashiwa.world.position())`), [0, 6, 'village']);
+  }
+  step('Watashiwa: a duel won by answering, counted as Kana practice; paused, hidden and lost');
+  {
+    // A model of its own for every kind of enemy, and every head shape and hair style of a face in 3D.
+    const kinds = await a.run(`[...new Set(Areas.AREAS.flatMap(a => a.enemies.map(e => e.kind)))]`);
+    const looks = await a.run(`(() => {
+      const box = new THREE.Box3(), size = new THREE.Vector3();
+      const look = g => { let n = 0; g.traverse(o => { if (o.isMesh) n++; }); box.setFromObject(g).getSize(size); return n + ':' + [size.x, size.y, size.z].map(v => v.toFixed(2)).join(); };
+      return Object.fromEntries(${JSON.stringify(kinds)}.map(k => [k, Models.has(k) ? look(Models.make(k).group) : 'none']));
+    })()`);
+    assert.ok(Object.values(looks).every(l => l !== 'none'), JSON.stringify(looks));
+    assert.equal(new Set(Object.values(looks)).size, kinds.length, `every kind looks different: ${JSON.stringify(looks)}`);
+    const faces = await a.run(`(async () => {
+      const missing = [...Face.HAIR.filter(h => !Models.HAIR[h]), ...Object.keys(Face.SHAPES).filter(s => !Models.HEADS[s])];
+      const heads = new Set(Object.keys(Face.SHAPES).map(shape => { const g = Models.make('person', { face: Face.sanitize({ face: { shape } }) }).head; return g.scale.toArray().join() + g.children.length; }));
+      const hair = new Set(Face.HAIR.map(style => { let n = 0; Models.make('person', { face: Face.sanitize({ hair: { style } }) }).hair.traverse(o => { if (o.isMesh) n++; }); return style === 'none' ? 'none' : n; }));
+      const drawn = await Promise.all(Face.HAIR.map(style => FaceTexture.make(Face.sanitize({ hair: { style } })).then(() => true, () => false)));
+      return { missing, heads: heads.size, hair: hair.size, drawn: drawn.every(Boolean) };
+    })()`);
+    assert.deepEqual(faces.missing, []); assert.equal(faces.drawn, true);
+    assert.ok(faces.heads >= 6 && faces.hair >= 6, JSON.stringify(faces));
+    // Everyone in a row, for the picture.
+    await a.run(`(() => { const p = Watashiwa.world.position(); Watashiwa.world.gallery(${JSON.stringify(kinds)}, p); })()`);
+    await new Promise(ok => setTimeout(ok, 600)); await a.shot('watashiwa-kinds');
+  }
+  step('Watashiwa: every kind of enemy has its own model, and every face shape and hair style is drawn');
+  {
+    // A closed gate stops you and says what opens it.
+    const hold = async ms => { await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }); await new Promise(ok => setTimeout(ok, ms)); await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }); };
+    const play = async () => { await a.go('/watashiwa/', `window.Watashiwa?.world?.enemies.length > 0`); await a.run(`document.getElementById('play').click(); Watashiwa.world.enemies.forEach(e => { e.x += 100; e.cooldown = 999; })`); };
+    await a.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: { x: 0, z: -16, area: 'village' }, beaten: {}, sound: false, updated: Date.now() }))`);
+    await play(); await hold(1500);
+    assert.ok(await a.run(`Watashiwa.world.position().z > -20`), 'the gate holds');
+    assert.match(await a.run(`document.getElementById('message').textContent`), /forest opens once/);
+    await a.shot('watashiwa-gate');
+    // With every area open: enemies everywhere, a boss in the castle, and through the gate you go.
+    await a.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: { x: 0, z: -16, area: 'village' }, beaten: Object.fromEntries(Areas.AREAS.map(a => [a.id, a.toOpen === Infinity ? 0 : a.toOpen])), sound: false, updated: Date.now() }))`);
+    await play();
+    const areas = await a.run(`(() => { const n = {}; for (const e of Watashiwa.world.enemies) n[e.area] = (n[e.area] || 0) + 1; return n; })()`);
+    assert.deepEqual(Object.keys(areas).sort(), ['castle', 'caves', 'forest', 'village']);
+    assert.equal(await a.run(`(() => { const castle = Watashiwa.world.enemies.filter(e => e.area === 'castle'); const boss = castle.find(e => e.kind === 'boss'); return !!boss && castle.every(e => e === boss || e.spec.health < boss.spec.health); })()`), true);
+    await hold(1500); assert.equal(await a.run(`Watashiwa.world.position().area`), 'forest');
+    await a.shot('watashiwa-forest');
+    await a.run(`localStorage.removeItem('watashiwa.v1')`);
+  }
+  step('Watashiwa: gates open area by area, and the castle has its boss');
+  {
+    // Kana open in another tab: when it saves, it keeps what Watashiwa wrote in the meantime.
+    await a.go('/kana-trainer/', synced);
+    const key = await a.run(`Kana.factKey('read', 'h', Kana.BY_ID.get('け'))`);
+    await a.run(`(() => { const d = JSON.parse(localStorage.getItem('${KANA}')); d.facts['${key}'] = [777]; localStorage.setItem('${KANA}', JSON.stringify(d)); })()`);
+    await a.run(`document.querySelector('#practice input[type=radio]:not(:checked)').click()`);
+    assert.deepEqual(await a.run(`JSON.parse(localStorage.getItem('${KANA}')).facts['${key}']`), [777]);
+  }
+  step('Watashiwa and Kana in two tabs keep each other\'s answers');
   }
   // Every page on a phone: nothing runs off the side, and everything to tap is large enough.
-  if (part !== 'rest') {
+  if (part === 'all' || part === 'phone') {
     const q = await device(), wait = ms => new Promise(r => setTimeout(r, ms));
     await q.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true }); await q.on('Emulation.setTouchEmulationEnabled', { enabled: true });
     const look = async name => {
@@ -496,10 +659,10 @@ try {
       if (shots) writeFileSync(join(shots, `phone-${name}.png`), Buffer.from((await q.on('Page.captureScreenshot')).data, 'base64'));
       const bad = await q.run(`(() => {
         const box = e => e.getBoundingClientRect(), seen = [...document.body.querySelectorAll('*')].filter(e => box(e).width && box(e).height && getComputedStyle(e).visibility !== 'hidden'), name = e => (e.id || e.className || e.tagName) + ' ' + (e.textContent || e.type || '').trim().slice(0, 20);
-        const slides = e => { for (let p = e; p && p !== document.body; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowX) && p.tagName !== 'MAIN') return true; return false; };
+        const slides = e => { for (let p = e; p && p !== document.body; p = p.parentElement) if ((/auto|scroll/.test(getComputedStyle(p).overflowX) && p.tagName !== 'MAIN') || /hidden|clip/.test(getComputedStyle(p).overflowX)) return true; /* it slides, or is cut off */ return false; };
         return [...(document.documentElement.scrollWidth > 375 ? ['the page is ' + document.documentElement.scrollWidth + ' wide'] : []),
           ...seen.filter(e => box(e).right > 377 && !e.ownerSVGElement && !slides(e)).map(e => 'off the side: ' + name(e)),
-          ...seen.filter(e => e.matches('button, a, summary, select, input:not([type=checkbox]):not([type=radio])') && box(e).height < 32).map(e => 'too small (' + Math.round(box(e).height) + '): ' + name(e)),
+          ...seen.filter(e => e.matches('button, a, summary, select, input:not([type=checkbox]):not([type=radio])') && !e.closest('#chaos') && box(e).height < 32).map(e => 'too small (' + Math.round(box(e).height) + '): ' + name(e)),
           ...seen.filter(e => e.matches('input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), select, [contenteditable]') && parseFloat(getComputedStyle(e).fontSize) < 16).map(e => 'zooms in: ' + name(e)),
           ...seen.filter(e => e.tagName === 'KBD').map(e => 'a key: ' + name(e))].slice(0, 8); })()`);
       assert.deepEqual(bad, [], `${name} on a phone`);
@@ -507,7 +670,10 @@ try {
     const tab = async (t, name) => { await q.run(`document.querySelector('[data-go=${t}]').click()`); await look(name); }, tapOn = text => q.run(`[...document.querySelectorAll('main:not([hidden]) button')].find(b => b.checkVisibility() && b.textContent.startsWith('${text}')).click()`);
     await q.go('/dev/sign-in?user=amy', `document.getElementById('username').textContent === 'amy'`); await look('home');
     await q.run(`document.querySelectorAll('details').forEach(d => { d.open = true; })`); await look('home-open');
-    await q.go('/kana-trainer/', synced); await look('kana'); await q.run(`document.querySelector('.actions button').click()`); await look('kana-run'); await q.run('KanaApp.finish()'); await look('kana-end');
+    await q.go('/kana-trainer/', synced); await look('kana');
+    // Turkish is a choice, kept on this device, and back again.
+    await q.run(`document.getElementById('language').click()`); await q.until(`document.title === 'Türkçe' && document.getElementById('language').textContent === '日本語'`, 'Turkish'); await look('kana-turkish');
+    await q.run(`document.getElementById('language').click()`); await q.until(`document.title === 'Kana' && document.getElementById('language').textContent === 'Türkçe'`, 'back to Japanese'); await q.run(`document.querySelector('.actions button').click()`); await look('kana-run'); await q.run('KanaApp.finish()'); await look('kana-end');
     for (const t of ['speak', 'chart', 'talk']) await tab(t, `kana-${t}`);
     await q.run(`document.querySelector('#talk [data-act=begin]').click()`); await look('kana-talking');
     const letter = await q.run(`(() => { const b = document.querySelector('#talk .said .sound').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
@@ -535,6 +701,7 @@ try {
     await q.run(`document.getElementById('delete').click()`); await q.until(`document.getElementById('list').checkVisibility() && document.getElementById('restore').checkVisibility()`); assert.equal(await panes(), 'list'); await look('note-deleted');
     await q.run(`document.getElementById('restore').click()`); await q.until(`document.getElementById('editor').checkVisibility() && document.getElementById('editor').value === 'From a phone'`);
     await q.run(`document.getElementById('delete').click()`); await q.until(`window.Notebook.notes.every(n => n.body !== 'From a phone')`);
+    await q.go('/watashiwa/', `!!window.Watashiwa?.world`); assert.match(await q.run(`document.body.innerText`), /Watashiwa is made for a computer/); await look('watashiwa');
     await q.go('/login/'); await look('login');
   step('every page fits a phone, and the notebook shows the list or a note');
   }

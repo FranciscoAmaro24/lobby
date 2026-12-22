@@ -9,6 +9,10 @@
     "deploy": "npm test && npx wrangler deploy"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.23.0"
+    "@anthropic-ai/sdk": "^1.23.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

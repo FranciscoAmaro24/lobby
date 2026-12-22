@@ -1,0 +1,90 @@
+/* Watashiwa's controls: the keyboard, any game controller the browser sees (a Joy-Con, for one), and a joystick on the
+   screen dragged with the mouse or a finger. combine() has no page in it, so node tests it; attach() listens on the page.
+   move.y is forward and move.x to the right, each from -1 to 1, and never longer than 1 together. */
+(root => {
+  const DEAD = 0.15, BUTTONS = 4;
+  const clamp = (n, lo = -1, hi = 1) => Math.min(hi, Math.max(lo, n));
+  const num = v => Number.isFinite(v) ? clamp(v) : 0;
+  const dead = v => Math.abs(v) < DEAD ? 0 : Math.sign(v) * (Math.abs(v) - DEAD) / (1 - DEAD);
+  function deadStick(x, y) {
+    const l = Math.hypot(x, y);
+    if (l < DEAD) return { x: 0, y: 0 };
+    const k = Math.min(1, (l - DEAD) / (1 - DEAD)) / l;
+    return { x: x * k, y: y * k };
+  }
+  const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  const WALKING = new Set([...Object.keys(KEYS), 'KeyQ', 'KeyE']);
+
+  /** keys: the codes held; pads: from navigator.getGamepads(); stick: the on-screen one; before: the last result. */
+  function combine({ keys, pads, stick }, before = null) {
+    let x = 0, y = 0, turn = 0;
+    for (const k of keys || []) if (KEYS[k]) { x += KEYS[k][0]; y += KEYS[k][1]; }
+    const l = Math.hypot(x, y); if (l) { x /= l; y /= l; }
+    if ((keys || new Set()).has('KeyQ')) turn -= 1;
+    if ((keys || new Set()).has('KeyE')) turn += 1;
+    const pressed = Array(BUTTONS).fill(false);
+    for (const p of pads || []) {
+      if (!p || !p.axes) continue;
+      const s = deadStick(num(p.axes[0]), -num(p.axes[1])); // pushed up is forward
+      x += s.x; y += s.y;
+      turn += dead(num(p.axes[2]));
+      for (let i = 0; i < BUTTONS; i++) if (p.buttons?.[i]?.pressed) pressed[i] = true;
+    }
+    if (stick) { x += num(stick.x); y += num(stick.y); }
+    const total = Math.hypot(x, y); if (total > 1) { x /= total; y /= total; }
+    const choose = pressed.findIndex((p, i) => p && !before?.pressed?.[i]);
+    return { move: { x: x + 0, y: y + 0 }, turn: clamp(turn) + 0, choose: choose < 0 ? null : choose, pressed };
+  }
+
+  /**
+   * Listens on the page. typing(): true while an answer is being typed, so its letters do not walk.
+   * read() gives combine()'s result and look, how far the mouse or a finger dragged sideways since the last read.
+   */
+  function attach(element, { typing = () => false } = {}) {
+    const held = new Set(), doc = element.ownerDocument, win = doc.defaultView;
+    let before = null, look = 0, stick = null, dragging = null;
+    const down = e => { if (!typing() && WALKING.has(e.code) && !e.metaKey && !e.ctrlKey) { held.add(e.code); e.preventDefault(); } };
+    const up = e => held.delete(e.code);
+    const clear = () => held.clear();
+    // The joystick: a square in the bottom left; dragging from its middle walks, up to its edge.
+    const pad = doc.createElement('div'), knob = doc.createElement('div');
+    pad.className = 'joystick'; knob.className = 'knob'; pad.append(knob); pad.setAttribute('aria-hidden', 'true');
+    element.append(pad);
+    const place = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
+    pad.addEventListener('pointerdown', e => {
+      pad.setPointerCapture(e.pointerId); dragging = 'stick'; e.preventDefault();
+      const move = ev => {
+        const r = pad.getBoundingClientRect(), half = r.width / 2;
+        const dx = clamp(ev.clientX - r.left - half, -half, half), dy = clamp(ev.clientY - r.top - half, -half, half);
+        stick = { x: dx / half, y: -dy / half }; place(dx, dy);
+      };
+      move(e);
+      const stop = () => { stick = null; dragging = null; place(0, 0); pad.removeEventListener('pointermove', move); };
+      pad.addEventListener('pointermove', move); pad.addEventListener('pointerup', stop, { once: true }); pad.addEventListener('pointercancel', stop, { once: true });
+    });
+    // Dragging anywhere else turns the camera.
+    let lastX = null;
+    const turnDown = e => { if (e.target === element || e.target.tagName === 'CANVAS') { lastX = e.clientX; dragging = 'look'; } };
+    const turnMove = e => { if (dragging === 'look' && lastX !== null) { look += e.clientX - lastX; lastX = e.clientX; } };
+    const turnUp = () => { if (dragging === 'look') dragging = null; lastX = null; };
+    win.addEventListener('keydown', down); win.addEventListener('keyup', up); win.addEventListener('blur', clear);
+    element.addEventListener('pointerdown', turnDown); win.addEventListener('pointermove', turnMove); win.addEventListener('pointerup', turnUp);
+    return {
+      read() {
+        if (typing()) held.clear();
+        const pads = win.navigator.getGamepads ? [...win.navigator.getGamepads()] : [];
+        const r = before = { ...combine({ keys: held, pads, stick }, before), look };
+        look = 0;
+        return r;
+      },
+      detach() {
+        win.removeEventListener('keydown', down); win.removeEventListener('keyup', up); win.removeEventListener('blur', clear);
+        element.removeEventListener('pointerdown', turnDown); win.removeEventListener('pointermove', turnMove); win.removeEventListener('pointerup', turnUp);
+        pad.remove();
+      },
+    };
+  }
+  const api = { DEAD, combine, attach };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Input = api;
+})(typeof window !== 'undefined' ? window : globalThis);

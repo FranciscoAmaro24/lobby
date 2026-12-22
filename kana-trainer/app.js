@@ -55,6 +55,12 @@
   const state = load();
   let saveFailed = false;
   function save() {
+    // Another tab (Watashiwa's duels, or Kana itself) may have saved answers since: join them in, each kana keeping its
+    // latest practice, as two devices are joined (merge.js). Settings stay this page's own.
+    if (window.LobbyMerge && localStorage.getItem(KEY)) {
+      const joined = window.LobbyMerge.merge(KEY, state, load());
+      for (const k of ['facts', 'stats', 'words', 'history']) if (joined[k]) state[k] = joined[k];
+    }
     state.history = state.history.slice(-2000);
     try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
   }

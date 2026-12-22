@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watashiwa</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world" aria-label="The island"></canvas>
+<p id="message" class="message" role="status" hidden></p>
+<section id="title" class="panel">
+  <h1>Watashiwa</h1>
+  <p>Walk the island and duel what lives there. Every attack is an answer in Japanese, and every answer counts in Kana.</p>
+  <ul class="how">
+    <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows walk; <kbd>Q</kbd> <kbd>E</kbd> or dragging turn. A controller or the stick on the screen work too.</li>
+    <li>Walk into an enemy to duel. Its sign says how it asks: <b class="mark read">あ</b> type the sound, <b class="mark recall">a</b> choose the kana, <b class="mark listen">♪</b> listen and choose, <b class="mark word">語</b> type the word.</li>
+    <li>Quick right answers hit harder. Wrong or too slow, and it hits you. <kbd>Esc</kbd> pauses.</li>
+    <li>Beat enough in an area and the gate to the next one opens: village, forest, caves, castle.</li>
+  </ul>
+  <button type="button" id="play" class="primary">Play</button>
+</section>
+<section id="phone" class="panel">
+  <h1>Watashiwa is made for a computer</h1>
+  <p>It is played with a keyboard, or a controller. Open kiko-lobby.dev on a computer to play; your Kana progress is the same there.</p>
+  <a href="/">Back to the lobby</a>
+</section>
+<section id="pause" class="panel" hidden>
+  <h2>Paused</h2>
+  <p id="progress"></p>
+  <button type="button" id="resume" class="primary">Resume</button>
+  <button type="button" id="sound"></button>
+  <a href="/">Back to the lobby</a>
+</section>
+<section id="duel" class="duel" hidden></section>
+<script src="/vendor/three.js"></script>
+<script src="/faces/face.js"></script>
+<script src="/kana-trainer/kana.js"></script>
+<script src="/kana-trainer/words.js"></script>
+<script src="areas.js"></script>
+<script src="save.js"></script>
+<script src="input.js"></script>
+<script src="faces.js"></script>
+<script src="models.js"></script>
+<script src="world.js"></script>
+<script src="duel.js"></script>
+<script src="ui.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

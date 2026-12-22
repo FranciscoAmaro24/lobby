@@ -24,6 +24,16 @@ async function member(env, username, options) {
   return call;
 }
 
+test('the 3D library is built into the site, as one plain script, for people signed in', async () => {
+  const { readFileSync } = await import('node:fs'), vm = await import('node:vm');
+  const code = readFileSync(new URL('../dist/vendor/three.js', import.meta.url), 'utf8'), page = { window: {} };
+  vm.runInNewContext(code, page);
+  assert.equal(typeof page.THREE.WebGLRenderer, 'function');
+  const env = environment();
+  assert.equal((await client(env)('GET', '/vendor/three.js')).status, 302);
+  assert.equal((await (await member(env, 'amy'))('GET', '/vendor/three.js')).status, 200);
+});
+
 test('without a session: only the sign-in page', async () => {
   const env = environment(), call = client(env);
   for (const p of ['/login/', '/login/login.js', '/password.js', '/home.css', '/faces/face.js']) assert.equal((await call('GET', p)).status, 200, p);

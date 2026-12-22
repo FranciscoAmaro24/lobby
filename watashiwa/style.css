@@ -1,0 +1,47 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #8ec5e8; font: 16px/1.4 system-ui, sans-serif; color: #1d1d22; }
+#world { display: block; position: fixed; inset: 0; width: 100vw; height: 100vh; image-rendering: pixelated; touch-action: none; }
+.message { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); margin: 0; padding: 8px 14px; background: rgba(20, 20, 28, 0.85); color: #fff; max-width: 80vw; }
+.joystick { position: fixed; left: 24px; bottom: 24px; width: 112px; height: 112px; border: 2px solid rgba(255, 255, 255, 0.7); background: rgba(20, 20, 28, 0.25); touch-action: none; }
+.joystick .knob { position: absolute; left: 36px; top: 36px; width: 40px; height: 40px; background: rgba(255, 255, 255, 0.8); pointer-events: none; }
+kbd { font: 12px ui-monospace, monospace; padding: 1px 5px; border: 1px solid #888; background: #f4f4f4; color: #222; }
+.panel { box-sizing: border-box; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 90vw); padding: 20px 24px; background: #fbfaf6; border: 3px solid #1d1d22; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35); }
+.panel h1, .panel h2 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+.panel .how { padding-left: 18px; margin: 12px 0 16px; }
+.panel .how li { margin: 6px 0; }
+.panel button, .panel a { font: inherit; padding: 8px 16px; margin: 4px 8px 0 0; border: 2px solid #1d1d22; background: #fff; color: #1d1d22; cursor: pointer; text-decoration: none; display: inline-block; }
+.panel .primary { background: #1d1d22; color: #fff; }
+.duel { box-sizing: border-box; position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(620px, 94vw); padding: 14px 18px; background: rgba(251, 250, 246, 0.95); border: 3px solid #1d1d22; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35); }
+.duel .bars { display: flex; gap: 16px; }
+.duel .health { flex: 1; display: flex; flex-direction: column; font-size: 13px; }
+.duel .track { height: 10px; border: 2px solid #1d1d22; background: #ddd; }
+.duel .track span { display: block; height: 100%; width: 100%; transition: width 0.25s; }
+.duel .mine .track span { background: #3b6fd1; }
+.duel .theirs .track span { background: #c8323f; }
+.duel .timer { height: 4px; margin: 10px 0 4px; background: #e4e1d8; }
+.duel .timer span { display: block; height: 100%; background: #d9a400; }
+.duel .how { margin: 4px 0; font-size: 13px; color: #555; }
+.duel .big { margin: 0; font-size: 56px; line-height: 1.2; text-align: center; }
+.duel .big.romaji { font-size: 44px; font-family: ui-monospace, monospace; }
+.duel .prompt { min-height: 68px; display: flex; justify-content: center; align-items: center; }
+.duel .play { font: inherit; font-size: 18px; padding: 10px 18px; border: 2px solid #1d1d22; background: #fff; cursor: pointer; }
+.duel #answer { display: block; width: 100%; box-sizing: border-box; font: 24px ui-monospace, monospace; padding: 8px; border: 2px solid #1d1d22; text-align: center; }
+.duel #answer.wrong { border-color: #c8323f; background: #fff1f1; }
+.duel #options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.duel #options:empty { display: none; }
+.duel #options button { font-size: 30px; padding: 6px; border: 2px solid #1d1d22; background: #fff; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.duel #options button.new, .duel #options button.answer { background: #fff6c8; border-color: #b58a00; }
+.duel .feedback { min-height: 22px; margin: 8px 0 0; font-size: 15px; }
+.duel .feedback.right { color: #1f7a3a; } .duel .feedback.wrong { color: #b0232f; } .duel .feedback.new { color: #7a5c00; }
+.duel #answer[hidden] { display: none; }
+#pause { top: 30%; z-index: 2; }
+.mark { display: inline-block; min-width: 1.4em; text-align: center; border: 2px solid; background: #fff; font-weight: 700; }
+.mark.read { color: #e07a1f; } .mark.recall { color: #2f6fd1; } .mark.listen { color: #8a52c9; } .mark.word { color: #c8323f; }
+/* On a phone: a note instead of the game, for now. */
+#phone { display: none; }
+@media (pointer: coarse) and (max-width: 700px) {
+  #phone { display: block; }
+  #title, #duel, .joystick { display: none !important; }
+  .panel h1 { font-size: 20px; }
+  .panel a { min-height: 32px; box-sizing: border-box; }
+}
+body.paused #duel { visibility: hidden; }

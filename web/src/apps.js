@@ -11,5 +11,7 @@ export const APPS = [
     icon: '<path d="M5 5h22v22H5zM5 10h22M10 16h12M10 21h7"/>', keys: [] },
   { id: 'faces', source: '../faces/web', name: 'Faces', summary: 'Change your face and name',
     icon: '<circle cx="16" cy="16" r="11.5"/><path d="M12 12.5v1.5M20 12.5v1.5M10.5 19a6.5 6.5 0 0 0 11 0"/>', keys: [] },
+  { id: 'watashiwa', source: '../watashiwa', name: 'Watashiwa', summary: 'Walk a pixel island and duel in Japanese',
+    icon: '<path d="M16 4 27 10v12l-11 6-11-6V10zM5 10l11 6 11-6M16 16v12"/>', keys: ['watashiwa.v1', 'kana-trainer.v1'] },
 ];
-export const KEYS = APPS.flatMap(a => a.keys);
+export const KEYS = [...new Set(APPS.flatMap(a => a.keys))]; // two apps may keep the same key (Watashiwa writes Kana's)

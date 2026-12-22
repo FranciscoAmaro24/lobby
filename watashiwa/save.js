@@ -1,0 +1,21 @@
+/* What Watashiwa remembers, kept in the account as watashiwa.v1: where you stood, how many enemies you beat in each area,
+   and whether sounds are on. Anything odd in a saved copy is dropped. Kana progress is kept by Kana's own key. */
+(root => {
+  const inNode = typeof module !== 'undefined' && module.exports;
+  const Areas = inNode ? require('./areas.js') : root.Areas;
+  const blank = () => ({ at: null, beaten: {}, sound: true, updated: 0 });
+  const count = n => Number.isInteger(n) && n >= 0;
+  function load(text) {
+    let d; try { d = JSON.parse(text); } catch { return blank(); }
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return blank();
+    const s = blank(), at = d.at;
+    if (at && Number.isFinite(at.x) && Number.isFinite(at.z) && Areas.BY_ID.has(at.area)) s.at = { x: at.x, z: at.z, area: at.area };
+    if (d.beaten && typeof d.beaten === 'object') for (const [id, n] of Object.entries(d.beaten)) if (Areas.BY_ID.has(id) && count(n) && n > 0) s.beaten[id] = n;
+    if (typeof d.sound === 'boolean') s.sound = d.sound;
+    if (count(d.updated)) s.updated = d.updated;
+    return s;
+  }
+  const api = { blank, load };
+  if (inNode) module.exports = api;
+  else root.WatashiwaSave = api;
+})(typeof window !== 'undefined' ? window : globalThis);
