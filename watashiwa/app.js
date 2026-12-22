@@ -6,6 +6,7 @@
   const game = window.Watashiwa = { world: null, met: null, duel: null };
   const say = (text, ms = 3000) => { const m = $('message'); m.textContent = text; m.hidden = !text; clearTimeout(say.t); if (ms) say.t = setTimeout(() => { m.hidden = true; }, ms); };
   let save = WatashiwaSave.load(localStorage.getItem(SAVE));
+  Object.defineProperty(game, 'save', { get: () => save });
   const keep = () => { save.updated = Date.now(); try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch { /* full: kept for this visit */ } };
   // Another tab or device may change the save: use theirs when it arrives.
   addEventListener('storage', e => { if (e.key === SAVE) save = WatashiwaSave.load(e.newValue); });
@@ -64,12 +65,14 @@
     screen.close(); screen = null;
     const area = Areas.BY_ID.get(d.area.id);
     if (d.over === 'won') {
-      const opened = Areas.open(save);
+      const opened = Areas.open(save), had = Rides.open(save);
       save.beaten[area.id] = (save.beaten[area.id] || 0) + 1; keep();
       game.world.leave(true); UI.Sound.play('won');
       const now = Areas.open(save), added = now.find(id => !opened.includes(id));
-      say(added ? `The way to the ${Areas.BY_ID.get(added).name.toLowerCase()} is open.`
-        : area.toOpen === Infinity ? `Beaten! ${save.beaten[area.id]} in the ${area.name.toLowerCase()}.` : `Beaten! ${Math.min(save.beaten[area.id], area.toOpen)} of ${area.toOpen} in the ${area.name.toLowerCase()}.`);
+      const rides = Rides.open(save).filter(id => !had.includes(id)).map(id => Rides.BY_ID.get(id).name);
+      say([added ? `The way to the ${Areas.BY_ID.get(added).name.toLowerCase()} is open.`
+        : area.toOpen === Infinity ? `Beaten! ${save.beaten[area.id]} in the ${area.name.toLowerCase()}.` : `Beaten! ${Math.min(save.beaten[area.id], area.toOpen)} of ${area.toOpen} in the ${area.name.toLowerCase()}.`,
+      rides.length ? `New: ${rides.join(' and ')}. Pick it in the pause menu (Esc).` : ''].filter(Boolean).join(' '), rides.length ? 5000 : 3000);
     } else {
       game.world.respawn(); UI.Sound.play('lost');
       say('You were beaten, and wake in the village.');
@@ -83,8 +86,20 @@
       const open = Areas.open(save);
       $('progress').textContent = Areas.AREAS.map(a => `${a.name}: ${open.includes(a.id) ? `${save.beaten[a.id] || 0} beaten` : 'closed'}`).join(' · ');
       $('sound').textContent = `Sounds: ${save.sound ? 'on' : 'off'}`;
+      showRides();
       $('resume').focus();
     } else if (screen?.typing()) $('answer').focus();
+  }
+  // The rides: the open ones can be picked; a locked one says how many more enemies it needs.
+  function showRides() {
+    const open = Rides.open(save), now = Rides.current(save).id, total = Rides.total(save);
+    $('rides').replaceChildren(...Rides.RIDES.map(r => {
+      const b = UI.el('button', { type: 'button', 'data-ride': r.id, 'aria-pressed': String(r.id === now) },
+        open.includes(r.id) ? r.name : `${r.name} · ${r.need - total} more`);
+      b.disabled = !open.includes(r.id);
+      b.onclick = () => { save.ride = r.id; keep(); game.world.setRide(r.id); showRides(); };
+      return b;
+    }));
   }
   $('resume').onclick = () => pause(false);
   $('sound').onclick = () => { save.sound = UI.Sound.on = !save.sound; keep(); $('sound').textContent = `Sounds: ${save.sound ? 'on' : 'off'}`; };
@@ -111,6 +126,7 @@
         onMeet: e => { game.met = e.id; startDuel(e); },
         onBlocked: id => say(`The ${Areas.BY_ID.get(id).name.toLowerCase()} opens once enough are beaten before it.`),
       });
+      game.world.setRide(Rides.current(save).id);
     } catch {
       $('title').hidden = true;
       say('Watashiwa needs a browser that can draw 3D (WebGL), and it is turned off or missing here.', 0);

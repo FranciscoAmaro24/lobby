@@ -10,7 +10,7 @@ test('nonsense loads as a blank save', () => {
   assert.deepEqual(odd, { ...Save.blank(), beaten: { caves: 4 } });
 });
 test('a valid save loads as itself', () => {
-  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, updated: 1700000000000 };
+  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, ride: 'skate', updated: 1700000000000 };
   assert.deepEqual(Save.load(JSON.stringify(s)), s);
 });
 test('two devices: beaten counts take the larger, the position and settings the later', () => {
@@ -19,4 +19,12 @@ test('two devices: beaten counts take the larger, the position and settings the 
   assert.deepEqual(merge('watashiwa.v1', a, b), { at: b.at, beaten: { village: 5, forest: 4, caves: 1 }, sound: false, updated: 20 });
   assert.deepEqual(merge('watashiwa.v1', b, a), merge('watashiwa.v1', a, b));
   assert.deepEqual(merge('watashiwa.v1', { beaten: 'x' }, a).beaten, a.beaten, 'an odd copy does not break joining');
+});
+
+test('the ride is kept if it is one the game knows', () => {
+  const Save = require('./save.js');
+  assert.equal(Save.blank().ride, 'walk');
+  assert.equal(Save.load(JSON.stringify({ ride: 'bike' })).ride, 'bike');
+  assert.equal(Save.load(JSON.stringify({ ride: 'jetpack' })).ride, 'walk');
+  assert.equal(Save.load(JSON.stringify({ ride: 7 })).ride, 'walk');
 });

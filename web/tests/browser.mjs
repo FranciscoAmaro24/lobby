@@ -522,6 +522,35 @@ try {
     };
     assert.ok(await side('KeyA', 'a', 65) < -0.5, 'A walks left');
     assert.ok(await side('KeyD', 'd', 68) > 0.5, 'D walks right');
+    // A ride sets the speed: the car goes twice as far as walking in the same time.
+    const far = async ride => { await a.run(`Watashiwa.world.setRide('${ride}')`); const s = await side('KeyD', 'd', 68); await side('KeyA', 'a', 65); return s; };
+    const walked = await far('walk'), drove = await far('car');
+    assert.ok(drove > walked * 1.8, `the car goes faster: ${walked} walking, ${drove} by car`);
+    await a.run(`Watashiwa.world.setRide('walk')`);
+    // Space jumps: up past 0.8 and back down. An enemy reached in the air is not met.
+    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 });
+    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 });
+    await a.until(`Watashiwa.world.position().air > 0.8`, 'a jump');
+    await a.run(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === 'village'); e.x = p.x; e.z = p.z; window.underfoot = e; })()`);
+    await new Promise(ok => setTimeout(ok, 60));
+    assert.equal(await a.run(`Watashiwa.met === null || Watashiwa.met === undefined`), true, 'nobody is met in the air');
+    await a.run(`window.underfoot.x += 100`);
+    await a.until(`Watashiwa.world.position().air === 0`, 'landing');
+    // Bunnyhopping: jumping again just as you land adds speed, up to 1.6 times; a missed hop brings it back.
+    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyD', key: 'd', windowsVirtualKeyCode: 68 });
+    await a.run(`Watashiwa.world.jump()`);
+    for (let i = 0; i < 5; i++) {
+      await a.until(`Watashiwa.world.position().air > 0.6`, 'up');
+      await a.until(`Watashiwa.world.position().air < 0.3`, 'coming down');
+      await a.run(`Watashiwa.world.jump()`); // just before landing: kept, and done on landing
+    }
+    await a.until(`Watashiwa.world.hop > 1.4`, 'faster after hops in a row');
+    assert.ok(await a.run(`Watashiwa.world.hop`) <= 1.6);
+    await a.until(`Watashiwa.world.position().air === 0`, 'landing');
+    // The game's own clock (slower than the wall's when frames are slow) decides when a hop is missed.
+    await a.until(`Watashiwa.world.hop === 1 && Watashiwa.world.position().air === 0`, 'a missed hop is back to normal');
+    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyD', key: 'd', windowsVirtualKeyCode: 68 });
+    await a.run(`Watashiwa.world.enemies.forEach(e => { if (Math.abs(e.x) < 60) e.x += 100; })`);
     await a.shot('watashiwa-world');
     await a.run(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === 'village' && e.mode === 'read'); e.x = p.x + 0.6; e.z = p.z; })()`);
     await a.until(`Watashiwa.met`, 'an enemy met');
@@ -560,13 +589,15 @@ try {
     await w(`Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
     await new Promise(ok => setTimeout(ok, 3000));
     await w(`delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))`);
+    await w(`Watashiwa.save.beaten.village = 1`); // so this win is the second, which unlocks the rollers
     for (let i = 0; i < 40 && await w(`!Watashiwa.duel.over`); i++) { await answerRight(); await new Promise(ok => setTimeout(ok, 150)); }
     await a.until(`Watashiwa.duel.over === 'won' && document.getElementById('duel').hidden && Watashiwa.world.state === 'walk'`, 'won');
+    assert.match(await w(`document.getElementById('message').textContent`), /Rollers/, 'the unlock is said');
     const times = await w(`Object.values(JSON.parse(localStorage.getItem('${KANA}')).facts).flat().filter(t => t > 0)`);
     assert.ok(times.every(t => t < 3000), `no answer took the hidden 3 seconds: ${times}`);
     assert.ok(await facts() > before, 'Kana progress grew');
     await a.until(saved(KANA)); assert.deepEqual(await w(`${stored(KANA)}.then(d => Object.keys(d.value.facts).length)`), await facts());
-    assert.equal(await w(`JSON.parse(localStorage.getItem('watashiwa.v1')).beaten.village`), 1);
+    assert.equal(await w(`JSON.parse(localStorage.getItem('watashiwa.v1')).beaten.village`), 2);
     // With no Japanese voice, an enemy that would say the kana shows the romaji instead.
     await w(`speechSynthesis.getVoices = () => []`);
     await meet('listen'); assert.equal(await w(`Watashiwa.duel.q.mode`), 'recall');
@@ -581,6 +612,15 @@ try {
     await w(`dispatchEvent(new Event('focus'))`); assert.equal(await w(`Watashiwa.duel.pausedAt`), null, 'focus starts it');
     // Escape when not typing pauses, and the clock with it.
     await press('Escape', 'Escape'); await a.until(`!document.getElementById('pause').hidden`, 'paused'); await a.shot('watashiwa-pause');
+    // The rides in the pause menu: the open ones can be picked, the next says how many more enemies it needs.
+    assert.equal(await w(`document.querySelectorAll('#rides button').length`), 8);
+    assert.equal(await w(`document.querySelector('#rides [data-ride=rollers]').disabled`), false);
+    assert.match(await w(`document.querySelector('#rides [data-ride=skate]').textContent`), /3 more/);
+    assert.equal(await w(`document.querySelector('#rides [data-ride=car]').disabled`), true);
+    await w(`document.querySelector('#rides [data-ride=drippy]').click()`);
+    assert.equal(await w(`Watashiwa.world.ride`), 'drippy');
+    assert.equal(await w(`JSON.parse(localStorage.getItem('watashiwa.v1')).ride`), 'drippy');
+    assert.equal(await w(`document.querySelector('#rides [data-ride=drippy]').getAttribute('aria-pressed')`), 'true');
     // While paused the question is out of sight, and cannot be answered.
     assert.equal(await w(`getComputedStyle(document.getElementById('duel')).visibility`), 'hidden');
     const held = await answeredCount(); await w(`document.querySelectorAll('#options button').forEach(b => b.click())`);
@@ -641,6 +681,20 @@ try {
     assert.equal(parts.glasses[0], 'none'); assert.equal(new Set(parts.glasses.slice(1)).size, 4, JSON.stringify(parts.glasses));
     assert.equal(parts.moved, true, 'the eyes follow where the face puts them');
     assert.equal(await a.run(`FaceTexture.LEAVE.join()`), 'eyes,mouth,glasses');
+    // Every ride has its own model on the person, and changing back to walking takes it all away.
+    const rides = await a.run(`(() => {
+      const p = Models.make('person', { face: Face.sanitize({}) });
+      const meshes = () => { const l = []; p.group.traverse(o => { if (o.isMesh && o.userData.ride) l.push(o.geometry.parameters.width.toFixed(2) + o.geometry.parameters.height.toFixed(2)); }); return l.sort().join(); };
+      const looks = {};
+      for (const r of Rides.RIDES) { const made = Models.ride(p, r.id); p.animate(1.3, true, { air: 0, time: 2 }); looks[r.id] = (made && made.id === r.id) ? meshes() : 'missing'; }
+      Models.ride(p, 'walk');
+      return { looks, after: meshes() };
+    })()`);
+    assert.equal(rides.looks.walk, '', 'walking adds nothing');
+    const others = ['walk', 'drippy', 'rollers', 'skate', 'pogo', 'scooter', 'bike', 'car'].filter(id => id !== 'walk').map(id => rides.looks[id]);
+    assert.ok(others.every(l => l && l !== 'missing'), JSON.stringify(rides.looks));
+    assert.equal(new Set(others).size, 7, 'every ride looks different');
+    assert.equal(rides.after, '', 'back to walking leaves nothing behind');
     // Everyone in a row, for the picture.
     await a.run(`(() => { const p = Watashiwa.world.position(); Watashiwa.world.gallery(${JSON.stringify(kinds)}, p); })()`);
     await new Promise(ok => setTimeout(ok, 600)); await a.shot('watashiwa-kinds');

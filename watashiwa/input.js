@@ -13,7 +13,7 @@
     return { x: x * k, y: y * k };
   }
   const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
-  const WALKING = new Set([...Object.keys(KEYS), 'KeyQ', 'KeyE']);
+  const WALKING = new Set([...Object.keys(KEYS), 'KeyQ', 'KeyE', 'Space']);
 
   /** keys: the codes held; pads: from navigator.getGamepads(); stick: the on-screen one; before: the last result. */
   function combine({ keys, pads, stick }, before = null) {
@@ -33,7 +33,10 @@
     if (stick) { x += num(stick.x); y += num(stick.y); }
     const total = Math.hypot(x, y); if (total > 1) { x /= total; y /= total; }
     const choose = pressed.findIndex((p, i) => p && !before?.pressed?.[i]);
-    return { move: { x: x + 0, y: y + 0 }, turn: clamp(turn) + 0, choose: choose < 0 ? null : choose, pressed };
+    // A jump on the press of Space or the bottom button, not while they are held. (In a duel the button chooses instead.)
+    const space = !!keys?.has('Space');
+    const jump = (space && !before?.space) || (pressed[0] && !before?.pressed?.[0]);
+    return { move: { x: x + 0, y: y + 0 }, turn: clamp(turn) + 0, choose: choose < 0 ? null : choose, pressed, space, jump: !!jump };
   }
 
   /**
@@ -42,8 +45,13 @@
    */
   function attach(element, { typing = () => false } = {}) {
     const held = new Set(), doc = element.ownerDocument, win = doc.defaultView;
-    let before = null, look = 0, stick = null, dragging = null;
-    const down = e => { if (!typing() && WALKING.has(e.code) && !e.metaKey && !e.ctrlKey) { held.add(e.code); e.preventDefault(); } };
+    let before = null, look = 0, stick = null, dragging = null, tapped = false;
+    const down = e => {
+      if (typing() || !WALKING.has(e.code) || e.metaKey || e.ctrlKey) return;
+      if (e.code === 'Space' && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return; // Space still presses buttons
+      held.add(e.code); e.preventDefault();
+      if (e.code === 'Space' && !e.repeat) tapped = true; // a quick tap can be over before the next frame reads the keys
+    };
     const up = e => held.delete(e.code);
     const clear = () => held.clear();
     // The joystick: a square in the bottom left; dragging from its middle walks, up to its edge.
@@ -74,7 +82,8 @@
         if (typing()) held.clear();
         const pads = win.navigator.getGamepads ? [...win.navigator.getGamepads()] : [];
         const r = before = { ...combine({ keys: held, pads, stick }, before), look };
-        look = 0;
+        if (tapped && !typing()) r.jump = true;
+        look = 0; tapped = false;
         return r;
       },
       detach() {

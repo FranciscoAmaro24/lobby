@@ -187,7 +187,7 @@
     const hair = joint(head, [0, 0, 0]);
     (HAIR[a?.hair.style] || HAIR.crop)(hair, hairColor);
     if (a) features(head, a);
-    return { group: g, head, hair, front, swing };
+    return { group: g, head, hair, front, swing, legs: swing.slice(0, 2).map(x => x.part), arms: swing.slice(2, 4).map(x => x.part) };
   }
 
   // ---------- enemies ----------
@@ -307,15 +307,148 @@
   function finish(m, size) {
     const outer = new T.Group(); outer.add(m.group); m.group.scale.setScalar(size);
     m.inner = m.group; m.group = outer;
-    m.animate = (time, moving) => {
+    m.animate = (time, moving, more = {}) => {
       for (const s of m.swing) {
         if (s.squash) { const k = 1 + Math.sin(time * s.speed) * 0.08; s.part.scale.set(1 + (1 - k) * 0.5, k, 1 + (1 - k) * 0.5); continue; }
         if (s.hover) { s.part.position.y = 1.1 + Math.sin(time * s.speed) * 0.12; continue; }
         const on = s.always || (s.walking && moving);
         s.part.rotation[s.axis || 'x'] = on ? Math.sin(time * s.speed + (s.phase || 0)) * s.amp : 0;
       }
+      if (m.ride) m.ride.animate(time, moving, more);
     };
     return m;
   }
-  root.Models = { HEADS, HAIR, SIZE, KINDS: Object.keys(KINDS), has: kind => kind === 'person' || !!KINDS[kind], make };
+
+  // ---------- rides ----------
+  // A ride's boxes go in a group beside the person (so lifting the person to a seat does not lift the ride), or on the feet.
+  // Every box a ride adds is marked userData.ride, so the next ride can take them all away. A person faces +z; hips are at
+  // y 0.5, so sitting is the legs turned forward and the person lifted to the seat.
+  const rbox = (parent, size, at, color, rot) => { const m = box(parent, size, at, color, rot); m.userData.ride = true; return m; };
+  const WHEEL = 0x1d1d22, HUB = 0x9a9aa4;
+  function wheel(parent, at, r, w = 0.08) {
+    const g = joint(parent, at);
+    if (r < 0.25) { rbox(g, [w, r * 2, r * 0.7], [0, 0, 0], WHEEL); rbox(g, [w, r * 0.7, r * 2], [0, 0, 0], WHEEL); } // small: two blocks
+    else { // big: a rim of eight blocks and two spokes
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; rbox(g, [w, r * 0.85, 0.07], [0, Math.sin(a) * r, Math.cos(a) * r], WHEEL, [-a, 0, 0]); }
+      rbox(g, [w * 0.5, r * 1.8, 0.03], [0, 0, 0], HUB); rbox(g, [w * 0.5, 0.03, r * 1.8], [0, 0, 0], HUB);
+    }
+    rbox(g, [w + 0.02, r * 0.35, r * 0.35], [0, 0, 0], HUB);
+    return g;
+  }
+  const RIDES = {
+    walk() { return {}; },
+    drippy(g, m) {
+      for (const leg of m.legs) {
+        rbox(leg, [0.32, 0.16, 0.44], [0, -0.46, 0.06], 0xf4f4f0); rbox(leg, [0.34, 0.06, 0.46], [0, -0.53, 0.06], 0xe24b8a);
+        rbox(leg, [0.33, 0.06, 0.12], [0, -0.4, 0.2], 0x38b2b8); rbox(leg, [0.06, 0.08, 0.2], [0.15, -0.42, 0.04], 0xe6c229);
+      }
+      const drops = [0, 1, 2].map(i => rbox(g, [0.06, 0.1, 0.06], [(i - 1) * 0.18, 0, -0.25 - i * 0.12], 0x5fc6ff));
+      return { bounce: 0.09, animate(t, moving, { time = t }) {
+        drops.forEach((d, i) => { const k = (time * 1.6 + i / 3) % 1; d.visible = moving; d.position.y = 0.3 * (1 - k); d.scale.setScalar(1 - k * 0.6); });
+      } };
+    },
+    rollers(g, m) {
+      for (const leg of m.legs) {
+        rbox(leg, [0.3, 0.2, 0.42], [0, -0.42, 0.04], 0x2c3e8f);
+        for (const z of [-0.14, 0, 0.14]) rbox(leg, [0.08, 0.1, 0.1], [0, -0.56, z + 0.04], 0xe6c229);
+      }
+      return { lift: 0.1, animate(t, moving) {
+        // A glide: each leg pushes out to the side in turn, the arms swing wide.
+        m.legs.forEach((l, i) => { l.rotation.x = 0; l.rotation.z = moving ? Math.max(0, Math.sin(t * 0.6 + i * Math.PI)) * 0.45 * (i ? 1 : -1) : 0; });
+        m.arms.forEach((a, i) => { a.rotation.z = moving ? (i ? -1 : 1) * (0.3 + 0.2 * Math.sin(t * 0.6)) : 0; });
+        m.inner.rotation.z = moving ? Math.sin(t * 0.6) * 0.06 : 0;
+      } };
+    },
+    skate(g, m) {
+      rbox(g, [0.4, 0.05, 1.05], [0, 0.13, 0], 0xd9453a); rbox(g, [0.36, 0.02, 0.9], [0, 0.165, 0], 0x2a2a33);
+      for (const z of [-0.36, 0.36]) for (const x of [-0.14, 0.14]) rbox(g, [0.07, 0.08, 0.08], [x, 0.05, z], 0xf2f2f2);
+      return { lift: 0.17, animate(t, moving) {
+        // One foot pushes now and then; the other stands on the board.
+        const push = moving ? Math.max(0, Math.sin(t * 0.35)) : 0;
+        m.legs[0].rotation.x = 0; m.legs[1].rotation.x = -push * 0.7 + push * Math.sin(t * 1.2) * 0.4;
+        m.legs[1].position.y = 0.5 - push * 0.12;
+        m.arms.forEach((a, i) => { a.rotation.x = 0; a.rotation.z = (i ? -1 : 1) * 0.25; });
+      } };
+    },
+    pogo(g, m) {
+      const stick = joint(g, [0, 0, 0.28]);
+      rbox(stick, [0.07, 1.25, 0.07], [0, 0.62, 0], 0x9a9aa4); rbox(stick, [0.1, 0.3, 0.1], [0, 0.2, 0], 0xd9453a); // the spring
+      rbox(stick, [0.7, 0.07, 0.07], [0, 1.22, 0], 0x2a2a33);
+      rbox(stick, [0.5, 0.05, 0.16], [0, 0.4, -0.08], 0x2a2a33); // the pegs
+      return { lift: 0.4, animate(t, moving, { time = t }) {
+        const up = Math.abs(Math.sin(time * 6)) * 0.3;
+        g.position.y = up; m.inner.position.y = 0.4 + up;
+        m.legs.forEach(l => { l.rotation.x = 0; l.rotation.z = 0; });
+        m.arms.forEach(a => { a.rotation.x = -1.1; a.rotation.z = 0; });
+      } };
+    },
+    scooter(g, m) {
+      const red = 0x9c2f3a;
+      rbox(g, [0.62, 0.16, 1.15], [0, 0.26, 0], red); rbox(g, [0.56, 0.12, 0.5], [0, 0.44, -0.18], 0x2a2a33);
+      rbox(g, [0.6, 0.14, 0.46], [0, 0.63, -0.2], 0x3b3b3b); rbox(g, [0.56, 0.46, 0.1], [0, 0.9, -0.42], 0x3b3b3b); // seat and back
+      rbox(g, [0.08, 0.7, 0.08], [0, 0.65, 0.48], red, [-0.3, 0, 0]); rbox(g, [0.5, 0.06, 0.06], [0, 1.0, 0.58], 0x2a2a33);
+      // The basket, in wire.
+      for (const [w, h, d, x, y, z] of [[0.42, 0.04, 0.04, 0, 0.62, 0.8], [0.42, 0.04, 0.04, 0, 0.88, 0.8], [0.42, 0.04, 0.04, 0, 0.88, 0.58],
+        [0.04, 0.3, 0.26, -0.2, 0.75, 0.69], [0.04, 0.3, 0.26, 0.2, 0.75, 0.69], [0.42, 0.04, 0.26, 0, 0.62, 0.69]]) rbox(g, [w, h, d], [x, y, z], 0xc9c9cf);
+      rbox(g, [0.16, 0.12, 0.12], [0.08, 0.72, 0.7], 0xe6c229); // something bought
+      const wheels = [[-0.3, 0.42], [0.3, 0.42], [-0.3, -0.42], [0.3, -0.42]].map(([x, z]) => wheel(g, [x, 0.15, z], 0.15));
+      return { lift: 0.21, z: -0.2, animate(t, moving) {
+        wheels.forEach(w => { w.rotation.x = t * 0.9; });
+        m.legs.forEach(l => { l.rotation.x = -1.45; l.rotation.z = 0; });
+        m.arms.forEach(a => { a.rotation.x = -1.15; a.rotation.z = 0; });
+      } };
+    },
+    bike(g, m) {
+      const frame = 0x2f8f4e;
+      const back = wheel(g, [0, 0.34, -0.5], 0.34, 0.06), front = wheel(g, [0, 0.34, 0.55], 0.34, 0.06);
+      rbox(g, [0.06, 0.06, 0.85], [0, 0.62, 0.02], frame); rbox(g, [0.06, 0.55, 0.06], [0, 0.6, -0.22], frame, [0.35, 0, 0]);
+      rbox(g, [0.06, 0.06, 0.6], [0, 0.4, -0.2], frame, [-0.5, 0, 0]); rbox(g, [0.06, 0.6, 0.06], [0, 0.7, 0.5], frame, [-0.3, 0, 0]);
+      rbox(g, [0.2, 0.06, 0.3], [0, 0.88, -0.3], 0x2a2a33); rbox(g, [0.6, 0.05, 0.05], [0, 1.0, 0.6], 0x2a2a33);
+      const crank = joint(g, [0, 0.36, -0.12]); rbox(crank, [0.04, 0.3, 0.05], [0, 0, 0], HUB);
+      return { lift: 0.38, z: -0.25, animate(t, moving) {
+        for (const w of [back, front]) w.rotation.x = t * 1.2;
+        crank.rotation.x = t * 0.8;
+        m.legs.forEach((l, i) => { l.rotation.z = 0; l.rotation.x = -0.85 + Math.sin(t * 0.8 + i * Math.PI) * 0.45; });
+        m.arms.forEach(a => { a.rotation.x = -1.2; a.rotation.z = 0; });
+        m.inner.rotation.x = 0.15;
+      } };
+    },
+    car(g, m) {
+      const paint = 0xe6c229;
+      rbox(g, [0.95, 0.4, 1.5], [0, 0.42, 0], paint); rbox(g, [0.95, 0.18, 0.4], [0, 0.71, 0.55], paint); // body, bonnet
+      rbox(g, [0.85, 0.3, 0.06], [0, 0.82, 0.38], 0x9fd3ff); // the windscreen
+      rbox(g, [0.95, 0.2, 0.1], [0, 0.71, -0.72], paint);
+      for (const x of [-0.3, 0.3]) rbox(g, [0.14, 0.1, 0.04], [x, 0.5, 0.76], 0xfff3b0); // lights
+      rbox(g, [0.04, 0.24, 0.24], [0, 0.95, 0.2], 0x2a2a33, [-0.6, 0, 0]); // the wheel you steer with
+      const wheels = [[-0.5, 0.48], [0.5, 0.48], [-0.5, -0.48], [0.5, -0.48]].map(([x, z]) => wheel(g, [x, 0.2, z], 0.2, 0.12));
+      return { lift: 0.18, z: -0.15, animate(t, moving) {
+        wheels.forEach(w => { w.rotation.x = t * 1.1; });
+        g.rotation.z = moving ? Math.sin(t * 0.5) * 0.02 : 0;
+        m.legs.forEach(l => { l.rotation.x = -1.45; l.rotation.z = 0; });
+        m.arms.forEach(a => { a.rotation.x = -1.0; a.rotation.z = 0; });
+      } };
+    },
+  };
+  /** Puts a person (from make('person')) on a ride from rides.js, taking away the last one. Returns { id, group }. */
+  function ride(m, id) {
+    if (!m.legs) return null;
+    const gone = []; m.group.traverse(o => { if (o.userData.ride) gone.push(o); });
+    for (const o of gone) o.parent?.remove(o);
+    m.group.getObjectByName('ride')?.removeFromParent();
+    // Back to standing.
+    m.inner.position.set(0, 0, 0); m.inner.rotation.set(0, 0, 0);
+    for (const p of [...m.legs, ...m.arms]) { p.rotation.set(0, 0, 0); }
+    m.legs.forEach(l => { l.position.y = 0.5; });
+    const g = new T.Group(); g.name = 'ride'; m.group.add(g);
+    const r = (RIDES[id] || RIDES.walk)(g, m) || {};
+    const lift = r.lift || 0, back = r.z || 0, bounce = r.bounce || 0;
+    m.ride = { id: RIDES[id] ? id : 'walk', group: g,
+      animate(t, moving, more) {
+        m.inner.position.set(0, lift + (moving && bounce ? Math.abs(Math.sin(t * 0.5)) * bounce : 0), back);
+        r.animate?.(t, moving, more);
+      } };
+    if (id === 'walk' || !RIDES[id]) m.ride.animate = (t, moving, { air = 0 } = {}) => { if (air > 0.05) m.legs.forEach((l, i) => { l.rotation.x = i ? -0.5 : 0.3; }); };
+    return { id: m.ride.id, group: g };
+  }
+  root.Models = { HEADS, HAIR, SIZE, KINDS: Object.keys(KINDS), has: kind => kind === 'person' || !!KINDS[kind], make, ride, RIDES: Object.keys(RIDES) };
 })(window);

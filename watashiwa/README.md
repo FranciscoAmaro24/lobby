@@ -16,12 +16,17 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
 - Win and the enemy goes (it comes back later elsewhere); lose and you wake in the village. Esc pauses.
 - **Areas:** village (basic hiragana), forest (all hiragana), caves (katakana), castle (words, and a boss). Beating
   enough in an area opens the gate to the next.
+- **Jump:** Space, or a controller's bottom button, while walking about. In the air you meet nobody. Jump again within
+  0.15 s of landing to bunnyhop: each hop in a row adds 15% speed, up to 1.6 times.
+- **Rides** (rides.js, models.js): walking, drippy shoes, rollers, skateboard, pogo stick, mobility scooter, bike and car,
+  unlocked by enemies beaten in all areas together (0, 0, 2, 5, 8, 12, 17, 24), each faster than walking, the car twice.
+  Picked in the pause menu.
 
 ## What is kept
 
 - `kana-trainer.v1`: Kana's own progress. Every answer is written the way Kana's Practice writes it (duel.js), after
   reading it again, so Kana open in another tab keeps its answers too. Castle words go to the words Speak keeps.
-- `watashiwa.v1`: where you stood, how many you beat in each area, and whether sounds are on (save.js). Both are kept
+- `watashiwa.v1`: where you stood, how many you beat in each area, and whether sounds are on, and the ride (save.js). Both are kept
   in the account by the lobby; two devices are joined by `web/pages/merge.js`.
 
 ## Files

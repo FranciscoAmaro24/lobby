@@ -7,7 +7,7 @@
   const HALF = 18; // the island runs from x = -HALF to HALF
   // Each area is a band of the island: [id, z where it starts, z where it ends]. Walking forward is towards -z.
   const BANDS = [['village', 12, -20], ['forest', -20, -55], ['caves', -55, -88], ['castle', -88, -116]];
-  const SPAWN = { x: 0, z: 6 }, SPEED = 5, MEET = 1.2, RADIUS = 0.3;
+  const SPAWN = { x: 0, z: 6 }, MEET = 1.2, RADIUS = 0.3;
   const GROUND = { village: [0x74c45a, 0x6ab752], forest: [0x3f8f3a, 0x37803a], caves: [0x77716a, 0x6c665f], castle: [0x9b9aa4, 0x8f8e98] };
   const CLOTHES = { slime: 0x5ed46a, crow: 0x2a2a33, frog: 0x49a84a, boar: 0x7a5233, owl: 0x9a7a55, fox: 0xe07a2f, bat: 0x5a3b78, golem: 0x7f7f86, spider: 0x222226, knight: 0xc0c4cc };
   // One large mark each, so it still reads at a third of the resolution: what the enemy asks, and in what colour.
@@ -122,7 +122,15 @@
     scene.add(player.group);
     FaceTexture.make(me?.face, me?.username).then(t => withFace(player, t)).catch(() => {});
     const start = save?.at && isOpen(save.at.area) && !blocked(save.at.x, save.at.z) ? save.at : SPAWN;
-    const you = { x: start.x, z: start.z, yaw: 0, walk: 0 };
+    const you = { x: start.x, z: start.z, yaw: 0, walk: 0, air: 0, rise: 0, hop: 1, landed: -Infinity, asked: -Infinity, moving: false };
+    // Bunnyhopping: a jump within HOP_TIME of landing (or asked for up to HOP_TIME before it) adds HOP_GAIN to the speed, up to
+    // HOP_MAX; a missed hop, or standing still, brings it back to 1.
+    const HOP_TIME = 0.15, HOP_GAIN = 1.15, HOP_MAX = 1.6;
+    // The ride in use (rides.js): its speed, and how high it jumps. A jump is 0.5 s; in the air you meet nobody.
+    let ride = root.Rides.RIDES[0];
+    const JUMP = 0.5, gravity = h => 8 * h / (JUMP * JUMP);
+    const setRide = id => { ride = root.Rides.BY_ID.get(id) || root.Rides.RIDES[0]; Models.ride(player, ride.id); };
+    setRide('walk');
 
     // Enemies: the kinds of each area, some wearing other lobby members' faces.
     const rng = seeded(Date.now() | 0), faces = people.filter(p => !p.me), enemies = [];
@@ -166,10 +174,20 @@
       if (d < 0.1 || blocked(nx, nz) || areaAt(nz) !== e.area) { e.target = null; e.wait = 1 + rng() * 3; return; }
       e.x = nx; e.z = nz; e.part.group.rotation.y = Math.atan2(dx, dz);
     }
+    function jump() {
+      if (state !== 'walk') return;
+      if (you.air > 0 || you.rise > 0) { you.asked = time; return; } // kept for the landing
+      you.hop = you.moving && time - you.landed <= HOP_TIME ? Math.min(HOP_MAX, you.hop * HOP_GAIN) : 1;
+      you.rise = gravity(ride.jump) * JUMP / 2;
+    }
     function walk(dt, c) {
       you.yaw -= (c.turn || 0) * 2.2 * dt + (c.look || 0) * 0.006;
       const f = { x: -Math.sin(you.yaw), z: -Math.cos(you.yaw) }, r = { x: Math.cos(you.yaw), z: -Math.sin(you.yaw) };
-      const vx = (f.x * c.move.y + r.x * c.move.x) * SPEED * dt, vz = (f.z * c.move.y + r.z * c.move.x) * SPEED * dt;
+      you.moving = !!(c.move.x || c.move.y);
+      if (!you.moving || (you.air === 0 && you.rise === 0 && time - you.landed > HOP_TIME)) you.hop = 1;
+      const v = ride.speed * you.hop * dt;
+      const vx = (f.x * c.move.y + r.x * c.move.x) * v, vz = (f.z * c.move.y + r.z * c.move.x) * v;
+      if (c.jump) jump();
       const moving = Math.hypot(vx, vz) > 1e-4;
       // One axis at a time, so you slide along a wall; each from where the last one left you.
       for (const [dx, dz] of [[vx, 0], [0, vz]]) {
@@ -178,6 +196,7 @@
       }
       if (moving) { player.group.rotation.y = Math.atan2(vx, vz); you.walk += dt * 10; } else you.walk = 0;
       for (const e of enemies) {
+        if (you.air > 0.3) break;
         if (e.gone > 0 || e.cooldown > 0 || Math.hypot(e.x - you.x, e.z - you.z) > MEET * Math.max(1, (Models.SIZE[e.kind] || 1) * 0.8)) continue;
         state = 'meeting'; dueling = e; onMeet(e); break;
       }
@@ -186,8 +205,15 @@
       const w = innerWidth, h = innerHeight, cw = Math.ceil(w / SCALE), ch = Math.ceil(h / SCALE);
       if (canvas.width !== cw || canvas.height !== ch) { renderer.setSize(cw, ch, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
       const shake = p => { p.shake = Math.max(0, (p.shake || 0) - dt); return p.shake > 0 ? Math.sin(p.shake * 60) * 0.12 : 0; };
-      player.group.position.set(you.x + shake(player), 0, you.z);
-      player.animate(you.walk / 10 * 1, you.walk > 0);
+      if (you.air > 0 || you.rise > 0) { // the jump's arc
+        you.rise -= gravity(ride.jump) * dt; you.air = Math.max(0, you.air + you.rise * dt);
+        if (you.air === 0) {
+          you.rise = 0; you.landed = time;
+          if (time - you.asked <= HOP_TIME) { you.asked = -Infinity; jump(); }
+        }
+      }
+      player.group.position.set(you.x + shake(player), you.air, you.z);
+      player.animate(you.walk / 10 * 1, you.walk > 0, { air: you.air, time });
       for (const e of enemies) {
         e.part.group.position.set(e.x + shake(e.part), Math.abs(Math.sin(time * 3 + e.x)) * 0.08, e.z);
         e.part.animate(time + e.x, !!e.target);
@@ -237,7 +263,11 @@
         state = 'walk'; dueling = null; Object.assign(you, { x: SPAWN.x, z: SPAWN.z, yaw: 0, walk: 0 });
         for (const e of enemies) e.cooldown = Math.max(e.cooldown, 2);
       },
-      position: () => ({ x: Math.round(you.x * 100) / 100, z: Math.round(you.z * 100) / 100, area: areaAt(you.z) }),
+      setRide,
+      get ride() { return ride.id; },
+      get hop() { return Math.round(you.hop * 100) / 100; },
+      jump,
+      position: () => ({ air: Math.round(you.air * 100) / 100, x: Math.round(you.x * 100) / 100, z: Math.round(you.z * 100) / 100, area: areaAt(you.z) }),
       /** A hit lands: the one hit jumps back a little. */
       hit(who) { const e = who === 'me' ? player : dueling?.part; if (e) e.shake = 0.35; },
       /** For a look at them all: one enemy of each kind in a row in front of you, facing you, standing still. */
