@@ -3,7 +3,7 @@
    progress, which every answer goes into exactly as Kana's Practice would put it. */
 (() => {
   const SAVE = 'watashiwa.v1', KANA = 'kana-trainer.v1', $ = id => document.getElementById(id);
-  const game = window.Watashiwa = { world: null, met: null, duel: null };
+  const game = window.Watashiwa = { world: null, met: null, duel: null, pvp: null };
   const say = (text, ms = 3000) => { const m = $('message'); m.textContent = text; m.hidden = !text; clearTimeout(say.t); if (ms) say.t = setTimeout(() => { m.hidden = true; }, ms); };
   let save = WatashiwaSave.load(localStorage.getItem(SAVE));
   Object.defineProperty(game, 'save', { get: () => save });
@@ -57,26 +57,86 @@
     if (r.hit) { game.world.hit(r.hit.who === 'me' ? 'me' : 'enemy'); UI.Sound.play(r.hit.who === 'me' ? 'hurt' : 'hit'); }
     screen.health(d.me, d.foe);
     if (r.over) return setTimeout(() => finish(d), 900);
-    if (r.outcome === 'right') setTimeout(() => { if (game.duel === d && !d.over) next(d); }, 450);
+    // Long enough to read the answer and, for a word, its meaning.
+    if (r.outcome === 'right') setTimeout(() => { if (game.duel === d && !d.over) next(d); }, 1200);
   }
   function finish(d) {
     if (game.duel !== d) return;
     Duel.end(d);
-    screen.close(); screen = null;
     const area = Areas.BY_ID.get(d.area.id);
+    UI.Sound.play(d.over === 'won' ? 'won' : 'lost');
+    let after;
     if (d.over === 'won') {
       const opened = Areas.open(save), had = Rides.open(save);
       save.beaten[area.id] = (save.beaten[area.id] || 0) + 1; keep();
-      game.world.leave(true); UI.Sound.play('won');
       const now = Areas.open(save), added = now.find(id => !opened.includes(id));
       const rides = Rides.open(save).filter(id => !had.includes(id)).map(id => Rides.BY_ID.get(id).name);
-      say([added ? `The way to the ${Areas.BY_ID.get(added).name.toLowerCase()} is open.`
+      const text = [added ? `The way to the ${Areas.BY_ID.get(added).name.toLowerCase()} is open.`
         : area.toOpen === Infinity ? `Beaten! ${save.beaten[area.id]} in the ${area.name.toLowerCase()}.` : `Beaten! ${Math.min(save.beaten[area.id], area.toOpen)} of ${area.toOpen} in the ${area.name.toLowerCase()}.`,
-      rides.length ? `New: ${rides.join(' and ')}. Pick it in the pause menu (Esc).` : ''].filter(Boolean).join(' '), rides.length ? 5000 : 3000);
-    } else {
-      game.world.respawn(); UI.Sound.play('lost');
-      say('You were beaten, and wake in the village.');
-    }
+      rides.length ? `New: ${rides.join(' and ')}. See it in the inventory (I).` : ''].filter(Boolean).join(' ');
+      after = () => { game.world.leave(true); say(text, rides.length ? 5000 : 3000); };
+    } else after = () => { game.world.respawn(); say('You were beaten, and wake in the village.'); };
+    // The fight stays on screen as a summary until Continue; the world waits too, so nobody else is met meanwhile.
+    game.summary = screen.summary(d.asked, d.over, () => { game.summary = null; screen.close(); screen = null; after(); });
+  }
+
+  // Fights with other players (live.js): a race the site judges, on the duel screen. Only when free: walking, nothing open.
+  const freeToFight = () => playing && !paused && !game.inventory && !game.summary && !(game.duel && !game.duel.over) && !game.pvp && game.world.state === 'walk';
+  const fights = {
+    fight(f) {
+      if (!freeToFight() || !game.world.versus(f.tab)) return game.live?.decline(); // met an enemy at the same moment: off
+      game.pvp = { against: f.against, q: null, asked: [] };
+      screen = UI.duelScreen({ name: f.against, foeMax: 100 }, { onAnswer: i => pvpAnswer(i), onPlay: () => {} });
+      screen.health(100, 100); screen.time(null); $('answer').hidden = true; // every question here is a choice
+      screen.note(f.first ? 'You have met fewer kana, so you see each question first.' : `${f.against} has met fewer kana, and sees each question first.`);
+    },
+    ask(q) {
+      const p = game.pvp;
+      if (!p) return;
+      p.q = { ...q, mode: 'pick', items: q.options, at: performance.now(), chose: null, done: false };
+      p.asked.push({ n: q.n, text: q.text, romaji: '', meaning: null, missed: false });
+      screen.ask(p.q);
+    },
+    out(o) {
+      const q = game.pvp?.q;
+      if (!q || q.n !== o.n) return;
+      screen.mark(q.chose, 'wrong'); screen.note('Wrong: you are out of this one.', 'wrong');
+      Duel.practice(Kana, kana, q.key, null);
+    },
+    result(r) {
+      const p = game.pvp;
+      if (!p) return;
+      const me = game.me.username, q = p.q, mine = r.by === me;
+      let entry = p.asked.find(a => a.n === r.n);
+      if (!entry) p.asked.push(entry = { n: r.n, text: r.text, meaning: null }); // over before it reached you
+      entry.romaji = r.answer; entry.missed = !mine;
+      if (q && q.n === r.n) {
+        q.done = true; screen.time(null);
+        screen.mark(q.options.indexOf(r.answer), 'answer');
+        if (mine) { screen.note(`Hit! −25`, 'right'); Duel.practice(Kana, kana, q.key, Math.round(q.ms)); }
+        else screen.note(r.by ? `${r.by} got it first: ${r.answer}.` : `Nobody got it: ${r.answer}.`, r.by ? 'wrong' : '');
+      }
+      if (r.by) { game.world.hit(mine ? 'enemy' : 'me'); UI.Sound.play(mine ? 'hit' : 'hurt'); }
+      screen.health(r.health[me] ?? 100, r.health[p.against] ?? 100);
+    },
+    over(o) {
+      const p = game.pvp;
+      if (!p || p.over) return;
+      p.over = true;
+      const won = o.winner === game.me.username;
+      const title = { quiet: 'Nobody answered: the duel is off.', lost: 'The connection was lost: the duel is off.', busy: `${p.against} was busy: the duel is off.` }[o.why]
+        || (o.why === 'left' ? (won ? `${p.against} left: you win.` : 'You left.') : won ? `You beat ${p.against}!` : `${p.against} beat you.`);
+      if (o.winner) UI.Sound.play(won ? 'won' : 'lost');
+      game.summary = screen.summary(p.asked.filter(a => a.romaji), won ? 'won' : 'lost', () => {
+        game.summary = null; screen.close(); screen = null; game.pvp = null; game.world.apart();
+      }, title);
+    },
+  };
+  function pvpAnswer(i) {
+    const q = game.pvp?.q;
+    if (!q || q.done || q.chose !== null || paused || !q.options[i]) return;
+    q.chose = i; q.ms = performance.now() - q.at;
+    game.live?.answer(q.n, q.options[i]);
   }
 
   function pause(on) {
@@ -86,25 +146,37 @@
       const open = Areas.open(save);
       $('progress').textContent = Areas.AREAS.map(a => `${a.name}: ${open.includes(a.id) ? `${save.beaten[a.id] || 0} beaten` : 'closed'}`).join(' · ');
       $('sound').textContent = `Sounds: ${save.sound ? 'on' : 'off'}`;
-      showRides();
       $('resume').focus();
     } else if (screen?.typing()) $('answer').focus();
   }
-  // The rides: the open ones can be picked; a locked one says how many more enemies it needs.
-  function showRides() {
-    const open = Rides.open(save), now = Rides.current(save).id, total = Rides.total(save);
-    $('rides').replaceChildren(...Rides.RIDES.map(r => {
-      const b = UI.el('button', { type: 'button', 'data-ride': r.id, 'aria-pressed': String(r.id === now) },
-        open.includes(r.id) ? r.name : `${r.name} · ${r.need - total} more`);
-      b.disabled = !open.includes(r.id);
-      b.onclick = () => { save.ride = r.id; keep(); game.world.setRide(r.id); showRides(); };
-      return b;
-    }));
+  // The inventory: rides to pick, and everything found. The game stands still while it is open.
+  function inventory() {
+    if (game.inventory || !playing || (game.duel && !game.duel.over) || game.summary || game.pvp) return;
+    if (paused) pause(false);
+    held.add('inventory'); clock();
+    game.inventory = Inventory.open({
+      save, me: game.me, progress: () => kana.read(),
+      onPick: id => { save.ride = id; keep(); game.world.setRide(id); },
+      onSeen: id => { save.seen = [...new Set([...(save.seen || []), id])]; keep(); },
+      onClose: () => { game.inventory = null; held.delete('inventory'); clock(); $('inv-button').focus({ preventScroll: true }); },
+    });
   }
+  $('inv-button').onclick = () => inventory();
+  $('pause-inv').onclick = () => inventory();
   $('resume').onclick = () => pause(false);
   $('sound').onclick = () => { save.sound = UI.Sound.on = !save.sound; keep(); $('sound').textContent = `Sounds: ${save.sound ? 'on' : 'off'}`; };
   addEventListener('keydown', e => {
+    if (game.inventory) {
+      const inv = game.inventory;
+      if (e.key === 'Escape' || e.code === 'KeyI' || e.key === 'Tab') { e.preventDefault(); inv.close(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); inv.nudge(e.key === 'ArrowLeft' ? -1 : 1); }
+      else if (e.key === 'Enter' && e.target?.tagName !== 'BUTTON') { e.preventDefault(); inv.pick(); }
+      return;
+    }
+    if ((e.code === 'KeyI' || e.key === 'Tab') && playing && !typing() && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); inventory(); return; }
+    if (game.summary && !paused && (e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); game.summary(); return; }
     if (e.key === 'Escape' && playing) { if (!typing()) { e.preventDefault(); pause(!paused); } return; }
+    if (game.pvp?.q && !paused && !e.repeat && /^[1-4]$/.test(e.key)) { e.preventDefault(); pvpAnswer(Number(e.key) - 1); return; }
     if (paused || !game.duel || game.duel.over || typing() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     const q = game.duel.q;
     if (q?.items && /^[1-4]$/.test(e.key)) { e.preventDefault(); answered(Duel.answer(game.duel, Number(e.key) - 1)); }
@@ -118,7 +190,7 @@
   async function start() {
     let people = [];
     try { const r = await fetch('/api/larp'); if (r.ok) people = (await r.json()).people || []; } catch { /* offline: faces from names */ }
-    const me = people.find(p => p.me) || { username: 'you', face: null };
+    const me = game.me = people.find(p => p.me) || { username: 'you', face: null };
     const input = Input.attach(document.body, { typing });
     try {
       game.world = World.create($('world'), {
@@ -132,16 +204,33 @@
       say('Watashiwa needs a browser that can draw 3D (WebGL), and it is turned off or missing here.', 0);
       return;
     }
-    $('play').onclick = () => { $('title').hidden = true; playing = true; };
+    $('play').onclick = () => {
+      $('title').hidden = true; playing = true; for (const id of ['inv-button', 'jump-button', 'pause-button']) $(id).hidden = false;
+      if (people.length && !game.live) game.live = Live.connect({ world: game.world, free: freeToFight, on: fights }); // signed in: the others
+    };
+    $('jump-button').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); input.jump(); });
+    $('pause-button').onclick = () => pause(!paused);
     $('play').focus();
     let last = performance.now(), savedAt = 0;
     const loop = now => {
       const dt = (now - last) / 1000; last = now;
       const c = input.read();
-      game.world.step(paused ? 0 : dt, playing && !paused ? c : null);
+      game.world.step(paused ? 0 : dt, playing && !paused && !game.inventory ? c : null);
+      // The controller in the inventory: the stick moves along the rides, the bottom button picks.
+      if (game.inventory) {
+        const x = c.move.x, was = loop.x || 0; loop.x = x;
+        if (Math.abs(x) > 0.6 && Math.abs(was) <= 0.6) game.inventory.nudge(Math.sign(x));
+        if (c.choose === 0) game.inventory.pick();
+      }
+      const p = game.pvp;
+      if (p && !paused && screen) {
+        if (c.choose !== null) game.summary ? game.summary() : pvpAnswer(c.choose);
+        screen.time(p.q && !p.q.done ? 1 - (now - p.q.at) / (p.q.seconds * 1000) : null);
+      }
       const d = game.duel;
       if (d && !d.over && !paused && screen) {
         if (c.choose !== null && d.q?.items) answered(Duel.answer(d, c.choose));
+        else if (c.choose !== null && game.summary) game.summary();
         const q = d.q, limit = q && !q.done && !q.fresh && !q.retyping && q.seconds ? q.seconds * 1000 : null;
         screen.time(limit ? 1 - Duel.elapsed(d) / limit : null);
         if (limit && Duel.elapsed(d) >= limit) answered(Duel.timeout(d));

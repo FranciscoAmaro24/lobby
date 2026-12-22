@@ -86,6 +86,8 @@
         look = 0; tapped = false;
         return r;
       },
+      /** A jump from the screen's own button. */
+      jump() { tapped = true; },
       detach() {
         win.removeEventListener('keydown', down); win.removeEventListener('keyup', up); win.removeEventListener('blur', clear);
         element.removeEventListener('pointerdown', turnDown); win.removeEventListener('pointermove', turnMove); win.removeEventListener('pointerup', turnUp);

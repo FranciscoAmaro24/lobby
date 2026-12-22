@@ -5,6 +5,8 @@
 
   // One word per line: kana, how speech recognition may write it (it prefers kanji), and the meaning.
   // Words that were misheard even from the Mac's own Japanese voice (つき as 好き, てんき as 電気) are left out.
+  // Checked against JMdict (through jisho.org): the reading, the spellings, and in common use. Readings shared with another
+  // common word (いし 医師, くも 蜘蛛, はる 貼る, ふく 吹く, かめ 瓶, しま 縞, さる 去る) were left out: speech recognition may write the other.
   const TEXT = `
 さかな|魚|fish
 ねこ|猫|cat
@@ -124,6 +126,73 @@
 ドア||door
 アイスクリーム||ice cream
 コンピューター|コンピュータ|computer
+うし|牛|cow
+ぶた|豚|pig
+ぎゅうにゅう|牛乳|milk
+みそしる|味噌汁|miso soup
+そば|蕎麦|soba noodles
+うどん|饂飩|udon noodles
+おかし|お菓子|sweets
+あさごはん|朝ご飯|breakfast
+ひるごはん|昼ご飯|lunch
+ばんごはん|晩ご飯|dinner
+もり|森|forest
+こうえん|公園|park
+としょかん|図書館|library
+みせ|店|shop
+くうこう|空港|airport
+だいがく|大学|university
+かいしゃ|会社|company
+ゆうびんきょく|郵便局|post office
+おにいさん|お兄さん|older brother
+おねえさん|お姉さん|older sister
+おとうと|弟|younger brother
+いもうと|妹|younger sister
+おばあさん|お祖母さん,お婆さん|grandmother
+おじいさん|お祖父さん,お爺さん|grandfather
+いしゃ|医者|doctor
+かぎ|鍵|key
+さいふ|財布|wallet
+しゅくだい|宿題|homework
+なつ|夏|summer
+ふゆ|冬|winter
+まいにち|毎日|every day
+いま|今|now
+あつい|暑い,熱い|hot
+さむい|寒い|cold
+たかい|高い|tall, expensive
+やすい|安い|cheap
+はやい|早い,速い|early, fast
+おもしろい|面白い|interesting, funny
+かわいい|可愛い|cute
+むずかしい|難しい|difficult
+たべる|食べる|to eat
+のむ|飲む|to drink
+いく|行く|to go
+みる|見る,観る|to see
+よむ|読む|to read
+かく|書く,描く|to write
+はなす|話す|to speak
+ねる|寝る|to sleep
+あるく|歩く|to walk
+はしる|走る|to run
+およぐ|泳ぐ|to swim
+いただきます|頂きます|said before eating
+ごちそうさま|ご馳走様|thanks for the meal
+おやすみなさい|お休みなさい|good night
+さようなら|左様なら|goodbye
+はじめまして|初めまして|nice to meet you
+おねがいします|お願いします|please
+いってきます|行って来ます|I'm off (said leaving home)
+ただいま|只今|I'm home
+おかえりなさい|お帰りなさい|welcome home
+だいじょうぶ|大丈夫|all right
+ラーメン|拉麺|ramen
+ゲーム||game
+メール||email
+ペン||pen
+ノート||notebook
+ビール||beer
 `;
   /** What counts is the letters: no spaces or punctuation, and katakana the same as hiragana. */
   const letters = s => K.toHira(String(s).normalize('NFKC').toLowerCase()).replace(/[^\p{L}\p{N}ー]/gu, '');

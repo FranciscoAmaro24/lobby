@@ -10,7 +10,7 @@ test('nonsense loads as a blank save', () => {
   assert.deepEqual(odd, { ...Save.blank(), beaten: { caves: 4 } });
 });
 test('a valid save loads as itself', () => {
-  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, ride: 'skate', updated: 1700000000000 };
+  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, ride: 'skate', seen: ['walk', 'skate'], updated: 1700000000000 };
   assert.deepEqual(Save.load(JSON.stringify(s)), s);
 });
 test('two devices: beaten counts take the larger, the position and settings the later', () => {
@@ -27,4 +27,10 @@ test('the ride is kept if it is one the game knows', () => {
   assert.equal(Save.load(JSON.stringify({ ride: 'bike' })).ride, 'bike');
   assert.equal(Save.load(JSON.stringify({ ride: 'jetpack' })).ride, 'walk');
   assert.equal(Save.load(JSON.stringify({ ride: 7 })).ride, 'walk');
+});
+
+test('the rides already looked at are kept, known ones only, once each', () => {
+  const Save = require('./save.js');
+  assert.deepEqual(Save.blank().seen, ['walk']);
+  assert.deepEqual(Save.load(JSON.stringify({ seen: ['bike', 'bike', 'jetpack', 3] })).seen, ['bike']);
 });

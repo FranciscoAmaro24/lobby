@@ -6,13 +6,17 @@
   const SCALE = 3; // each drawn pixel is SCALE × SCALE pixels on the screen
   const HALF = 18; // the island runs from x = -HALF to HALF
   // Each area is a band of the island: [id, z where it starts, z where it ends]. Walking forward is towards -z.
-  const BANDS = [['village', 12, -20], ['forest', -20, -55], ['caves', -55, -88], ['castle', -88, -116]];
+  const BANDS = [['village', 12, -20], ['forest', -20, -55], ['caves', -55, -88], ['castle', -88, -116], ['volcano', -116, -155]];
   const SPAWN = { x: 0, z: 6 }, MEET = 1.2, RADIUS = 0.3;
-  const GROUND = { village: [0x74c45a, 0x6ab752], forest: [0x3f8f3a, 0x37803a], caves: [0x77716a, 0x6c665f], castle: [0x9b9aa4, 0x8f8e98] };
-  const CLOTHES = { slime: 0x5ed46a, crow: 0x2a2a33, frog: 0x49a84a, boar: 0x7a5233, owl: 0x9a7a55, fox: 0xe07a2f, bat: 0x5a3b78, golem: 0x7f7f86, spider: 0x222226, knight: 0xc0c4cc };
+  const GROUND = { village: [0x74c45a, 0x6ab752], forest: [0x3f8f3a, 0x37803a], caves: [0x77716a, 0x6c665f], castle: [0x9b9aa4, 0x8f8e98], volcano: [0x3a2f2c, 0x322826] };
+  const CLOTHES = { slime: 0x5ed46a, crow: 0x2a2a33, frog: 0x49a84a, boar: 0x7a5233, owl: 0x9a7a55, fox: 0xe07a2f, bat: 0x5a3b78, golem: 0x7f7f86, spider: 0x222226, knight: 0xc0c4cc, salamander: 0xe0461f, imp: 0xa3242f, phoenix: 0xff8a1f };
   // One large mark each, so it still reads at a third of the resolution: what the enemy asks, and in what colour.
   const SIGN = { read: ['あ', '#e07a1f'], recall: ['a', '#2f6fd1'], listen: ['♪', '#8a52c9'], word: ['語', '#c8323f'] };
-  const COUNT = { village: 6, forest: 7, caves: 7, castle: 4 };
+  const COUNT = { village: 6, forest: 7, caves: 7, castle: 4, volcano: 7 };
+  // Each area's boss, where it stands: it does not wander.
+  const BOSSES = { boss: { x: 0, z: -106 }, dragon: { x: 0, z: -146 } };
+  // Lava rivers in the volcano, each with two bridges; they glow and cannot be walked on.
+  const LAVA = [{ z: -125, bridges: [-12, 6] }, { z: -136, bridges: [-4, 13] }];
 
   const areaAt = z => (BANDS.find(([, top, bottom]) => z <= top && z > bottom) || BANDS[z > 0 ? 0 : BANDS.length - 1])[0];
   const band = id => BANDS.find(b => b[0] === id);
@@ -61,8 +65,30 @@
     });
     // Castle: towers in the corners and a keep at the back.
     for (const [x, z] of [[-14, -92], [14, -92], [-14, -112], [14, -112]]) { box(x, 3, z, 3, 6, 3, 0x7d7c86); box(x, 6.4, z, 3.6, 0.8, 3.6, 0x6a6974); block(x, z, 3, 3); }
-    box(0, 4, -114, 14, 8, 3, 0x7d7c86); block(0, -114, 14, 3);
-    return { boxes, solid, gates, tile };
+    // The keep, with a passage through the middle to the volcano's gate.
+    for (const x of [-5, 5]) { box(x, 4, -114, 6, 8, 3, 0x7d7c86); block(x, -114, 6, 3); }
+    box(0, 6.5, -114, 4, 3, 3, 0x7d7c86);
+    // Volcano: dark rocks, lava rivers with bridges, and the mountain at the far end.
+    const lava = [];
+    for (const { z, bridges } of LAVA) for (let x = -HALF; x < HALF; x++) {
+      const cx = x + 0.5;
+      if (bridges.some(b => Math.abs(cx - b) < 1.5)) { box(cx, 0.05, z, 1, 0.3, 3.2, 0x6b4a2b); continue; }
+      for (const dz of [-1, 0, 1]) { lava.push({ x: cx, y: -0.2, z: z + dz, w: 1, h: 0.45, d: 1 }); solid.add(tile(cx, z + dz)); }
+    }
+    place(30, () => {
+      const [, top, bottom] = band('volcano'), x = (rng() * 2 - 1) * (HALF - 1), z = bottom + 12 + rng() * (top - bottom - 15);
+      if (!free(x, z) || LAVA.some(l => Math.abs(z - l.z) < 3)) return false;
+      const h = 0.6 + rng() * 2, cx = Math.floor(x) + 0.5, cz = Math.floor(z) + 0.5;
+      box(cx, h / 2, cz, 1, h, 1, rng() < 0.5 ? 0x2a2220 : 0x45302a); block(cx, cz, 1, 1);
+      return true;
+    });
+    for (let i = 0; i < 6; i++) { // the mountain, in layers, behind the dragon
+      const w = 22 - i * 3.4;
+      box(0, i * 1.6 + 0.8, -153 + i * 0.4, w, 1.6, 6 - i * 0.6, i % 2 ? 0x3a2f2c : 0x2e2522);
+    }
+    block(0, -153, 22, 5);
+    lava.push({ x: 0, y: 9.7, z: -151, w: 3, h: 0.3, d: 2.4 });
+    return { boxes, solid, gates, tile, lava };
   }
 
   /** All the boxes in one draw call. */
@@ -89,6 +115,18 @@
     return s;
   }
 
+  /** A name over another player's head. */
+  function nameSign(text) {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 24;
+    const x = c.getContext('2d');
+    x.font = 'bold 15px sans-serif'; const w = Math.min(124, x.measureText(text).width + 12);
+    x.fillStyle = 'rgba(29, 29, 34, 0.8)'; x.fillRect((128 - w) / 2, 2, w, 20);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 64, 13, 120);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace;
+    const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false })); s.scale.set(1.6, 0.3, 1);
+    return s;
+  }
+
   /**
    * canvas: where to draw. me: { username, face }. people: others, the same way. save: Watashiwa's save (for where you
    * stood). open(): the areas open now. onMeet(enemy): walked into one. onBlocked(areaId): walked into a closed gate.
@@ -104,6 +142,13 @@
     const water = new T.Mesh(new T.PlaneGeometry(400, 400), new T.MeshLambertMaterial({ color: 0x3f7fc0 }));
     water.rotation.x = -Math.PI / 2; water.position.set(0, -0.9, -50); scene.add(water);
     const map = layout(); scene.add(instanced(map.boxes));
+    // Lava: drawn without light, so it glows; its colour breathes.
+    const lavaMat = new T.MeshBasicMaterial({ color: 0xff5a1a });
+    const lavaMesh = instanced(map.lava.map(b => ({ ...b, color: 0xffffff }))); lavaMesh.material = lavaMat; scene.add(lavaMesh);
+    // Smoke from the top of the volcano.
+    const smoke = [0, 1, 2, 3, 4].map(i => { const m = new T.Mesh(new T.BoxGeometry(1.4, 1.4, 1.4), new T.MeshLambertMaterial({ color: 0x5a5452, transparent: true, opacity: 0.7 })); m.userData.k = i / 5; scene.add(m); return m; });
+    // The sky turns red past the castle.
+    const skies = { normal: new T.Color(sky), volcano: new T.Color(0x6b2a22) };
     const gates = map.gates.map(g => {
       const m = new T.Mesh(new T.BoxGeometry(5, 2, 0.6), new T.MeshLambertMaterial({ color: 0x8a4b2a }));
       m.position.set(0, 1, g.z); scene.add(m);
@@ -140,7 +185,7 @@
       return { x: 0, z: (top + bottom) / 2 };
     };
     function addEnemy(area, spec, at) {
-      const person = spec.kind !== 'boss' && faces.length && rng() < 0.35 ? faces[Math.floor(rng() * faces.length)] : null;
+      const person = !BOSSES[spec.kind] && faces.length && rng() < 0.35 ? faces[Math.floor(rng() * faces.length)] : null;
       // Someone from the lobby, dressed as the kind they stand in for; otherwise the kind's own model.
       const part = person ? Models.make('person', { face: FaceTexture.faceOf(person.face, person.username), clothes: CLOTHES[spec.kind] }) : Models.make(spec.kind);
       if (person) FaceTexture.make(person.face, person.username).then(t => withFace(part, t)).catch(() => {});
@@ -153,10 +198,9 @@
       return e;
     }
     for (const area of root.Areas.AREAS) {
-      const kinds = area.enemies.filter(k => k.kind !== 'boss');
+      const kinds = area.enemies.filter(k => !BOSSES[k.kind]);
       for (let i = 0; i < (COUNT[area.id] || 4); i++) addEnemy(area, kinds[i % kinds.length]);
-      const boss = area.enemies.find(k => k.kind === 'boss');
-      if (boss) addEnemy(area, boss, { x: 0, z: -106 });
+      for (const boss of area.enemies.filter(k => BOSSES[k.kind])) addEnemy(area, boss, BOSSES[boss.kind]);
     }
 
     let state = 'walk', dueling = null, blockedSaid = -Infinity, time = 0;
@@ -166,7 +210,7 @@
     function wander(e, dt) {
       if (e.gone > 0) { e.gone -= dt; if (e.gone <= 0) { Object.assign(e, spot(e.area)); e.part.group.visible = true; e.cooldown = 2; } return; }
       e.cooldown = Math.max(0, e.cooldown - dt);
-      if (e === dueling || e.kind === 'boss') return;
+      if (e === dueling || BOSSES[e.kind]) return;
       if (e.wait > 0) { e.wait -= dt; return; }
       if (!e.target) { const [, top, bottom] = band(e.area); e.target = { x: e.x + (rng() * 2 - 1) * 6, z: Math.min(top - 1.5, Math.max(bottom + 1.5, e.z + (rng() * 2 - 1) * 6)) }; }
       const dx = e.target.x - e.x, dz = e.target.z - e.z, d = Math.hypot(dx, dz), stepBy = Math.min(d, 1.2 * dt);
@@ -213,6 +257,7 @@
         }
       }
       player.group.position.set(you.x + shake(player), you.air, you.z);
+      moveOthers(dt);
       player.animate(you.walk / 10 * 1, you.walk > 0, { air: you.air, time });
       for (const e of enemies) {
         e.part.group.position.set(e.x + shake(e.part), Math.abs(Math.sin(time * 3 + e.x)) * 0.08, e.z);
@@ -228,11 +273,65 @@
       for (const p of Object.keys(view)) view[p] += (want[p] - view[p]) * k;
       camera.position.set(view.x, view.y, view.z); camera.lookAt(view.lx, view.ly, view.lz);
       for (const g of gates) g.mesh.visible = !isOpen(g.area);
+      lavaMat.color.setHSL(0.04 + Math.sin(time * 2) * 0.012, 1, 0.52 + Math.sin(time * 3) * 0.05);
+      for (const m of smoke) { const k = (time * 0.12 + m.userData.k) % 1; m.position.set(Math.sin(k * 6 + m.userData.k * 9) * 1.2, 10.5 + k * 8, -151); m.scale.setScalar(0.6 + k * 1.6); m.material.opacity = 0.75 * (1 - k); }
+      // Past the castle the sky goes red, gradually over the first few steps.
+      const red = Math.min(1, Math.max(0, (-112 - view.lz) / 8));
+      scene.background.copy(skies.normal).lerp(skies.volcano, red); scene.fog.color.copy(scene.background);
       renderer.render(scene, camera);
+    }
+
+    // Other players (live.js): drawn where they last said they were, eased there between messages.
+    const others = new Map();
+    function other(tab, m) {
+      let o = others.get(tab);
+      if (!o) {
+        const p = people.find(p => p.username === m.name), part = Models.make('person', { face: FaceTexture.faceOf(p?.face, m.name) });
+        FaceTexture.make(p?.face, m.name).then(t => withFace(part, t)).catch(() => {});
+        const label = nameSign(m.name); label.position.y = 2.55; part.group.add(label);
+        scene.add(part.group);
+        o = { tab, name: m.name, part, x: m.x, z: m.z, yaw: m.yaw, air: m.air, ride: null, walk: 0 };
+        others.set(tab, o);
+      }
+      o.to = m;
+      if (o.ride !== m.ride) { Models.ride(o.part, m.ride); o.ride = m.ride; }
+    }
+    function moveOthers(dt) {
+      const k = 1 - Math.exp(-dt * 10);
+      for (const o of others.values()) {
+        const m = o.to;
+        o.x += (m.x - o.x) * k; o.z += (m.z - o.z) * k; o.air += (m.air - o.air) * k;
+        let turn = m.yaw - o.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); o.yaw += turn * k;
+        if (m.moving) o.walk += dt * 10;
+        o.part.group.position.set(o.x, o.air, o.z); o.part.group.rotation.y = o.yaw;
+        o.part.animate(o.walk / 10, !!m.moving, { air: o.air, time });
+      }
     }
 
     const world = {
       enemies,
+      /** Another player, where they are now: { name, x, z, yaw, air, ride, moving }. */
+      other,
+      /** Another player has gone. */
+      gone(tab) { const o = others.get(tab); if (!o) return; scene.remove(o.part.group); others.delete(tab); if (dueling === o) { state = 'walk'; dueling = null; } },
+      get others() { return [...others.values()].map(o => ({ tab: o.tab, name: o.name, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, ride: o.ride })); },
+      /** Where you are and how you are moving, for the others to see. */
+      pose: () => ({ x: Math.round(you.x * 100) / 100, z: Math.round(you.z * 100) / 100, yaw: Math.round(player.group.rotation.y * 100) / 100, air: Math.round(you.air * 100) / 100, ride: ride.id, moving: you.walk > 0 && state === 'walk' }),
+      /** A fight with another player: the two of you face each other, side on, as in a duel. */
+      versus(tab) {
+        const o = others.get(tab);
+        if (!o) return false;
+        state = 'duel'; dueling = o; you.walk = 0;
+        player.group.rotation.y = Math.atan2(o.x - you.x, o.z - you.z);
+        return true;
+      },
+      /** The fight with a player is over: a step apart, and walking again. */
+      apart() {
+        const o = dueling; state = 'walk'; dueling = null;
+        if (!o) return;
+        const dx = you.x - o.x, dz = you.z - o.z, d = Math.hypot(dx, dz) || 1;
+        for (let s = 1.6; s > 0; s -= 0.4) if (!blocked(you.x + (dx / d) * s, you.z + (dz / d) * s)) { you.x += (dx / d) * s; you.z += (dz / d) * s; break; }
+      },
       /** One frame: dt in seconds; controls from Input. */
       step(dt, controls) {
         dt = Math.min(0.1, Math.max(0, dt)); time += dt;
@@ -250,7 +349,7 @@
       leave(won) {
         const e = dueling; state = 'walk'; dueling = null;
         if (!e) return;
-        if (won) { e.part.group.visible = false; e.gone = e.kind === 'boss' ? 60 : 20; }
+        if (won) { e.part.group.visible = false; e.gone = BOSSES[e.kind] ? 60 : 20; }
         else {
           e.cooldown = 3;
           const dx = you.x - e.x, dz = you.z - e.z, d = Math.hypot(dx, dz) || 1;

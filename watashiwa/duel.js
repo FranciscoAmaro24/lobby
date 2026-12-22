@@ -18,7 +18,7 @@
    */
   function create({ K, W, area, enemy, store, rng = Math.random, now = () => performance.now() }) {
     return { K, W, area, enemy, store, rng, now, me: HEALTH, foe: enemy.health, q: null, over: null, ended: false,
-      log: [], recent: [], due: [], lastFresh: false, start: 0, pausedAt: null,
+      log: [], asked: [], recent: [], due: [], lastFresh: false, start: 0, pausedAt: null,
       keys: enemy.mode === 'word' ? [] : Areas().keys(area, enemy.mode) };
   }
   const filled = s => {
@@ -41,6 +41,7 @@
       const word = W.pick(read(d).words, d.recent, d.rng);
       d.recent = [...d.recent, word.id].slice(-4);
       d.q = { ...base, key: word.id, text: word.id, romaji: word.romaji, meaning: word.meaning, word };
+      note(d);
     } else {
       let key, fresh = false;
       const due = d.due.findIndex(x => x.at <= d.log.length);
@@ -51,6 +52,7 @@
       d.lastFresh = fresh;
       d.recent = [...d.recent, key].slice(-4);
       d.q = { ...base, key, item, script, fresh, seconds: fresh ? null : enemy.seconds, text: K.kana(item, script), romaji: item.romaji };
+      note(d);
       if (enemy.mode !== 'read') {
         d.q.items = K.options(item, script, d.keys.map(k => K.parseKey(k).item), d.rng);
         d.q.options = d.q.items.map(o => K.kana(o, script));
@@ -73,6 +75,8 @@
     if (q.mode === 'word') return t === q.romaji ? 'right' : q.romaji.startsWith(t) ? 'partial' : 'wrong';
     return d.K.check(q.item, t);
   }
+  // Every question asked, for the summary when the fight ends.
+  function note(d) { d.q.entry = d.asked.push({ text: d.q.text, romaji: d.q.romaji, meaning: d.q.meaning || null, missed: false }) - 1; }
   const result = (outcome, hit, d) => ({ outcome, hit, over: d.over });
 
   /** An answer: typed text (read, words) or the chosen option's index (recall, listen). */
@@ -108,6 +112,7 @@
     d.log.push({ key: q.key, ms: null });
     if (q.mode !== 'word') d.due.push({ key: q.key, at: d.log.length + 3 });
     q.retyping = true;
+    if (d.asked[q.entry]) d.asked[q.entry].missed = true;
     d.me = Math.max(0, d.me - d.enemy.hit);
     if (!d.me) d.over = 'lost';
     return result('wrong', { who: 'me', hurt: d.enemy.hit }, d);
@@ -130,7 +135,13 @@
     });
   }
 
-  const api = { HEALTH, hurtFor, create, ask, answer, timeout, elapsed, pause, resume, ready, end };
+  /** One answer given somewhere else (a duel with another player): ms for a right one, null for a wrong one. */
+  function practice(K, store, key, ms) {
+    const { mode, script, item } = K.parseKey(String(key));
+    if (!item || !Object.hasOwn(K.SCRIPTS, script) || !Object.hasOwn(K.MODES, mode)) return;
+    store.write(s => { const f = filled(s); K.record(f.facts, key, ms); K.count(f.stats, key, ms === null ? 'wrong' : 'right', ms ?? undefined); });
+  }
+  const api = { HEALTH, hurtFor, create, ask, answer, timeout, elapsed, pause, resume, ready, end, practice };
   if (inNode) module.exports = api;
   else root.Duel = api;
 })(typeof window !== 'undefined' ? window : globalThis);

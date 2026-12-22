@@ -142,3 +142,28 @@ test('a question asked while paused stays paused', () => {
   assert.equal(Duel.elapsed(d), 0);
   Duel.resume(d); c.t += 600; assert.equal(Duel.elapsed(d), 600); assert.ok(q);
 });
+
+test('the fight remembers every question asked, its answer, its meaning, and whether it was missed', () => {
+  const { d } = duel();
+  const q1 = Duel.ask(d); Duel.answer(d, q1.romaji);
+  const q2 = Duel.ask(d); Duel.answer(d, 'zzz'); Duel.answer(d, q2.romaji);
+  assert.deepEqual(d.asked, [
+    { text: q1.text, romaji: q1.romaji, meaning: null, missed: false },
+    { text: q2.text, romaji: q2.romaji, meaning: null, missed: true }]);
+  const w = duel({ enemy: { kind: 'knight', mode: 'word', health: 500, hit: 10, seconds: 12 }, value: { facts: {}, stats: {}, history: [], words: {} } });
+  const q = Duel.ask(w.d); Duel.answer(w.d, q.romaji);
+  assert.equal(w.d.asked[0].meaning, q.meaning); assert.ok(q.meaning);
+});
+
+test('one answer from elsewhere (a duel with a player) counts as Kana practice, right with its time or wrong', () => {
+  const Duel = require('./duel.js'), K = require('../kana-trainer/kana.js');
+  let saved = { other: 1 };
+  const store = { read: () => saved, write: change => { const s = structuredClone(saved); change(s); saved = s; } };
+  Duel.practice(K, store, 'read:h:あ', 812);
+  Duel.practice(K, store, 'read:h:あ', null);
+  assert.deepEqual(saved.facts['read:h:あ'], [812, -1]);
+  assert.equal(saved.other, 1);
+  assert.ok(saved.stats && Object.keys(saved.stats).length > 0);
+  Duel.practice(K, store, 'nonsense', 5);
+  assert.equal(saved.facts.nonsense, undefined, 'only real kana');
+});

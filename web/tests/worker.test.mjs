@@ -458,3 +458,76 @@ test('a conversation: the answer, ideas, how to say something, a second model, a
     }
   } finally { globalThis.fetch = fetch; console.error = error; }
 });
+
+test('Watashiwa together: who is where, on the rides they have, and a race when two walk into each other', async () => {
+  const { Play } = await import('../src/play.js');
+  Object.assign(Play.timing, { gap: 0, head: 20, seconds: 200 });
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const me = (await a('GET', '/api/me')).data.id, keep = async (key, value) => assert.equal((await a('PUT', `/api/progress/${key}`, { value, base: 0, user: me })).status, 200);
+  await keep('watashiwa.v1', { beaten: { village: 3 }, updated: 1 }); // rollers open, not the car
+  await keep('kana-trainer.v1', { facts: { 'read:h:あ': [900], 'read:h:い': [900], 'read:h:う': [900] } });
+  const join = (who, headers = {}) => worker.fetch(new Request(`${SITE}/api/play`, { headers: { Upgrade: 'websocket', Origin: SITE, ...(who.cookie ? { Cookie: who.cookie } : {}), ...headers } }), env);
+  assert.equal((await join(client(env))).status, 401); assert.equal((await join(a, { Origin: 'https://evil.example' })).status, 403);
+  const listen = async who => { const heard = [], socket = (await join(who)).webSocket; socket.take(t => heard.push(JSON.parse(t))); return { socket, heard, all: k => heard.filter(h => h[k]).map(h => h[k]), say: m => env.PLAY.say(socket, JSON.stringify(m)) }; };
+  const x = await listen(a), y = await listen(b);
+  assert.equal(x.heard[0].you.name, 'amy');
+  // Where they are, and the ride only if it is open to them.
+  x.say({ at: { x: 1, z: 2, yaw: 0.5, air: 0, ride: 'car', moving: true } });
+  assert.deepEqual(y.all('moved').at(-1), { tab: x.heard[0].you.tab, name: 'amy', x: 1, z: 2, yaw: 0.5, air: 0, ride: 'walk', moving: true });
+  x.say({ at: { x: 1, z: 2, yaw: 0.5, air: 0, ride: 'rollers', moving: true } }); assert.equal(y.all('moved').at(-1).ride, 'rollers');
+  const count = y.heard.length;
+  for (const bad of [{ at: { x: 'a', z: 2 } }, { at: { x: 1e9, z: 2 } }, { at: null }, 5, 'x']) x.say(bad);
+  assert.equal(y.heard.length, count, 'nonsense is not passed on');
+  // Someone busy (in a duel of their own) is walked through; otherwise walking into each other starts a race.
+  y.say({ busy: true }); y.say({ at: { x: 1.4, z: 2, yaw: 0, air: 0, ride: 'walk', moving: false } });
+  assert.equal(x.all('fight').length, 0);
+  y.say({ busy: false }); y.say({ at: { x: 1.5, z: 2, yaw: 0, air: 0, ride: 'walk', moving: false } });
+  for (let i = 0; i < 100 && !x.all('fight').length; i++) await new Promise(ok => setTimeout(ok, 10));
+  assert.deepEqual(x.all('fight')[0], { against: 'bob', tab: y.heard[0].you.tab, first: false }); assert.deepEqual(y.all('fight')[0], { against: 'amy', tab: x.heard[0].you.tab, first: true }); // bob has met less
+  const asked = async who => { for (let i = 0; i < 100 && !who.all('ask').length; i++) await new Promise(ok => setTimeout(ok, 10)); return who.all('ask').at(-1); };
+  // bob is asked first; the answer is never sent; amy's wrong answer puts her out of this one, bob's right one hits.
+  const q = await asked(y); assert.ok(!('answer' in q)); assert.ok(['あ', 'い', 'う', 'え', 'お'].includes(q.text), `from the kana bob has met: none, so the first row, not ${q.text}`);
+  await asked(x); const right = { あ: 'a', い: 'i', う: 'u', え: 'e', お: 'o' }[q.text];
+  x.say({ answer: { n: q.n, reading: q.options.find(o => o !== right) } }); assert.deepEqual(x.all('out').at(-1), { n: q.n });
+  y.say({ answer: { n: q.n, reading: right } });
+  assert.deepEqual(x.all('result').at(-1), { n: q.n, text: q.text, by: 'bob', answer: right, health: { amy: 75, bob: 100 } });
+  // Leaving in the middle loses; the leaderboard counts it.
+  env.PLAY.leave(y.socket);
+  assert.deepEqual(x.all('over').at(-1), { winner: 'amy', loser: 'bob', why: 'left' });
+  const board = (await a('GET', '/api/duels')).data;
+  assert.deepEqual(board.people, [{ username: 'amy', wins: 1, losses: 0 }, { username: 'bob', wins: 0, losses: 1 }]);
+  env.PLAY.leave(x.socket);
+});
+
+test('Watashiwa together: a race nobody answers ends by itself, with no winner, and is not counted', async () => {
+  const { Play } = await import('../src/play.js');
+  Object.assign(Play.timing, { gap: 0, head: 5, seconds: 20 });
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const join = who => worker.fetch(new Request(`${SITE}/api/play`, { headers: { Upgrade: 'websocket', Origin: SITE, Cookie: who.cookie } }), env);
+  const listen = async who => { const heard = [], socket = (await join(who)).webSocket; socket.take(t => heard.push(JSON.parse(t))); return { socket, all: k => heard.filter(h => h[k]).map(h => h[k]), say: m => env.PLAY.say(socket, JSON.stringify(m)) }; };
+  const x = await listen(a), y = await listen(b);
+  x.say({ at: { x: 0, z: 0, yaw: 0, air: 0, ride: 'walk' } }); y.say({ at: { x: 0.5, z: 0, yaw: 0, air: 0, ride: 'walk' } });
+  for (let i = 0; i < 200 && !x.all('over').length; i++) await new Promise(ok => setTimeout(ok, 10));
+  assert.deepEqual(x.all('over')[0], { winner: null, loser: null, why: 'quiet' });
+  assert.equal(x.all('ask').length, 3);
+  assert.deepEqual((await a('GET', '/api/duels')).data.people, []);
+  env.PLAY.leave(x.socket); env.PLAY.leave(y.socket);
+});
+
+test('Watashiwa together: a page that cannot fight (it just met an enemy) calls it off, with no winner', async () => {
+  const { Play } = await import('../src/play.js');
+  Object.assign(Play.timing, { gap: 50, head: 5, seconds: 200 });
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const join = who => worker.fetch(new Request(`${SITE}/api/play`, { headers: { Upgrade: 'websocket', Origin: SITE, Cookie: who.cookie } }), env);
+  const listen = async who => { const heard = [], socket = (await join(who)).webSocket; socket.take(t => heard.push(JSON.parse(t))); return { socket, all: k => heard.filter(h => h[k]).map(h => h[k]), say: m => env.PLAY.say(socket, JSON.stringify(m)) }; };
+  const x = await listen(a), y = await listen(b);
+  x.say({ at: { x: 0, z: 0, yaw: 0, air: 0, ride: 'walk' } }); y.say({ at: { x: 0.5, z: 0, yaw: 0, air: 0, ride: 'walk' } });
+  for (let i = 0; i < 100 && !y.all('fight').length; i++) await new Promise(ok => setTimeout(ok, 10));
+  y.say({ decline: true });
+  assert.deepEqual(x.all('over')[0], { winner: null, loser: null, why: 'busy' });
+  await new Promise(ok => setTimeout(ok, 120));
+  assert.equal(x.all('ask').length, 0, 'no questions after');
+  x.say({ decline: true }); // nothing to call off: nothing happens
+  assert.equal(x.all('over').length, 1);
+  env.PLAY.leave(x.socket); env.PLAY.leave(y.socket);
+});

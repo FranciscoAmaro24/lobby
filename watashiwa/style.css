@@ -37,12 +37,24 @@ kbd { font: 12px ui-monospace, monospace; padding: 1px 5px; border: 1px solid #8
 .mark { display: inline-block; min-width: 1.4em; text-align: center; border: 2px solid; background: #fff; font-weight: 700; }
 .mark.read { color: #e07a1f; } .mark.recall { color: #2f6fd1; } .mark.listen { color: #8a52c9; } .mark.word { color: #c8323f; }
 /* On a phone: a note instead of the game, for now. */
-#phone { display: none; }
+/* Touch screens: a jump button and a pause button beside the stick; no key hints. */
+.touch, .on-phone { display: none; }
+@media (pointer: coarse) {
+  .touch:not([hidden]) { display: block; position: fixed; z-index: 1; font: inherit; font-weight: 600; border: 3px solid #1d1d22; background: rgba(251, 250, 246, 0.9); color: #1d1d22; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35); touch-action: none; user-select: none; -webkit-user-select: none; }
+  #jump-button { right: 24px; bottom: 28px; width: 92px; height: 92px; font-size: 18px; }
+  #pause-button { left: 12px; top: 12px; width: 44px; height: 44px; font-size: 16px; }
+  body.paused .touch, body:has(#inventory:not([hidden])) .touch, body:has(#duel:not([hidden])) .touch, body:has(#duel:not([hidden])) .joystick { display: none; }
+  li.on-phone { display: list-item; }
+  kbd { display: none; }
+}
 @media (pointer: coarse) and (max-width: 700px) {
-  #phone { display: block; }
-  #title, #duel, .joystick { display: none !important; }
   .panel h1 { font-size: 20px; }
-  .panel a { min-height: 32px; box-sizing: border-box; }
+  .panel a, .panel button { min-height: 40px; box-sizing: border-box; }
+  .panel { padding: 14px 16px; }
+  /* The duel at the top, so the keyboard does not cover the question. */
+  .duel { top: 8px; bottom: auto; padding: 10px 12px; }
+  .duel #options button { min-height: 56px; }
+  .duel #answer { font-size: 18px; }
 }
 body.paused #duel { visibility: hidden; }
 #pause h3 { margin: 12px 0 4px; font-size: 15px; font-weight: 600; }
@@ -50,3 +62,58 @@ body.paused #duel { visibility: hidden; }
 #rides button { font-size: 14px; padding: 5px 10px; }
 #rides button[aria-pressed="true"] { background: #1d1d22; color: #fff; }
 #rides button:disabled { color: #8a8a90; border-color: #b8b8be; cursor: default; }
+.duel h3 { margin: 0 0 8px; font-size: 18px; font-weight: 600; }
+.duel ul.summary { list-style: none; margin: 0 0 12px; padding: 0; max-height: 40vh; overflow-y: auto; }
+.duel ul.summary li { display: flex; gap: 12px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #e2e0d8; }
+.duel ul.summary li > span[lang] { font-size: 22px; min-width: 2.5em; }
+.duel ul.summary .meaning { color: #555; }
+.duel ul.summary li.missed .mark { margin-left: auto; color: #c8323f; font-size: 13px; }
+#continue { font: inherit; padding: 8px 16px; border: 2px solid #1d1d22; background: #1d1d22; color: #fff; cursor: pointer; }
+#continue kbd { background: transparent; color: #fff; border-color: #fff; margin-left: 6px; }
+/* The inventory. */
+.corner { position: fixed; top: 12px; right: 12px; z-index: 1; font: inherit; font-size: 14px; padding: 6px 12px; border: 2px solid #1d1d22; background: #fbfaf6; color: #1d1d22; cursor: pointer; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.35); }
+body.paused .corner, body:has(#inventory:not([hidden])) .corner, body:has(#duel:not([hidden])) .corner { display: none; }
+.inventory { width: min(820px, 94vw); max-height: 92vh; overflow-y: auto; top: 50%; z-index: 3; }
+.inv-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.inv-head h2 { margin: 0 8px 0 0; }
+.inv-head .tabs { display: flex; gap: 0; }
+.inv-head .tabs button { margin: 0; }
+.inv-head .tabs button[aria-pressed="true"] { background: #1d1d22; color: #fff; }
+#inv-close { margin-left: auto; }
+.inv-view { display: flex; justify-content: center; background: linear-gradient(#d9e8f2, #f1efe6); border: 2px solid #1d1d22; }
+.inv-view canvas { width: 360px; height: 270px; image-rendering: pixelated; }
+.inv-name { margin: 10px 0 6px; font-size: 17px; }
+#ride-this:disabled { background: #b8b8be; border-color: #b8b8be; cursor: default; }
+#inv-tiles { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 12px; }
+#inv-tiles button { margin: 0; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
+#inv-tiles canvas { width: 100%; max-width: 96px; aspect-ratio: 1; image-rendering: pixelated; }
+#inv-tiles button[aria-selected="true"] { outline: 3px solid #e07a1f; outline-offset: -3px; }
+#inv-tiles button.locked { color: #8a8a90; }
+#inv-tiles .new { display: block; background: #c8323f; color: #fff; font-size: 11px; padding: 0 4px; }
+#inv-tiles .more { display: block; font-size: 11px; }
+.inv-found h3 { margin: 14px 0 6px; font-size: 16px; font-weight: 600; }
+.kana-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 4px; }
+.kana-grid .k { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border: 2px solid #d7d4ca; }
+.kana-grid .k span { font-size: 20px; }
+.kana-grid .k small { color: #666; }
+.kana-grid .k.known { border-color: #2f8f4e; background: #e7f4ea; }
+.inv-found ul.words { list-style: none; margin: 0; padding: 0; }
+.inv-found ul.words li { display: flex; gap: 12px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #e2e0d8; }
+.inv-found ul.words li > span[lang] { font-size: 20px; min-width: 4em; }
+.inv-found ul.words .meaning { color: #444; }
+.inv-found ul.words small { margin-left: auto; color: #666; }
+/* The inventory on a phone (after its own rules, so these win). */
+@media (pointer: coarse) and (max-width: 700px) {
+  .inventory { width: 96vw; padding: 12px; }
+  .inv-head { flex-wrap: wrap; gap: 8px; }
+  .inv-view canvas { width: 100%; height: auto; aspect-ratio: 4 / 3; }
+  #inv-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #inv-tiles button { min-width: 0; overflow-wrap: anywhere; }
+  .corner { top: 12px; right: 12px; min-height: 44px; }
+}
+/* The duel leaderboard. */
+.inv-duels table.board { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.inv-duels th, .inv-duels td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e2e0d8; }
+.inv-duels th { font-weight: 600; font-size: 14px; }
+.inv-duels td:first-child { width: 2em; color: #666; }
+.inv-duels tr.me td { background: #fff4d6; }

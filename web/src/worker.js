@@ -8,6 +8,8 @@ import { photos } from './photos.js';
 import { speech } from './speech.js';
 import { talk } from './talk.js';
 export { Room } from './room.js';
+export { Play } from './play.js';
+import Rides from '../../watashiwa/rides.js';
 
 const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
 // The same rule as notebook/server.py.
@@ -91,6 +93,22 @@ function room(request, url, env, user) {
   if (request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
   return env.ROOM.getByName('notebook').fetch(new Request('https://room/join', { headers: { Upgrade: 'websocket', 'X-User': encodeURIComponent(user.username) } }));
 }
+/** Watashiwa together (play.js). The rides someone may be seen on come from their own saved progress, not from the page. */
+async function play(request, url, env, user) {
+  if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new Problem(426, 'this address is for live connections');
+  if (request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
+  const row = await env.DB.prepare(`SELECT value FROM progress WHERE user_id = ? AND key = 'watashiwa.v1'`).bind(user.id).first();
+  let save = null; try { save = JSON.parse(row?.value); } catch { /* none, or broken: walking only */ }
+  const rides = Rides.open(save && typeof save === 'object' ? save : {});
+  const player = encodeURIComponent(JSON.stringify({ name: user.username, id: user.id, rides }));
+  return env.PLAY.getByName('watashiwa').fetch(new Request('https://play/join', { headers: { Upgrade: 'websocket', 'X-Player': player } }));
+}
+/** The leaderboard of duels between players: most wins first. */
+async function duels(db) {
+  const { results } = await db.prepare(`SELECT u.username, (SELECT count(*) FROM duels WHERE winner_id = u.id) AS wins, (SELECT count(*) FROM duels WHERE loser_id = u.id) AS losses
+    FROM users u WHERE EXISTS (SELECT 1 FROM duels WHERE winner_id = u.id OR loser_id = u.id) ORDER BY wins DESC, losses ASC, u.username LIMIT 100`).all();
+  return reply({ people: results.map(r => ({ username: r.username, wins: Number(r.wins), losses: Number(r.losses) })) });
+}
 async function notes(request, db, user, id, changed) {
   if (id === null) {
     if (request.method === 'GET') {
@@ -153,6 +171,8 @@ async function api(request, url, env, ctx) {
     case 'POST username': return auth.rename(request, db, user, await body(request));
     case 'POST links': return auth.makeLink(db, user, await body(request));
     case 'GET room': return room(request, url, env, user);
+    case 'GET play': return play(request, url, env, user);
+    case 'GET duels': return duels(db);
     case 'GET larp': return larp(db, user);
     case 'GET people': return auth.people(db, user);
     case 'POST talk': return talk(env, await body(request));
@@ -162,6 +182,7 @@ async function api(request, url, env, ctx) {
     const username = await auth.removePerson(db, user, id);
     // An open notebook of theirs would otherwise stay connected.
     await env.ROOM.getByName('notebook').fetch(new Request('https://room/leave', { method: 'POST', body: username })).catch(e => console.error(e));
+    await env.PLAY.getByName('watashiwa').fetch(new Request('https://play/leave', { method: 'POST', body: username })).catch(e => console.error(e));
     return reply({ deleted: username });
   }
   if (area === 'users') return faces(request, db, user, id);

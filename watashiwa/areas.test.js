@@ -8,7 +8,7 @@ const groupOf = key => K.ROWS.find(r => r.cells.some(c => c && c.id === K.parseK
 const scriptsOf = keys => [...new Set(keys.map(k => K.parseKey(k).script))];
 
 test('the areas, from the start outward', () => {
-  assert.deepEqual(Areas.AREAS.map(a => a.id), ['village', 'forest', 'caves', 'castle']);
+  assert.deepEqual(Areas.AREAS.map(a => a.id), ['village', 'forest', 'caves', 'castle', 'volcano']);
 });
 test('village asks only the basic hiragana rows', () => {
   const keys = Areas.keys(area('village'), 'read');
@@ -46,6 +46,20 @@ test('areas open in order', () => {
   assert.deepEqual(Areas.open({ beaten: { village: area('village').toOpen } }), ['village', 'forest']);
   assert.deepEqual(Areas.open({ beaten: { forest: 99 } }), ['village'], 'an area opens only after the one before it');
   const all = Object.fromEntries(Areas.AREAS.map(a => [a.id, a.toOpen]));
-  assert.deepEqual(Areas.open({ beaten: all }), ['village', 'forest', 'caves', 'castle']);
+  assert.deepEqual(Areas.open({ beaten: all }), ['village', 'forest', 'caves', 'castle', 'volcano']);
   assert.deepEqual(Areas.open(null), ['village']);
+});
+
+test('the volcano is past the castle: six beaten there open it, and it asks both scripts', () => {
+  const v = Areas.BY_ID.get('volcano');
+  assert.deepEqual(Areas.AREAS.map(a => a.id), ['village', 'forest', 'caves', 'castle', 'volcano']);
+  assert.equal(Areas.BY_ID.get('castle').toOpen, 6); assert.equal(v.toOpen, Infinity);
+  const all = { village: 5, forest: 6, caves: 6 };
+  assert.ok(!Areas.open({ beaten: { ...all, castle: 5 } }).includes('volcano'));
+  assert.ok(Areas.open({ beaten: { ...all, castle: 6 } }).includes('volcano'));
+  const keys = Areas.keys(v, 'read');
+  assert.ok(keys.some(k => k.startsWith('read:h:')) && keys.some(k => k.startsWith('read:k:')), 'both scripts');
+  assert.deepEqual([...new Set(v.enemies.map(e => e.kind))], ['salamander', 'imp', 'phoenix', 'dragon']);
+  assert.ok(v.enemies.every(e => e.seconds === 6));
+  assert.equal(v.enemies.find(e => e.kind === 'dragon').health, 250);
 });

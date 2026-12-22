@@ -4,7 +4,7 @@
   const inNode = typeof module !== 'undefined' && module.exports;
   const Areas = inNode ? require('./areas.js') : root.Areas;
   const Rides = inNode ? require('./rides.js') : root.Rides;
-  const blank = () => ({ at: null, beaten: {}, sound: true, ride: 'walk', updated: 0 });
+  const blank = () => ({ at: null, beaten: {}, sound: true, ride: 'walk', seen: ['walk'], updated: 0 });
   const count = n => Number.isInteger(n) && n >= 0;
   function load(text) {
     let d; try { d = JSON.parse(text); } catch { return blank(); }
@@ -14,6 +14,7 @@
     if (d.beaten && typeof d.beaten === 'object') for (const [id, n] of Object.entries(d.beaten)) if (Areas.BY_ID.has(id) && count(n) && n > 0) s.beaten[id] = n;
     if (typeof d.sound === 'boolean') s.sound = d.sound;
     if (Rides.BY_ID.has(d.ride)) s.ride = d.ride;
+    if (Array.isArray(d.seen)) s.seen = [...new Set(d.seen.filter(id => Rides.BY_ID.has(id)))]; // the rides looked at in the inventory
     if (count(d.updated)) s.updated = d.updated;
     return s;
   }

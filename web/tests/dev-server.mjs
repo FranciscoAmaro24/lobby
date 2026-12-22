@@ -46,10 +46,10 @@ export async function serve(port) {
         if (buffer.length < at + 4 + length) return;
         const mask = buffer.subarray(at, at + 4), text = Buffer.from(buffer.subarray(at + 4, at + 4 + length).map((b, i) => b ^ mask[i % 4])).toString(), kind = buffer[0] & 15;
         buffer = buffer.subarray(at + 4 + length);
-        if (kind === 8) return socket.end(); if (kind === 1) { if (text === 'ping') send('pong'); else env.ROOM.say(client, text); }
+        if (kind === 8) return socket.end(); if (kind === 1) { if (text === 'ping') send('pong'); else (client.server.owner || env.ROOM).say(client, text); }
       }
     });
-    socket.on('error', () => {}); socket.on('close', () => env.ROOM.leave(client));
+    socket.on('error', () => {}); socket.on('close', () => (client.server.owner || env.ROOM).leave(client));
   });
   await new Promise(ok => server.listen(port, '127.0.0.1', ok));
   return { server, env, requests };

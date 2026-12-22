@@ -14,13 +14,22 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
 - Quick right answers hit harder; a wrong answer, or running out of time, and the enemy hits you. A new kana is shown
   with its answer and has no time limit; after a miss the answer must be given to go on.
 - Win and the enemy goes (it comes back later elsewhere); lose and you wake in the village. Esc pauses.
-- **Areas:** village (basic hiragana), forest (all hiragana), caves (katakana), castle (words, and a boss). Beating
-  enough in an area opens the gate to the next.
+- **Areas:** village (basic hiragana), forest (all hiragana), caves (katakana), castle (words, and a boss), and past
+  the castle's keep the volcano (every kana, a dragon, and rivers of lava crossed by bridges). Beating enough in an area
+  opens the gate to the next. After a fight, what was asked stays on screen, with answers and meanings, until Continue.
+- **Phones:** the square bottom left walks, dragging elsewhere turns, Jump and the pause button are on screen; the duel
+  box sits at the top, clear of the keyboard.
+- **Together** (live.js, and the site's play.js): everyone signed in and playing sees everyone else, by name, on the
+  ride they picked (only one their own save has open). Walking into another player starts a race, judged by the site:
+  a kana and four readings, the first right answer hits for 25, a wrong one is out for that question, four hits win.
+  It is fair to whoever has met fewer kana: the questions come from those they have met, and they see each one 1.5 s
+  first. Leaving in the middle loses; three questions nobody answers call it off. Answers count as Kana practice.
+  The results make the leaderboard, the inventory's Duels page.
 - **Jump:** Space, or a controller's bottom button, while walking about. In the air you meet nobody. Jump again within
   0.15 s of landing to bunnyhop: each hop in a row adds 15% speed, up to 1.6 times.
 - **Rides** (rides.js, models.js): walking, drippy shoes, rollers, skateboard, pogo stick, mobility scooter, bike and car,
   unlocked by enemies beaten in all areas together (0, 0, 2, 5, 8, 12, 17, 24), each faster than walking, the car twice.
-  Picked in the pause menu.
+  Picked in the inventory (I, Tab, or the button in the corner), which also lists every kana and word found (found.js).
 
 ## What is kept
 
@@ -41,7 +50,11 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
 | `models.js` | Every character from boxes: each kind of enemy, and people, whose head shape and hair follow their face |
 | `world.js` | The island in Three.js, drawn at a third of the resolution; walking, enemies, gates, the camera |
 | `ui.js` | The duel screen, sounds and the Japanese voice |
-| `app.js` | Joins them, with the title and pause screens |
+| `rides.js` | The rides, and which are open after how many enemies |
+| `found.js` | Every kana and word found so far, from Kana's progress, for the inventory |
+| `inventory.js` | The inventory: rides (you on each, spinning), what is found, and the duel leaderboard |
+| `live.js` | The connection to the other players: where everyone is, and the race fights |
+| `app.js` | Joins them, with the title and pause screens, and the fights with players |
 
 Three.js comes from npm and is bundled into `/vendor/three.js` by `web/scripts/build.mjs`.
 

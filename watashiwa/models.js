@@ -278,6 +278,64 @@
       s.push({ part: arm, amp: 0.4, speed: 4, always: true });
       box(g, [0.08, 0.7, 0.56], [-0.5, 0.92, 0.1], 0x2c4f9a); box(g, [0.02, 0.5, 0.1], [-0.55, 0.92, 0.1], GOLD); box(g, [0.02, 0.1, 0.36], [-0.55, 1.0, 0.1], GOLD);
     },
+    salamander(g, s) {
+      const body = joint(g, [0, 0, 0]);
+      box(body, [0.5, 0.3, 1.1], [0, 0.25, 0], 0xe0461f); box(body, [0.42, 0.26, 0.4], [0, 0.3, 0.68], 0xe0461f);
+      for (const z of [-0.3, 0.1, 0.45]) box(body, [0.12, 0.08, 0.14], [0, 0.43, z], 0xffb02e); // spots of fire
+      eyes(body, 0.4, 0.88, 0.12, 0.08, 0xffe14d);
+      const tail = joint(body, [0, 0.22, -0.55]); box(tail, [0.22, 0.16, 0.7], [0, 0, -0.35], 0xc8381a); box(tail, [0.16, 0.16, 0.18], [0, 0.1, -0.72], glow(0xffb02e));
+      s.push({ part: tail, axis: 'y', amp: 0.5, speed: 7, always: true });
+      for (const [x, z, ph] of [[-1, 0.35, 0], [1, 0.35, Math.PI], [-1, -0.3, Math.PI], [1, -0.3, 0]]) {
+        const l = joint(body, [x * 0.3, 0.2, z]); box(l, [0.14, 0.2, 0.14], [x * 0.06, -0.1, 0], 0xa8301a);
+        s.push({ part: l, amp: 0.6, speed: 12, phase: ph, walking: true });
+      }
+    },
+    imp(g, s) {
+      for (const x of [-1, 1]) { const l = joint(g, [x * 0.13, 0.36, 0]); box(l, [0.13, 0.36, 0.14], [0, -0.18, 0], 0x5a1520); s.push({ part: l, amp: 0.7, speed: 12, phase: x > 0 ? Math.PI : 0, walking: true }); }
+      box(g, [0.46, 0.42, 0.32], [0, 0.56, 0], 0xa3242f); box(g, [0.5, 0.44, 0.44], [0, 1.0, 0.02], 0xb83040);
+      for (const x of [-1, 1]) {
+        box(g, [0.08, 0.24, 0.08], [x * 0.18, 1.3, 0], 0x2a1a1a, [0, 0, -x * 0.35]); // horns
+        const arm = joint(g, [x * 0.3, 0.74, 0]); box(arm, [0.12, 0.34, 0.12], [0, -0.16, 0], 0xa3242f);
+        s.push({ part: arm, amp: 0.8, speed: 9, phase: x > 0 ? 0 : Math.PI, always: true });
+        const w = joint(g, [x * 0.2, 0.75, -0.17]); box(w, [0.45, 0.32, 0.03], [x * 0.24, 0.08, 0], 0x3a0f18);
+        s.push({ part: w, axis: 'y', amp: 0.6 * x, speed: 14, always: true });
+      }
+      eyes(g, 1.04, 0.25, 0.11, 0.08, 0xffe14d); box(g, [0.18, 0.04, 0.02], [0, 0.88, 0.25], 0x2a0a0a);
+      const tail = joint(g, [0, 0.45, -0.16]); box(tail, [0.05, 0.05, 0.45], [0, -0.05, -0.22], 0x5a1520); box(tail, [0.12, 0.12, 0.06], [0, -0.05, -0.46], 0x2a1a1a, [0, 0, 0.78]);
+      s.push({ part: tail, axis: 'y', amp: 0.5, speed: 5, always: true });
+    },
+    phoenix(g, s) {
+      const body = joint(g, [0, 1.1, 0]);
+      box(body, [0.42, 0.42, 0.62], [0, 0, 0], 0xff8a1f); box(body, [0.34, 0.34, 0.34], [0, 0.3, 0.34], 0xffb02e);
+      box(body, [0.1, 0.08, 0.2], [0, 0.26, 0.6], 0xffe14d); eyes(body, 0.36, 0.52, 0.1, 0.07, 0x2a0a0a, null);
+      for (const [y, c] of [[0.55, 0xffe14d], [0.68, 0xff5a1a]]) box(body, [0.06, 0.18, 0.06], [0, y, 0.24], glow(c));
+      for (const [i, c] of [[0, 0xff5a1a], [1, 0xffb02e], [2, 0xffe14d]]) box(body, [0.14, 0.06, 0.6], [(i - 1) * 0.12, -0.05 - i * 0.04, -0.55], glow(c), [0.3, 0, 0]);
+      for (const x of [-1, 1]) {
+        const w = joint(body, [x * 0.2, 0.08, 0]); box(w, [0.85, 0.05, 0.42], [x * 0.44, 0, 0], 0xff5a1a); box(w, [0.4, 0.05, 0.3], [x * 0.9, 0, -0.06], glow(0xffb02e));
+        s.push({ part: w, axis: 'z', amp: 0.6 * x, speed: 8, always: true });
+      }
+      s.push({ part: body, hover: true, speed: 3 });
+    },
+    dragon(g, s) {
+      const red = 0x8e1f1a, dark = 0x4a0f0c, belly = 0xe0a040;
+      for (const [x, z, ph] of [[-1, 0.5, 0], [1, 0.5, Math.PI], [-1, -0.6, Math.PI], [1, -0.6, 0]]) {
+        const l = joint(g, [x * 0.5, 0.7, z]); box(l, [0.34, 0.7, 0.38], [0, -0.35, 0], red); box(l, [0.4, 0.12, 0.5], [0, -0.68, 0.06], dark);
+        s.push({ part: l, amp: 0.35, speed: 4, phase: ph, walking: true });
+      }
+      box(g, [1.1, 0.8, 1.8], [0, 1.1, 0], red); box(g, [0.8, 0.3, 1.4], [0, 0.76, 0.05], belly);
+      for (const z of [-0.6, -0.2, 0.2, 0.6]) box(g, [0.12, 0.24, 0.2], [0, 1.6, z], dark);
+      const neck = joint(g, [0, 1.4, 0.8]);
+      box(neck, [0.46, 0.46, 0.7], [0, 0.3, 0.3], red); box(neck, [0.62, 0.5, 0.8], [0, 0.6, 0.8], red); box(neck, [0.5, 0.18, 0.5], [0, 0.42, 1.2], dark);
+      for (const x of [-1, 1]) { box(neck, [0.14, 0.1, 0.04], [x * 0.18, 0.72, 1.21], glow(0xffe14d)); box(neck, [0.1, 0.36, 0.1], [x * 0.2, 1.0, 0.6], 0xf2ecd8, [-0.5, 0, 0]); }
+      box(neck, [0.3, 0.1, 0.1], [0, 0.4, 1.48], glow(0xff8a1f)); // fire in its mouth
+      s.push({ part: neck, amp: 0.12, speed: 2, always: true });
+      const tail = joint(g, [0, 1.0, -0.9]); box(tail, [0.5, 0.4, 1.0], [0, -0.1, -0.5], red); box(tail, [0.3, 0.26, 0.8], [0, -0.2, -1.3], red); box(tail, [0.3, 0.3, 0.1], [0, 0, -1.7], dark);
+      s.push({ part: tail, axis: 'y', amp: 0.35, speed: 2.5, always: true });
+      for (const x of [-1, 1]) {
+        const w = joint(g, [x * 0.5, 1.5, 0.1]); box(w, [1.6, 0.06, 1.1], [x * 0.85, 0.1, -0.2], dark); box(w, [0.1, 0.1, 1.2], [x * 1.6, 0.12, -0.2], red);
+        s.push({ part: w, axis: 'z', amp: 0.35 * x, speed: 2.5, always: true });
+      }
+    },
     boss(g, s) {
       for (const x of [-1, 1]) { const l = joint(g, [x * 0.3, 0.8, 0]); box(l, [0.4, 0.8, 0.44], [0, -0.4, 0], 0x5a141c); s.push({ part: l, amp: 0.3, speed: 5, phase: x > 0 ? Math.PI : 0, walking: true }); }
       box(g, [1.2, 1.1, 0.7], [0, 1.35, 0], 0x8e1f2a); box(g, [0.8, 0.5, 0.04], [0, 1.4, 0.36], 0x5a141c);
@@ -295,7 +353,7 @@
       box(g, [0.56, 0.08, 0.56], [0, 2.55, 0.05], GOLD);
     },
   };
-  const SIZE = { slime: 0.9, crow: 0.8, frog: 0.85, boar: 1, owl: 0.9, fox: 1, bat: 0.85, golem: 1.25, spider: 1, knight: 1.1, boss: 1.8, person: 1 };
+  const SIZE = { slime: 0.9, crow: 0.8, frog: 0.85, boar: 1, owl: 0.9, fox: 1, bat: 0.85, golem: 1.25, spider: 1, knight: 1.1, boss: 1.8, salamander: 1, imp: 1, phoenix: 1, dragon: 1.6, person: 1 };
 
   /** A character: kind is an enemy kind, or 'person' with { face, clothes }. */
   function make(kind, options = {}) {

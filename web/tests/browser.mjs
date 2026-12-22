@@ -591,8 +591,47 @@ try {
     await w(`delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))`);
     await w(`Watashiwa.save.beaten.village = 1`); // so this win is the second, which unlocks the rollers
     for (let i = 0; i < 40 && await w(`!Watashiwa.duel.over`); i++) { await answerRight(); await new Promise(ok => setTimeout(ok, 150)); }
-    await a.until(`Watashiwa.duel.over === 'won' && document.getElementById('duel').hidden && Watashiwa.world.state === 'walk'`, 'won');
+    // When it ends, the duel box stays as a summary of every question, until Continue.
+    await a.until(`Watashiwa.duel.over === 'won' && !!document.querySelector('#duel .summary')`, 'the summary');
+    await new Promise(ok => setTimeout(ok, 1500));
+    assert.equal(await w(`document.getElementById('duel').hidden`), false, 'the summary stays');
+    assert.equal(await w(`document.querySelectorAll('#duel .summary li').length`), await w(`Watashiwa.duel.asked.length`));
+    assert.equal(await w(`Watashiwa.world.state`), 'duel', 'nobody else is met while it shows');
+    await a.shot('watashiwa-summary');
+    await w(`document.getElementById('continue').click()`);
+    await a.until(`document.getElementById('duel').hidden && Watashiwa.world.state === 'walk'`, 'won');
     assert.match(await w(`document.getElementById('message').textContent`), /Rollers/, 'the unlock is said');
+    // The inventory: you on each ride, spinning; the rollers are new; locked rides say how many more; pick one.
+    await w(`document.getElementById('inv-button').click()`);
+    await a.until(`!document.getElementById('inventory').hidden && document.querySelectorAll('#inv-tiles button').length === 8`, 'the inventory');
+    assert.match(await w(`document.querySelector('#inv-tiles [data-ride=rollers]').textContent`), /new/);
+    assert.match(await w(`document.querySelector('#inv-tiles [data-ride=skate]').textContent`), /3 more/);
+    await w(`document.querySelector('#inv-tiles [data-ride=car]').click()`);
+    assert.match(await w(`document.querySelector('.inv-name').textContent`), /22 more enemies/);
+    assert.equal(await w(`document.getElementById('ride-this').disabled`), true, 'a locked ride cannot be picked');
+    const still = await w(`JSON.stringify(Watashiwa.world.position())`);
+    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
+    await new Promise(ok => setTimeout(ok, 500));
+    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
+    assert.equal(await w(`JSON.stringify(Watashiwa.world.position())`), still, 'the game stands still while it is open');
+    await w(`document.querySelector('#inv-tiles [data-ride=rollers]').click()`);
+    assert.equal(await w(`JSON.parse(localStorage.getItem('watashiwa.v1')).seen.includes('rollers')`), true, 'looked at: no longer new');
+    await new Promise(ok => setTimeout(ok, 400)); await a.shot('watashiwa-inventory');
+    await w(`document.getElementById('ride-this').click()`);
+    assert.equal(await w(`document.getElementById('inventory').hidden`), true);
+    assert.equal(await w(`Watashiwa.world.ride`), 'rollers');
+    assert.equal(await w(`JSON.parse(localStorage.getItem('watashiwa.v1')).ride`), 'rollers');
+    // I opens it too; the Found page lists the kana met in the duel; Escape closes it, without pausing.
+    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyI', key: 'i', windowsVirtualKeyCode: 73 });
+    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyI', key: 'i', windowsVirtualKeyCode: 73 });
+    await a.until(`!document.getElementById('inventory').hidden`, 'I opens the inventory');
+    await w(`document.getElementById('tab-found').click()`);
+    assert.ok(await w(`document.querySelectorAll('.kana-grid .k').length`) > 0, 'kana found');
+    await a.shot('watashiwa-found');
+    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 });
+    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Escape', key: 'Escape', windowsVirtualKeyCode: 27 });
+    await a.until(`document.getElementById('inventory').hidden && document.getElementById('pause').hidden`, 'Escape closes it, without pausing');
+    await w(`Watashiwa.world.setRide('walk')`);
     const times = await w(`Object.values(JSON.parse(localStorage.getItem('${KANA}')).facts).flat().filter(t => t > 0)`);
     assert.ok(times.every(t => t < 3000), `no answer took the hidden 3 seconds: ${times}`);
     assert.ok(await facts() > before, 'Kana progress grew');
@@ -612,15 +651,6 @@ try {
     await w(`dispatchEvent(new Event('focus'))`); assert.equal(await w(`Watashiwa.duel.pausedAt`), null, 'focus starts it');
     // Escape when not typing pauses, and the clock with it.
     await press('Escape', 'Escape'); await a.until(`!document.getElementById('pause').hidden`, 'paused'); await a.shot('watashiwa-pause');
-    // The rides in the pause menu: the open ones can be picked, the next says how many more enemies it needs.
-    assert.equal(await w(`document.querySelectorAll('#rides button').length`), 8);
-    assert.equal(await w(`document.querySelector('#rides [data-ride=rollers]').disabled`), false);
-    assert.match(await w(`document.querySelector('#rides [data-ride=skate]').textContent`), /3 more/);
-    assert.equal(await w(`document.querySelector('#rides [data-ride=car]').disabled`), true);
-    await w(`document.querySelector('#rides [data-ride=drippy]').click()`);
-    assert.equal(await w(`Watashiwa.world.ride`), 'drippy');
-    assert.equal(await w(`JSON.parse(localStorage.getItem('watashiwa.v1')).ride`), 'drippy');
-    assert.equal(await w(`document.querySelector('#rides [data-ride=drippy]').getAttribute('aria-pressed')`), 'true');
     // While paused the question is out of sight, and cannot be answered.
     assert.equal(await w(`getComputedStyle(document.getElementById('duel')).visibility`), 'hidden');
     const held = await answeredCount(); await w(`document.querySelectorAll('#options button').forEach(b => b.click())`);
@@ -642,6 +672,8 @@ try {
       await w(`(q => document.querySelectorAll('#options button')[q.retyping || q.fresh ? q.items.indexOf(q.item) : ${wrong}].click())(Watashiwa.duel.q)`);
       await new Promise(ok => setTimeout(ok, 100));
     }
+    await a.until(`Watashiwa.duel.over === 'lost' && !!document.querySelector('#duel .summary')`, 'the summary');
+    await press('Enter', 'Enter');
     await a.until(`Watashiwa.duel.over === 'lost' && Watashiwa.world.state === 'walk'`, 'lost');
     assert.deepEqual(await w(`(p => [Math.round(p.x), Math.round(p.z), p.area])(Watashiwa.world.position())`), [0, 6, 'village']);
   }
@@ -713,13 +745,21 @@ try {
     await a.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: { x: 0, z: -16, area: 'village' }, beaten: Object.fromEntries(Areas.AREAS.map(a => [a.id, a.toOpen === Infinity ? 0 : a.toOpen])), sound: false, updated: Date.now() }))`);
     await play();
     const areas = await a.run(`(() => { const n = {}; for (const e of Watashiwa.world.enemies) n[e.area] = (n[e.area] || 0) + 1; return n; })()`);
-    assert.deepEqual(Object.keys(areas).sort(), ['castle', 'caves', 'forest', 'village']);
+    assert.deepEqual(Object.keys(areas).sort(), ['castle', 'caves', 'forest', 'village', 'volcano']);
+    assert.equal(await a.run(`Watashiwa.world.enemies.filter(e => e.area === 'volcano' && e.kind === 'dragon').length`), 1, 'the dragon');
     assert.equal(await a.run(`(() => { const castle = Watashiwa.world.enemies.filter(e => e.area === 'castle'); const boss = castle.find(e => e.kind === 'boss'); return !!boss && castle.every(e => e === boss || e.spec.health < boss.spec.health); })()`), true);
     await hold(1500); assert.equal(await a.run(`Watashiwa.world.position().area`), 'forest');
     await a.shot('watashiwa-forest');
+    // From behind the castle's boss, through the passage in the keep, to the volcano.
+    await a.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: { x: 0, z: -109, area: 'castle' }, beaten: Object.fromEntries(Areas.AREAS.map(a => [a.id, a.toOpen === Infinity ? 0 : a.toOpen])), sound: false, updated: Date.now() }))`);
+    await play(); await hold(1800);
+    assert.equal(await a.run(`Watashiwa.world.position().area`), 'volcano');
+    await hold(1200); await a.run(`Watashiwa.world.setRide && 0`); await a.shot('watashiwa-volcano');
+    assert.equal(await a.run(`(() => { const z = Watashiwa.world.position().z; return z > -125 + 1.5; })()`), true, 'the lava river stops you');
+    await hold(1500); assert.equal(await a.run(`Watashiwa.world.position().z > -125 + 1.5`), true, 'still on this side of the lava');
     await a.run(`localStorage.removeItem('watashiwa.v1')`);
   }
-  step('Watashiwa: gates open area by area, and the castle has its boss');
+  step('Watashiwa: gates open area by area, the castle has its boss, and past it the volcano its dragon');
   {
     // Kana open in another tab: when it saves, it keeps what Watashiwa wrote in the meantime.
     await a.go('/kana-trainer/', synced);
@@ -729,6 +769,52 @@ try {
     assert.deepEqual(await a.run(`JSON.parse(localStorage.getItem('${KANA}')).facts['${key}']`), [777]);
   }
   step('Watashiwa and Kana in two tabs keep each other\'s answers');
+
+  {
+    // Two players: each sees the other, with their name; walking into each other starts a race the site judges.
+    const b = await device(); await b.on('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await b.go('/dev/sign-in?user=bob');
+    const enter = async (t, at) => {
+      await t.go('/watashiwa/', `window.Watashiwa?.world?.enemies.length > 0`);
+      await t.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: ${JSON.stringify(at)}, beaten: {}, updated: Date.now() }))`);
+      await t.go('/watashiwa/', `window.Watashiwa?.world?.enemies.length > 0`);
+      await t.run(`Watashiwa.world.enemies.forEach(e => { e.x += 100; }); document.getElementById('play').click()`);
+    };
+    await enter(a, { x: 0, z: 1, area: 'village' }); await enter(b, { x: 0, z: 4.5, area: 'village' });
+    await a.until(`Watashiwa.world.others.some(o => o.name === 'bob')`, 'amy sees bob');
+    await b.until(`Watashiwa.world.others.some(o => o.name === 'amy')`, 'bob sees amy');
+    await a.shot('watashiwa-together');
+    await b.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
+    await b.until(`!!Watashiwa.pvp || Watashiwa.world.position().z < 0`, 'bob walks to amy');
+    await b.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
+    await a.until(`Watashiwa.pvp?.against === 'bob' && document.getElementById('duel').checkVisibility()`, 'a race for amy');
+    await b.until(`Watashiwa.pvp?.against === 'amy'`, 'a race for bob');
+    assert.match(await b.run(`document.getElementById('duel').textContent`), /you see each question first/, 'bob has met fewer kana');
+    // bob answers right four times, as each question comes; amy does not answer. The right reading, from the kana shown.
+    for (let i = 0; i < 4; i++) {
+      await b.until(`(q => q && !q.done && q.chose === null)(Watashiwa.pvp?.q)`, `question ${i + 1} for bob`);
+      if (i === 0) await a.shot('watashiwa-pvp');
+      await b.run(`(() => { const q = Watashiwa.pvp.q, item = Kana.ITEMS.find(k => Kana.kana(k, 'h') === q.text || Kana.kana(k, 'k') === q.text);
+        document.querySelectorAll('#options button')[q.options.indexOf(item.romaji)].click(); })()`);
+      await b.until(`Watashiwa.pvp.q.done`, `question ${i + 1} judged`);
+    }
+    await b.until(`/You beat amy!/.test(document.getElementById('duel').textContent)`, 'bob won');
+    await a.until(`/bob beat you/.test(document.getElementById('duel').textContent)`, 'amy lost');
+    assert.equal(await a.run(`document.querySelectorAll('#duel ul.summary li.missed').length`), 4);
+    for (const t of [a, b]) { await t.run(`document.getElementById('continue').click()`); await t.until(`!Watashiwa.pvp && Watashiwa.world.state === 'walk'`); }
+    // The leaderboard, in the inventory.
+    await a.run(`document.getElementById('inv-button').click()`); await a.until(`!document.getElementById('inventory').hidden`);
+    await a.run(`document.getElementById('tab-duels').click()`);
+    await a.until(`document.querySelectorAll('.inv-duels tbody tr').length === 2`, 'the leaderboard');
+    assert.deepEqual(await a.run(`[...document.querySelectorAll('.inv-duels tbody tr')].map(r => r.textContent)`), ['1bob10', '2amy01']);
+    await a.shot('watashiwa-duels');
+    await a.run(`document.getElementById('inv-close').click()`);
+    // bob closes the game: amy sees him go.
+    await b.go('/');
+    await a.until(`!Watashiwa.world.others.some(o => o.name === 'bob')`, 'bob is gone').catch(async e => { throw new Error(`${e.message}: ${await a.run('JSON.stringify(Watashiwa.world.others)')}`); });
+    await a.run(`localStorage.removeItem('watashiwa.v1')`);
+  }
+  step('Watashiwa together: players see each other, race when they meet, and a leaderboard keeps the results');
   }
   // Every page on a phone: nothing runs off the side, and everything to tap is large enough.
   if (part === 'all' || part === 'phone') {
@@ -781,7 +867,25 @@ try {
     await q.run(`document.getElementById('delete').click()`); await q.until(`document.getElementById('list').checkVisibility() && document.getElementById('restore').checkVisibility()`); assert.equal(await panes(), 'list'); await look('note-deleted');
     await q.run(`document.getElementById('restore').click()`); await q.until(`document.getElementById('editor').checkVisibility() && document.getElementById('editor').value === 'From a phone'`);
     await q.run(`document.getElementById('delete').click()`); await q.until(`window.Notebook.notes.every(n => n.body !== 'From a phone')`);
-    await q.go('/watashiwa/', `!!window.Watashiwa?.world`); assert.match(await q.run(`document.body.innerText`), /Watashiwa is made for a computer/); await look('watashiwa');
+    // Watashiwa plays on a phone: the stick, a jump button and a pause button; the inventory; the duel box at the top.
+    await q.on('Emulation.setFocusEmulationEnabled', { enabled: true }); // a tab behind another gets no animation frames: the game would stand still
+    await q.go('/watashiwa/', `!!window.Watashiwa?.world`); await look('watashiwa-title');
+    await q.run(`document.getElementById('play').click(); Watashiwa.world.enemies.forEach(e => { e.x += 100; })`);
+    for (const id of ['jump-button', 'pause-button', 'inv-button']) assert.equal(await q.run(`document.getElementById('${id}').checkVisibility()`), true, id);
+    assert.equal(await q.run(`document.querySelector('.joystick').checkVisibility()`), true, 'the stick');
+    await look('watashiwa');
+    const jump = await q.run(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('jump-button').getBoundingClientRect())`);
+    await q.run(`window.__top = 0; (function high() { __top = Math.max(__top, Watashiwa.world.position().air); requestAnimationFrame(high); })()`);
+    await q.on('Input.synthesizeTapGesture', { x: jump[0], y: jump[1], gestureSourceType: 'touch' });
+    await q.until(`__top > 0.3`, 'the jump button jumps');
+    await q.run(`document.getElementById('inv-button').click()`); await q.until(`!document.getElementById('inventory').hidden`); await look('watashiwa-inventory');
+    await q.run(`document.getElementById('inv-close').click()`);
+    await q.run(`document.getElementById('pause-button').click()`); await q.until(`!document.getElementById('pause').hidden`); await look('watashiwa-pause');
+    await q.run(`document.getElementById('resume').click()`);
+    await q.run(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === 'village' && e.mode === 'recall'); e.x = p.x + 0.6; e.z = p.z; })()`);
+    await q.until(`Watashiwa.duel?.q && document.getElementById('duel').checkVisibility()`, 'a duel on a phone');
+    assert.ok(await q.run(`document.getElementById('duel').getBoundingClientRect().top`) < 60, 'the duel box is at the top');
+    await look('watashiwa-duel');
     await q.go('/login/'); await look('login');
   step('every page fits a phone, and the notebook shows the list or a note');
   }
