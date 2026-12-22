@@ -499,6 +499,25 @@ test('Watashiwa together: who is where, on the rides they have, and a race when 
   env.PLAY.leave(x.socket);
 });
 
+test('Watashiwa together: the others see what you wear, from your own save only, and again after you change', async () => {
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const me = (await a('GET', '/api/me')).data.id; let base = 0;
+  const keep = async value => { const r = await a('PUT', '/api/progress/watashiwa.v1', { value, base, user: me }); assert.equal(r.status, 200, r.text); base = r.data.version; };
+  await keep({ beaten: {}, items: { crown: 1, stick: 2 }, worn: { hat: 'crown', weapon: 'katana', cape: 'stick', aura: '<b>' }, updated: 1 });
+  const join = who => worker.fetch(new Request(`${SITE}/api/play`, { headers: { Upgrade: 'websocket', Origin: SITE, Cookie: who.cookie } }), env);
+  const listen = async who => { const heard = [], socket = (await join(who)).webSocket; socket.take(t => heard.push(JSON.parse(t))); return { socket, all: k => heard.filter(h => h[k]).map(h => h[k]), say: m => env.PLAY.say(socket, JSON.stringify(m)) }; };
+  const x = await listen(a), y = await listen(b), at = { x: 1, z: 2, yaw: 0, air: 0, ride: 'walk', moving: false };
+  x.say({ at, worn: { hat: 'wizard-hat' } });
+  assert.deepEqual(y.all('moved').at(-1).worn, { hat: 'crown' }, 'owned, known and in its slot; what the page says is not asked');
+  await keep({ beaten: { village: 3 }, items: { crown: 1, stick: 2 }, worn: { weapon: 'stick' }, updated: 2 });
+  const before = y.all('moved').length; x.say({ dressed: true });
+  for (let i = 0; i < 100 && y.all('moved').length === before; i++) await new Promise(ok => setTimeout(ok, 10));
+  assert.deepEqual(y.all('moved').at(-1), { tab: x.all('you')[0].tab, name: 'amy', ...at, worn: { weapon: 'stick' } });
+  x.say({ at: { ...at, ride: 'rollers' } }); assert.equal(y.all('moved').at(-1).ride, 'rollers', 'a ride opened since is seen too');
+  const z = await listen(b); assert.deepEqual(z.all('here')[0].find(p => p.name === 'amy').worn, { weapon: 'stick' }, 'someone who comes later sees it');
+  for (const s of [x, y, z]) env.PLAY.leave(s.socket);
+});
+
 test('Watashiwa together: a race nobody answers ends by itself, with no winner, and is not counted', async () => {
   const { Play } = await import('../src/play.js');
   Object.assign(Play.timing, { gap: 0, head: 5, seconds: 20 });

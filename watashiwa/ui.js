@@ -98,14 +98,14 @@
       mark(i, cls) { options.children[i]?.classList.add(cls); },
       note(text, cls = '') { feedback.className = `feedback ${cls}`; put(feedback, text); },
       /** The fight is over: what was asked, each with its answer and meaning (the missed ones marked), until Continue. */
-      summary(asked, over, onDone, title = over === 'won' ? `You beat ${who.name}!` : `${who.name} beat you.`) {
+      summary(asked, over, onDone, title = over === 'won' ? `You beat ${who.name}!` : `${who.name} beat you.`, more = null) {
         current = null;
         let done = false; const go = () => { if (!done) { done = true; onDone(); } };
         const list = el('ul', { class: 'summary' }, ...asked.map(a => el('li', { class: a.missed ? 'missed' : '' },
           jp(a.text), el('span', { class: 'romaji' }, a.romaji), a.meaning ? el('span', { class: 'meaning' }, `“${a.meaning}”`) : null,
           a.missed ? el('span', { class: 'mark' }, 'missed') : null)));
         const next = el('button', { type: 'button', id: 'continue', class: 'primary', onclick: go }, 'Continue ', el('kbd', {}, 'Enter'));
-        put(box, el('h3', {}, title), list, next);
+        put(box, el('h3', {}, title), more, list, next);
         next.focus();
         return go;
       },

@@ -63,3 +63,6 @@ test('the volcano is past the castle: six beaten there open it, and it asks both
   assert.ok(v.enemies.every(e => e.seconds === 6));
   assert.equal(v.enemies.find(e => e.kind === 'dragon').health, 250);
 });
+test('the two bosses are marked, for what they drop', () => {
+  assert.deepEqual(Areas.AREAS.flatMap(a => a.enemies).filter(e => e.boss).map(e => e.kind), ['boss', 'dragon']);
+});

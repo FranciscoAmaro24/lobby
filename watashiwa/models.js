@@ -175,8 +175,8 @@
     const shirt = clothes ?? (a ? hex(F.FAVOURITE[a.color] ?? 0x3b6fd1) : 0x3b6fd1);
     const g = new T.Group(), swing = [];
     for (const s of [-1, 1]) { const j = joint(g, [s * 0.17, 0.5, 0]); box(j, [0.26, 0.5, 0.26], [0, -0.25, 0], 0x333344); swing.push({ part: j, amp: 0.6, speed: 10, phase: s > 0 ? Math.PI : 0, walking: true }); }
-    box(g, [0.72, 0.72, 0.42], [0, 0.86, 0], shirt);
-    for (const s of [-1, 1]) { const j = joint(g, [s * 0.47, 1.18, 0]); box(j, [0.2, 0.62, 0.22], [0, -0.28, 0], shirt); box(j, [0.18, 0.12, 0.2], [0, -0.64, 0], skin); swing.push({ part: j, amp: 0.5, speed: 10, phase: s > 0 ? 0 : Math.PI, walking: true }); }
+    const shirts = [box(g, [0.72, 0.72, 0.42], [0, 0.86, 0], shirt)];
+    for (const s of [-1, 1]) { const j = joint(g, [s * 0.47, 1.18, 0]); shirts.push(box(j, [0.2, 0.62, 0.22], [0, -0.28, 0], shirt)); box(j, [0.18, 0.12, 0.2], [0, -0.64, 0], skin); swing.push({ part: j, amp: 0.5, speed: 10, phase: s > 0 ? 0 : Math.PI, walking: true }); }
     const head = joint(g, [0, 1.53, 0]);
     head.scale.set(...(HEADS[a?.face.shape] || HEADS.round));
     const front = new T.MeshLambertMaterial({ color: 0xffffff });
@@ -187,7 +187,8 @@
     const hair = joint(head, [0, 0, 0]);
     (HAIR[a?.hair.style] || HAIR.crop)(hair, hairColor);
     if (a) features(head, a);
-    return { group: g, head, hair, front, swing, legs: swing.slice(0, 2).map(x => x.part), arms: swing.slice(2, 4).map(x => x.part) };
+    for (const m of shirts) m.userData.own = m.material;
+    return { group: g, head, hair, front, swing, shirts, legs: swing.slice(0, 2).map(x => x.part), arms: swing.slice(2, 4).map(x => x.part) };
   }
 
   // ---------- enemies ----------
@@ -373,6 +374,7 @@
         s.part.rotation[s.axis || 'x'] = on ? Math.sin(time * s.speed + (s.phase || 0)) * s.amp : 0;
       }
       if (m.ride) m.ride.animate(time, moving, more);
+      for (const w of m.worn || []) w(more.time ?? time, moving);
     };
     return m;
   }
@@ -508,5 +510,133 @@
     if (id === 'walk' || !RIDES[id]) m.ride.animate = (t, moving, { air = 0 } = {}) => { if (air > 0.05) m.legs.forEach((l, i) => { l.rotation.x = i ? -0.5 : 0.3; }); };
     return { id: m.ride.id, group: g };
   }
-  root.Models = { HEADS, HAIR, SIZE, KINDS: Object.keys(KINDS), has: kind => kind === 'person' || !!KINDS[kind], make, ride, RIDES: Object.keys(RIDES) };
+
+  // ---------- things worn (loot.js) ----------
+  // Every box worn is marked userData.worn, so wearing again takes them all away. Epic and legendary things glow a little,
+  // and legendary ones pulse. Each part that moves gives a function of (time, moving), run by animate.
+  const shine = new Map();
+  function lit(color, rarity) {
+    if (rarity !== 'epic' && rarity !== 'legendary') return mat(color);
+    const k = `${rarity}${color}`;
+    if (!shine.has(k)) shine.set(k, new T.MeshLambertMaterial({ color, emissive: color, emissiveIntensity: rarity === 'legendary' ? 0.5 : 0.3 }));
+    return shine.get(k);
+  }
+  const wbox = (parent, size, at, color, rot) => { const m = box(parent, size, at, color, rot); m.userData.worn = true; return m; };
+  const wjoint = (parent, at) => { const g = joint(parent, at); g.userData.worn = true; return g; };
+  const RAINBOW = [0xe8413c, 0xf29b30, 0xf2dc3a, 0x4fbf4a, 0x3b7dd8, 0x8a4fd1];
+  const WEAR = {
+    hat(m, { shape, color }, c) {
+      const h = wjoint(m.head, [0, H, 0]), dark = mat(darker(color, 0.3));
+      if (shape === 'brim') { wbox(h, [0.95, 0.05, 0.95], [0, 0.04, 0], c); wbox(h, [0.6, 0.2, 0.6], [0, 0.15, 0], c); wbox(h, [0.62, 0.05, 0.62], [0, 0.08, 0], 0xb32638); }
+      else if (shape === 'cap') { wbox(h, [0.68, 0.2, 0.68], [0, 0.08, 0], c); wbox(h, [0.1, 0.12, 0.1], [0, 0.24, 0], dark); }
+      else if (shape === 'helmet') { wbox(h, [0.72, 0.24, 0.72], [0, 0.08, 0], c); wbox(h, [0.16, 0.12, 0.06], [0, 0.06, 0.37], glow(0xfff6c0)); }
+      else if (shape === 'helm') { wbox(h, [0.72, 0.22, 0.72], [0, 0.06, 0], c); for (const s of [-1, 1]) wbox(h, [0.06, 0.5, 0.6], [s * 0.36, -0.2, -0.04], c); wbox(h, [0.08, 0.24, 0.08], [0, 0.28, -0.1], 0xb32638); }
+      else if (shape === 'horns') { wbox(h, [0.7, 0.08, 0.7], [0, 0.02, 0], dark); for (const s of [-1, 1]) { wbox(h, [0.12, 0.26, 0.12], [s * 0.26, 0.14, 0], c, [0, 0, -s * 0.5]); wbox(h, [0.09, 0.16, 0.09], [s * 0.36, 0.32, 0], c, [0, 0, -s * 0.9]); } }
+      else if (shape === 'cone') { [[0.9, 0.05], [0.56, 0.18], [0.4, 0.18], [0.24, 0.16], [0.12, 0.12]].reduce((y, [w, hh]) => { wbox(h, [w, hh, w], [0, y + hh / 2, 0], c); return y + hh; }, 0.02); wbox(h, [0.58, 0.05, 0.58], [0, 0.12, 0], glow(0xffd24a)); }
+      else if (shape === 'crown') { for (const [x, z, w, d] of [[0, 0.3, 0.64, 0.06], [0, -0.3, 0.64, 0.06], [0.3, 0, 0.06, 0.64], [-0.3, 0, 0.06, 0.64]]) wbox(h, [w, 0.16, d], [x, 0.08, z], c); for (const [x, z] of [[0, 0.3], [0.3, 0], [-0.3, 0], [0, -0.3]]) wbox(h, [0.08, 0.12, 0.08], [x, 0.22, z], c); wbox(h, [0.08, 0.08, 0.03], [0, 0.08, 0.33], glow(0xe8413c)); }
+      return null;
+    },
+    glasses(m, { shape, color }, c) {
+      const f = wjoint(m.head, [0, 0.03, H + 0.03]), lens = s => [s * 0.14, 0, 0];
+      if (shape === 'round' || shape === 'shades') { for (const s of [-1, 1]) wbox(f, [0.18, 0.15, 0.03], lens(s), shape === 'shades' ? c : 0x2b2b30); if (shape === 'round') for (const s of [-1, 1]) wbox(f, [0.12, 0.09, 0.035], lens(s), 0xd8eef8); wbox(f, [0.1, 0.03, 0.03], [0, 0.03, 0], c); }
+      else if (shape === 'goggles') { wbox(f, [0.7, 0.07, 0.05], [0, 0, -0.04], c); for (const s of [-1, 1]) { wbox(f, [0.19, 0.17, 0.06], lens(s), 0x3a3a40); wbox(f, [0.13, 0.11, 0.065], lens(s), 0x9fd8ff); } }
+      else if (shape === 'monocle') { wbox(f, [0.16, 0.16, 0.03], lens(1), c); wbox(f, [0.11, 0.11, 0.035], lens(1), 0xd8eef8); wbox(f, [0.02, 0.3, 0.02], [0.2, -0.2, 0], c); }
+      else if (shape === 'visor') { wbox(f, [0.58, 0.1, 0.04], [0, 0, 0], c); }
+      else if (shape === 'stars') { for (const s of [-1, 1]) { wbox(f, [0.18, 0.08, 0.03], lens(s), c); wbox(f, [0.08, 0.18, 0.03], lens(s), c); } wbox(f, [0.1, 0.03, 0.03], [0, 0.02, 0], c); }
+      return null;
+    },
+    beard(m, { shape }, c) {
+      const b = wjoint(m.head, [0, -0.16, H + 0.02]);
+      if (shape === 'stubble') { wbox(b, [0.5, 0.16, 0.02], [0, -0.04, 0], c); return null; }
+      if (shape === 'goatee') { wbox(b, [0.16, 0.18, 0.06], [0, -0.12, 0.01], c); wbox(b, [0.3, 0.04, 0.03], [0, 0.06, 0], c); return null; }
+      wbox(b, [0.58, 0.2, 0.08], [0, -0.06, 0], c); wbox(b, [0.42, 0.26, 0.08], [0, -0.28, 0.01], c); const tip = wbox(b, [0.22, 0.2, 0.08], [0, -0.5, 0.02], c);
+      return t => { tip.rotation.z = Math.sin(t * 2) * 0.08; };
+    },
+    suit(m, { shape, color }, c) {
+      for (const s of m.shirts) s.material = c;
+      if (shape === 'metal') { const b = wjoint(m.inner, [0, 0.86, 0]); wbox(b, [0.76, 0.06, 0.46], [0, 0.2, 0], mat(darker(color, 0.25))); wbox(b, [0.76, 0.06, 0.46], [0, -0.2, 0], mat(darker(color, 0.25))); }
+      if (shape === 'straps') { const b = wjoint(m.inner, [0, 0.86, 0]); for (const s of [-1, 1]) wbox(b, [0.08, 0.5, 0.44], [s * 0.2, 0.05, 0], mat(darker(color, 0.2))); }
+      return null;
+    },
+    cape(m, { shape, color }, c) {
+      const j = wjoint(m.inner, [0, 1.2, -0.23]);
+      if (shape === 'wings') {
+        const w = [-1, 1].map(s => { const k = wjoint(j, [s * 0.12, -0.1, 0]); wbox(k, [0.6, 0.45, 0.04], [s * 0.32, -0.1, 0], c); wbox(k, [0.3, 0.2, 0.04], [s * 0.5, 0.18, 0], c); return [k, s]; });
+        return (t, moving) => { for (const [k, s] of w) k.rotation.y = s * (0.35 + Math.sin(t * (moving ? 9 : 3)) * 0.25); };
+      }
+      wbox(j, [0.74, 0.08, 0.1], [0, 0.02, 0.02], mat(darker(color, 0.25)));
+      wbox(j, [0.72, 0.92, 0.04], [0, -0.48, 0], c);
+      return (t, moving) => { j.rotation.x = (moving ? 0.35 : 0.08) + Math.sin(t * (moving ? 6 : 1.6)) * 0.06; };
+    },
+    weapon(m, { shape, color }, c) {
+      const hand = wjoint(m.arms[0], [0, -0.64, 0.12]), wood = mat(0x7a4f2a), grip = mat(0x2b2220);
+      hand.rotation.x = Math.PI / 2 - 0.3;
+      if (shape === 'stick') { wbox(hand, [0.07, 0.8, 0.07], [0, 0.3, 0], c, [0, 0, 0.1]); wbox(hand, [0.05, 0.18, 0.05], [0.08, 0.5, 0], c, [0, 0, -0.6]); }
+      else if (shape === 'sword' || shape === 'katana') {
+        const long = shape === 'katana'; wbox(hand, [0.07, 0.22, 0.07], [0, 0, 0], grip);
+        wbox(hand, long ? [0.08, 0.05, 0.08] : [0.3, 0.06, 0.08], [0, 0.13, 0], long ? glow(0xffd24a) : mat(0x9a7a3a));
+        wbox(hand, [0.08, long ? 1.0 : 0.72, 0.03], [0, long ? 0.66 : 0.52, 0], c);
+      } else if (shape === 'spear') { wbox(hand, [0.06, 1.4, 0.06], [0, 0.3, 0], wood); wbox(hand, [0.12, 0.22, 0.04], [0, 1.08, 0], c); }
+      else if (shape === 'pick') { wbox(hand, [0.07, 0.8, 0.07], [0, 0.3, 0], wood); wbox(hand, [0.6, 0.08, 0.08], [0, 0.68, 0], c, [0, 0, 0.12]); }
+      else if (shape === 'staff') {
+        wbox(hand, [0.07, 1.2, 0.07], [0, 0.3, 0], mat(0x3a2a20)); const gem = wbox(hand, [0.16, 0.16, 0.16], [0, 0.98, 0], glow(color));
+        return t => { gem.rotation.y = t * 2; gem.rotation.x = t; gem.scale.setScalar(1 + Math.sin(t * 5) * 0.12); };
+      }
+      return null;
+    },
+    aura(m, { shape, color }, c) {
+      const g = wjoint(m.group, [0, 0, 0]);
+      if (shape === 'ring') {
+        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; wbox(g, [0.18, 0.03, 0.1], [Math.sin(a) * 0.7, 0.03, Math.cos(a) * 0.7], c, [0, a, 0]); }
+        return t => { g.rotation.y = t * 0.6; };
+      }
+      if (shape === 'halo') {
+        const top = wjoint(m.head, [0, H + 0.3, 0]);
+        for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; wbox(top, [0.16, 0.04, 0.06], [Math.sin(a) * 0.34, 0, Math.cos(a) * 0.34], glow(color), [0, a, 0]); }
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; wbox(g, [0.16, 0.02, 0.08], [Math.sin(a) * 0.8, 0.02, Math.cos(a) * 0.8], glow(color), [0, a, 0]); }
+        return t => { top.rotation.y = t; top.position.y = H + 0.3 + Math.sin(t * 2) * 0.03; g.rotation.y = -t * 0.4; };
+      }
+      const motes = Array.from({ length: 12 }, (_, i) => wbox(g, [0.07, 0.07, 0.07], [0, 0, 0], glow(color)));
+      return t => motes.forEach((b, i) => {
+        const k = (t * 0.35 + i / motes.length) % 1, a = i * 2.4 + t * 0.8;
+        b.position.set(Math.sin(a) * (0.55 + 0.1 * Math.sin(i)), 0.1 + k * 1.9, Math.cos(a) * (0.55 + 0.1 * Math.sin(i))); b.scale.setScalar(1 - k * 0.7);
+      });
+    },
+    ride(m, { shape, color }, c) {
+      // Behind you while you move: dust or leaves kicked up, sparks, flames, or a rainbow.
+      const g = wjoint(m.group, [0, 0, 0]), n = shape === 'rainbow' ? RAINBOW.length : 10;
+      const bits = Array.from({ length: n }, (_, i) => shape === 'rainbow'
+        ? wbox(g, [0.5, 0.06, 1.4], [0, 0.12 + i * 0.06, -1.05], glow(RAINBOW[i]))
+        : wbox(g, [0.12, 0.12, 0.12], [0, 0, 0], shape === 'trail' ? c : glow(shape === 'flames' && i % 2 ? 0xffd24a : color)));
+      return (t, moving) => {
+        g.visible = moving;
+        if (!moving) return;
+        if (shape === 'rainbow') { bits.forEach((b, i) => { b.position.y = 0.12 + i * 0.06 + Math.sin(t * 6 - i) * 0.02; }); return; }
+        bits.forEach((b, i) => {
+          const k = (t * (shape === 'trail' ? 1.6 : 2.6) + i / n) % 1, side = Math.sin(i * 7.1) * 0.35;
+          const up = shape === 'flames' ? k * 0.8 : shape === 'sparks' ? Math.abs(Math.sin(k * Math.PI)) * 0.5 : k * 0.3;
+          b.position.set(side * (1 + k), 0.08 + up, -0.35 - k * 1.1); b.scale.setScalar(Math.max(0.05, 1 - k));
+          b.rotation.set(t * 3 + i, t * 2, 0);
+        });
+      };
+    },
+  };
+  /** Dresses a person (from make('person')) in worn ({ slot: id }), taking away what was worn before. */
+  function wear(m, worn = {}) {
+    if (!m.legs) return;
+    const gone = []; m.group.traverse(o => { if (o.userData.worn) gone.push(o); });
+    for (const o of gone) o.parent?.remove(o);
+    for (const s of m.shirts || []) s.material = s.userData.own;
+    m.worn = [];
+    const L = root.Loot;
+    for (const slot of Object.keys(WEAR)) {
+      const item = L?.BY_ID.get(worn?.[slot]);
+      if (!item || item.slot !== slot) continue;
+      const f = WEAR[slot](m, item.look, lit(item.look.color, item.rarity));
+      if (f) m.worn.push(f);
+      const c = lit(item.look.color, item.rarity);
+      if (item.rarity === 'legendary') m.worn.push(t => { c.emissiveIntensity = 0.4 + Math.sin(t * 3) * 0.2; });
+    }
+  }
+  root.Models = { HEADS, HAIR, SIZE, KINDS: Object.keys(KINDS), has: kind => kind === 'person' || !!KINDS[kind], make, ride, wear, WEAR: Object.keys(WEAR), RIDES: Object.keys(RIDES) };
 })(window);

@@ -9,7 +9,7 @@ import { speech } from './speech.js';
 import { talk } from './talk.js';
 export { Room } from './room.js';
 export { Play } from './play.js';
-import Rides from '../../watashiwa/rides.js';
+import { look } from './play.js';
 
 const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
 // The same rule as notebook/server.py.
@@ -93,14 +93,12 @@ function room(request, url, env, user) {
   if (request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
   return env.ROOM.getByName('notebook').fetch(new Request('https://room/join', { headers: { Upgrade: 'websocket', 'X-User': encodeURIComponent(user.username) } }));
 }
-/** Watashiwa together (play.js). The rides someone may be seen on come from their own saved progress, not from the page. */
+/** Watashiwa together (play.js). The rides and clothes someone may be seen in come from their own saved progress, not from the page. */
 async function play(request, url, env, user) {
   if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new Problem(426, 'this address is for live connections');
   if (request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
   const row = await env.DB.prepare(`SELECT value FROM progress WHERE user_id = ? AND key = 'watashiwa.v1'`).bind(user.id).first();
-  let save = null; try { save = JSON.parse(row?.value); } catch { /* none, or broken: walking only */ }
-  const rides = Rides.open(save && typeof save === 'object' ? save : {});
-  const player = encodeURIComponent(JSON.stringify({ name: user.username, id: user.id, rides }));
+  const player = encodeURIComponent(JSON.stringify({ name: user.username, id: user.id, ...look(row?.value) }));
   return env.PLAY.getByName('watashiwa').fetch(new Request('https://play/join', { headers: { Upgrade: 'websocket', 'X-Player': player } }));
 }
 /** The leaderboard of duels between players: most wins first. */

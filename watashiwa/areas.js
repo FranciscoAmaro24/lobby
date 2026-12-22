@@ -19,12 +19,12 @@
       { kind: 'spider', mode: 'listen', health: 80, hit: 25, seconds: 7 }] },
     { id: 'castle', name: 'Castle', rows: [], scripts: [], words: true, toOpen: 6, enemies: [
       { kind: 'knight', mode: 'word', health: 100, hit: 30, seconds: 12 },
-      { kind: 'boss', mode: 'word', health: 200, hit: 35, seconds: 12 }] },
+      { kind: 'boss', mode: 'word', health: 200, hit: 35, seconds: 12, boss: true }] },
     { id: 'volcano', name: 'Volcano', rows: rows('basic', 'voiced', 'combo'), scripts: ['h', 'k'], words: false, toOpen: Infinity, enemies: [
       { kind: 'salamander', mode: 'read', health: 120, hit: 35, seconds: 6 },
       { kind: 'imp', mode: 'recall', health: 110, hit: 35, seconds: 6 },
       { kind: 'phoenix', mode: 'listen', health: 120, hit: 35, seconds: 6 },
-      { kind: 'dragon', mode: 'read', health: 250, hit: 40, seconds: 6 }] },
+      { kind: 'dragon', mode: 'read', health: 250, hit: 40, seconds: 6, boss: true }] },
   ];
   /** The Kana facts an area asks in one mode (none for the castle, which asks words). */
   const keys = (area, mode) => area.words ? [] : K.poolKeys(mode, area.scripts, area.rows);
