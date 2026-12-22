@@ -13,6 +13,7 @@
     return { x: x * k, y: y * k };
   }
   const KEYS = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+  const DRAG = 0.006, LOCKED = 0.0022; // radians the view turns for each pixel: dragged, and locked to the mouse
   const WALKING = new Set([...Object.keys(KEYS), 'KeyQ', 'KeyE', 'Space']);
 
   /** keys: the codes held; pads: from navigator.getGamepads(); stick: the on-screen one; before: the last result. */
@@ -33,15 +34,16 @@
     if (stick) { x += num(stick.x); y += num(stick.y); }
     const total = Math.hypot(x, y); if (total > 1) { x /= total; y /= total; }
     const choose = pressed.findIndex((p, i) => p && !before?.pressed?.[i]);
-    // A jump on the press of Space or the bottom button, not while they are held. (In a duel the button chooses instead.)
+    // jump: the press of Space or the bottom button; hold: for as long as one is held. (In a duel the button chooses instead.)
     const space = !!keys?.has('Space');
     const jump = (space && !before?.space) || (pressed[0] && !before?.pressed?.[0]);
-    return { move: { x: x + 0, y: y + 0 }, turn: clamp(turn) + 0, choose: choose < 0 ? null : choose, pressed, space, jump: !!jump };
+    return { move: { x: x + 0, y: y + 0 }, turn: clamp(turn) + 0, choose: choose < 0 ? null : choose, pressed, space, jump: !!jump, hold: space || pressed[0] };
   }
 
   /**
    * Listens on the page. typing(): true while an answer is being typed, so its letters do not walk.
-   * read() gives combine()'s result and look, how far the mouse or a finger dragged sideways since the last read.
+   * read() gives combine()'s result and look, how far the mouse or a finger turned the view since the last read, in radians
+   * to the right. A notch of the mouse wheel, either way, is a press of the jump.
    */
   function attach(element, { typing = () => false } = {}) {
     const held = new Set(), doc = element.ownerDocument, win = doc.defaultView;
@@ -70,12 +72,17 @@
       const stop = () => { stick = null; dragging = null; place(0, 0); pad.removeEventListener('pointermove', move); };
       pad.addEventListener('pointermove', move); pad.addEventListener('pointerup', stop, { once: true }); pad.addEventListener('pointercancel', stop, { once: true });
     });
-    // Dragging anywhere else turns the camera.
+    const wheel = e => { if (e.deltaY && !e.ctrlKey && !typing()) tapped = true; };
+    // Dragging anywhere else turns the camera; while the page has the mouse locked (app.js), moving it is enough.
     let lastX = null;
     const turnDown = e => { if (e.target === element || e.target.tagName === 'CANVAS') { lastX = e.clientX; dragging = 'look'; } };
-    const turnMove = e => { if (dragging === 'look' && lastX !== null) { look += e.clientX - lastX; lastX = e.clientX; } };
+    const turnMove = e => {
+      if (doc.pointerLockElement) { look += e.movementX * LOCKED; lastX = null; return; }
+      if (dragging === 'look' && lastX !== null) { look += (e.clientX - lastX) * DRAG; lastX = e.clientX; }
+    };
     const turnUp = () => { if (dragging === 'look') dragging = null; lastX = null; };
     win.addEventListener('keydown', down); win.addEventListener('keyup', up); win.addEventListener('blur', clear);
+    win.addEventListener('wheel', wheel, { passive: true });
     element.addEventListener('pointerdown', turnDown); win.addEventListener('pointermove', turnMove); win.addEventListener('pointerup', turnUp);
     return {
       read() {
@@ -90,6 +97,7 @@
       jump() { tapped = true; },
       detach() {
         win.removeEventListener('keydown', down); win.removeEventListener('keyup', up); win.removeEventListener('blur', clear);
+        win.removeEventListener('wheel', wheel);
         element.removeEventListener('pointerdown', turnDown); win.removeEventListener('pointermove', turnMove); win.removeEventListener('pointerup', turnUp);
         pad.remove();
       },

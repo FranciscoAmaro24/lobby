@@ -25,8 +25,13 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
   It is fair to whoever has met fewer kana: the questions come from those they have met, and they see each one 1.5 s
   first. Leaving in the middle loses; three questions nobody answers call it off. Answers count as Kana practice.
   The results make the leaderboard, the inventory's Duels page.
-- **Jump:** Space, or a controller's bottom button, while walking about. In the air you meet nobody. Jump again within
-  0.15 s of landing to bunnyhop: each hop in a row adds 15% speed, up to 1.6 times.
+- **Jump:** Space, a notch of the mouse wheel, or a controller's bottom button, while walking about. High in the air you
+  meet nobody.
+- **Bunnyhop:** movement follows Counter-Strike's rules (move.js). Hold Space, or scroll as you land, to jump again at once
+  and keep your speed. In the air, hold A or D and turn the view the same way: your character turns with it, and you
+  gain speed, hop after hop, with no top speed. The ground slows you to the ride's speed only from 0.1 s after landing.
+- **Lock view to mouse** (pause menu, off at first): moving the mouse turns the view, without dragging. Esc gives the
+  pointer back and pauses; so does a duel, without the pause.
 - **Rides** (rides.js, models.js): walking, drippy shoes, rollers, skateboard, pogo stick, mobility scooter, bike and car,
   unlocked by enemies beaten in all areas together (0, 0, 2, 5, 8, 12, 17, 24), each faster than walking, the car twice.
   Picked in the inventory (I, Tab, or the button in the corner), which also lists every kana and word found (found.js).
@@ -35,7 +40,7 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
 
 - `kana-trainer.v1`: Kana's own progress. Every answer is written the way Kana's Practice writes it (duel.js), after
   reading it again, so Kana open in another tab keeps its answers too. Castle words go to the words Speak keeps.
-- `watashiwa.v1`: where you stood, how many you beat in each area, and whether sounds are on, and the ride (save.js). Both are kept
+- `watashiwa.v1`: where you stood, how many you beat in each area, and whether sounds are on, whether the view is locked to the mouse, and the ride (save.js). Both are kept
   in the account by the lobby; two devices are joined by `web/pages/merge.js`.
 
 ## Files
@@ -47,6 +52,7 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
 | `save.js` | Reading Watashiwa's save, dropping anything odd |
 | `input.js` | Keyboard, controllers and the on-screen joystick |
 | `faces.js` | A face as a small pixelated picture for the front of a head |
+| `move.js` | Walking, jumping and air strafing; no page, so node tests it |
 | `models.js` | Every character from boxes: each kind of enemy, and people, whose head shape and hair follow their face |
 | `world.js` | The island in Three.js, drawn at a third of the resolution; walking, enemies, gates, the camera |
 | `ui.js` | The duel screen, sounds and the Japanese voice |

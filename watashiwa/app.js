@@ -21,7 +21,21 @@
   let screen = null, paused = false, playing = false;
   const typing = () => document.activeElement?.id === 'answer';
 
+  // The view locked to the mouse, if so set: only while walking about, so a duel and the menu have the pointer. The browser
+  // takes Escape to unlock it, so losing the lock while walking is a pause.
+  const lockable = () => save.mouse && playing && !paused && !game.inventory && !game.summary && !game.pvp && game.world?.state === 'walk';
+  let lostAt = -Infinity;
+  const lock = () => { if (lockable() && !document.pointerLockElement) $('world').requestPointerLock?.()?.catch?.(() => { /* pointerlockerror says it */ }); };
+  const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement) { if (!lockable()) unlock(); } else if (lockable()) { lostAt = performance.now(); pause(true); }
+  });
+  // Browsers refuse a lock just after Escape; a click on the island asks again.
+  document.addEventListener('pointerlockerror', () => { if (lockable()) say('Click the island to lock the view to the mouse.'); });
+  $('world').addEventListener('click', lock);
+
   function startDuel(e) {
+    unlock();
     const area = Areas.BY_ID.get(e.area);
     // Without a Japanese voice, an enemy that would say the kana shows its romaji instead.
     const spec = e.mode === 'listen' && !UI.Voice.has() ? { ...e.spec, mode: 'recall' } : e.spec;
@@ -77,7 +91,7 @@
       after = () => { game.world.leave(true); say(text, rides.length ? 5000 : 3000); };
     } else after = () => { game.world.respawn(); say('You were beaten, and wake in the village.'); };
     // The fight stays on screen as a summary until Continue; the world waits too, so nobody else is met meanwhile.
-    game.summary = screen.summary(d.asked, d.over, () => { game.summary = null; screen.close(); screen = null; after(); });
+    game.summary = screen.summary(d.asked, d.over, () => { game.summary = null; screen.close(); screen = null; after(); lock(); });
   }
 
   // Fights with other players (live.js): a race the site judges, on the duel screen. Only when free: walking, nothing open.
@@ -85,6 +99,7 @@
   const fights = {
     fight(f) {
       if (!freeToFight() || !game.world.versus(f.tab)) return game.live?.decline(); // met an enemy at the same moment: off
+      unlock();
       game.pvp = { against: f.against, q: null, asked: [] };
       screen = UI.duelScreen({ name: f.against, foeMax: 100 }, { onAnswer: i => pvpAnswer(i), onPlay: () => {} });
       screen.health(100, 100); screen.time(null); $('answer').hidden = true; // every question here is a choice
@@ -128,7 +143,7 @@
         || (o.why === 'left' ? (won ? `${p.against} left: you win.` : 'You left.') : won ? `You beat ${p.against}!` : `${p.against} beat you.`);
       if (o.winner) UI.Sound.play(won ? 'won' : 'lost');
       game.summary = screen.summary(p.asked.filter(a => a.romaji), won ? 'won' : 'lost', () => {
-        game.summary = null; screen.close(); screen = null; game.pvp = null; game.world.apart();
+        game.summary = null; screen.close(); screen = null; game.pvp = null; game.world.apart(); lock();
       }, title);
     },
   };
@@ -143,27 +158,32 @@
     paused = on; $('pause').hidden = !on; document.body.classList.toggle('paused', on);
     clock();
     if (on) {
+      unlock();
       const open = Areas.open(save);
       $('progress').textContent = Areas.AREAS.map(a => `${a.name}: ${open.includes(a.id) ? `${save.beaten[a.id] || 0} beaten` : 'closed'}`).join(' · ');
       $('sound').textContent = `Sounds: ${save.sound ? 'on' : 'off'}`;
+      showMouse();
       $('resume').focus();
     } else if (screen?.typing()) $('answer').focus();
+    else lock();
   }
   // The inventory: rides to pick, and everything found. The game stands still while it is open.
   function inventory() {
     if (game.inventory || !playing || (game.duel && !game.duel.over) || game.summary || game.pvp) return;
     if (paused) pause(false);
-    held.add('inventory'); clock();
+    unlock(); held.add('inventory'); clock();
     game.inventory = Inventory.open({
       save, me: game.me, progress: () => kana.read(),
       onPick: id => { save.ride = id; keep(); game.world.setRide(id); },
       onSeen: id => { save.seen = [...new Set([...(save.seen || []), id])]; keep(); },
-      onClose: () => { game.inventory = null; held.delete('inventory'); clock(); $('inv-button').focus({ preventScroll: true }); },
+      onClose: () => { game.inventory = null; held.delete('inventory'); clock(); $('inv-button').focus({ preventScroll: true }); lock(); },
     });
   }
+  const showMouse = () => { $('mouse').textContent = `Lock view to mouse: ${save.mouse ? 'on' : 'off'}`; };
   $('inv-button').onclick = () => inventory();
   $('pause-inv').onclick = () => inventory();
   $('resume').onclick = () => pause(false);
+  $('mouse').onclick = () => { save.mouse = !save.mouse; keep(); showMouse(); };
   $('sound').onclick = () => { save.sound = UI.Sound.on = !save.sound; keep(); $('sound').textContent = `Sounds: ${save.sound ? 'on' : 'off'}`; };
   addEventListener('keydown', e => {
     if (game.inventory) {
@@ -175,7 +195,11 @@
     }
     if ((e.code === 'KeyI' || e.key === 'Tab') && playing && !typing() && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); inventory(); return; }
     if (game.summary && !paused && (e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); game.summary(); return; }
-    if (e.key === 'Escape' && playing) { if (!typing()) { e.preventDefault(); pause(!paused); } return; }
+    if (e.key === 'Escape' && playing) {
+      if (performance.now() - lostAt < 300) return; // this Escape unlocked the mouse, which has paused already
+      if (!typing()) { e.preventDefault(); pause(!paused); }
+      return;
+    }
     if (game.pvp?.q && !paused && !e.repeat && /^[1-4]$/.test(e.key)) { e.preventDefault(); pvpAnswer(Number(e.key) - 1); return; }
     if (paused || !game.duel || game.duel.over || typing() || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
     const q = game.duel.q;
@@ -205,7 +229,7 @@
       return;
     }
     $('play').onclick = () => {
-      $('title').hidden = true; playing = true; for (const id of ['inv-button', 'jump-button', 'pause-button']) $(id).hidden = false;
+      $('title').hidden = true; playing = true; lock(); for (const id of ['inv-button', 'jump-button', 'pause-button']) $(id).hidden = false;
       if (people.length && !game.live) game.live = Live.connect({ world: game.world, free: freeToFight, on: fights }); // signed in: the others
     };
     $('jump-button').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); input.jump(); });

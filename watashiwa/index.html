@@ -14,9 +14,9 @@
   <h1>Watashiwa</h1>
   <p>Walk the island and duel what lives there. Every attack is an answer in Japanese, and every answer counts in Kana.</p>
   <ul class="how">
-    <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows walk; <kbd>Q</kbd> <kbd>E</kbd> or dragging turn. A controller or the stick on the screen work too.</li>
+    <li><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or the arrows walk; <kbd>Q</kbd> <kbd>E</kbd> or dragging turn, or lock the view to the mouse in the pause menu. A controller or the stick on the screen work too.</li>
     <li class="on-phone">On a phone: drag the square to walk, drag anywhere else to turn, and tap Jump.</li>
-    <li><kbd>Space</kbd> jumps; jump again just as you land to bunnyhop faster. Beat enemies to unlock rides; <kbd>I</kbd> opens the inventory: your rides, and every kana and word found.</li>
+    <li><kbd>Space</kbd> or the mouse wheel jumps; hold <kbd>Space</kbd> to bunnyhop. In the air, hold <kbd>A</kbd> or <kbd>D</kbd> and turn the same way to gain speed. Beat enemies to unlock rides; <kbd>I</kbd> opens the inventory: your rides, and every kana and word found.</li>
     <li>Walk into an enemy to duel. Its sign says how it asks: <b class="mark read">あ</b> type the sound, <b class="mark recall">a</b> choose the kana, <b class="mark listen">♪</b> listen and choose, <b class="mark word">語</b> type the word.</li>
     <li>Quick right answers hit harder. Wrong or too slow, and it hits you. <kbd>Esc</kbd> pauses.</li>
     <li>Beat enough in an area and the gate to the next one opens: village, forest, caves, castle.</li>
@@ -27,6 +27,7 @@
   <h2>Paused</h2>
   <p id="progress"></p>
   <button type="button" id="resume" class="primary">Resume</button>
+  <button type="button" id="mouse"></button>
   <button type="button" id="sound"></button>
   <button type="button" id="pause-inv">Inventory <kbd>I</kbd></button>
   <a href="/">Back to the lobby</a>
@@ -46,6 +47,7 @@
 <script src="input.js"></script>
 <script src="faces.js"></script>
 <script src="models.js"></script>
+<script src="move.js"></script>
 <script src="world.js"></script>
 <script src="duel.js"></script>
 <script src="ui.js"></script>

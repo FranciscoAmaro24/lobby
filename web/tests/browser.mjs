@@ -514,6 +514,7 @@ try {
     assert.notEqual(await where(), before, 'W walks');
     // A and D walk to the left and to the right of where the camera looks, from a spot with room on both sides.
     const side = async (code, key, vk) => {
+      await a.until(`Watashiwa.world.speed === 0`, 'standing still'); // a stop takes a moment
       const x0 = await a.run(`Watashiwa.world.position().x + 0`);
       await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk });
       await new Promise(ok => setTimeout(ok, 600));
@@ -536,23 +537,24 @@ try {
     assert.equal(await a.run(`Watashiwa.met === null || Watashiwa.met === undefined`), true, 'nobody is met in the air');
     await a.run(`window.underfoot.x += 100`);
     await a.until(`Watashiwa.world.position().air === 0`, 'landing');
-    // Bunnyhopping: jumping again just as you land adds speed, up to 1.6 times; a missed hop brings it back.
-    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyD', key: 'd', windowsVirtualKeyCode: 68 });
-    await a.run(`Watashiwa.world.jump()`);
-    for (let i = 0; i < 5; i++) {
-      await a.until(`Watashiwa.world.position().air > 0.6`, 'up');
-      await a.until(`Watashiwa.world.position().air < 0.3`, 'coming down');
-      await a.run(`Watashiwa.world.jump()`); // just before landing: kept, and done on landing
-    }
-    await a.until(`Watashiwa.world.hop > 1.4`, 'faster after hops in a row');
-    assert.ok(await a.run(`Watashiwa.world.hop`) <= 1.6);
+    // Bunnyhopping: Space held jumps on every landing, and D with a turn to the right (E) keeps adding speed; without a hop the ground takes it.
+    const key = (type, code, k, vk) => a.on('Input.dispatchKeyEvent', { type, code, key: k, windowsVirtualKeyCode: vk });
+    const DOWN = [['KeyD', 'd', 68], ['KeyE', 'e', 69], ['Space', ' ', 32]];
+    await a.run(`Watashiwa.world.respawn()`);
+    for (const k of DOWN) await key('keyDown', ...k);
+    await a.until(`Watashiwa.world.speed > 6.5`, 'faster by strafing');
+    assert.ok(await a.run(`Math.cos(Watashiwa.world.facing - Watashiwa.world.yaw - Math.PI)`) > 0.9, 'in the air you face where the camera looks');
+    for (const k of DOWN.slice(1)) await key('keyUp', ...k);
+    await a.until(`Watashiwa.world.speed <= 5.1 && Watashiwa.world.position().air === 0`, 'the ground slows you');
+    await key('keyUp', ...DOWN[0]);
+    // A notch of the mouse wheel jumps.
+    await a.on('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 600, y: 300, deltaX: 0, deltaY: 100 });
+    await a.until(`Watashiwa.world.position().air > 0.8`, 'a jump by the wheel');
     await a.until(`Watashiwa.world.position().air === 0`, 'landing');
-    // The game's own clock (slower than the wall's when frames are slow) decides when a hop is missed.
-    await a.until(`Watashiwa.world.hop === 1 && Watashiwa.world.position().air === 0`, 'a missed hop is back to normal');
-    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyD', key: 'd', windowsVirtualKeyCode: 68 });
+    await a.run(`Watashiwa.world.respawn()`);
     await a.run(`Watashiwa.world.enemies.forEach(e => { if (Math.abs(e.x) < 60) e.x += 100; })`);
     await a.shot('watashiwa-world');
-    await a.run(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === 'village' && e.mode === 'read'); e.x = p.x + 0.6; e.z = p.z; })()`);
+    await a.run(`(() => { const p = Watashiwa.world.position(), e = Watashiwa.world.enemies.find(e => e.area === 'village' && e.mode === 'read'); e.cooldown = 0; e.x = p.x + 0.6; e.z = p.z; })()`);
     await a.until(`Watashiwa.met`, 'an enemy met');
     assert.equal(await a.run(`Watashiwa.world.enemies.find(e => e.id === Watashiwa.met).area`), 'village');
     await a.shot('watashiwa-met');
