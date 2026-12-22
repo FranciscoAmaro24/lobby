@@ -362,6 +362,7 @@
       get ride() { return ride.id; },
       /** How fast you move over the ground, and the way you look. */
       get speed() { return Math.round(Move.speed(you) * 100) / 100; },
+      get velocity() { return { x: you.vx, z: you.vz }; },
       get yaw() { return you.yaw; },
       get facing() { return player.group.rotation.y; },
       position: () => ({ air: Math.round(you.air * 100) / 100, x: Math.round(you.x * 100) / 100, z: Math.round(you.z * 100) / 100, area: areaAt(you.z) }),

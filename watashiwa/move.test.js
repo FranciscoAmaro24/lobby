@@ -54,10 +54,21 @@ test('a tap jumps once, just before landing it is kept, long before it is not', 
   const again = wait => { const c = body(); Move.press(c); play(c, wait, () => ({ move: NONE })); Move.press(c); play(c, 0.9 - wait, () => ({ move: NONE })); return !Move.grounded(c); };
   assert.equal(again(0.7), true); assert.equal(again(0.3), false);
 });
-test('no top speed: strafing still gains when already very fast', () => {
-  const gain = (v, turn) => Move.speed(play(body({ vz: -v }), 3, t => strafe(t, 60, turn))) - v;
-  assert.ok(gain(60) > 1.5 && gain(10) > 2, `${gain(10)} at 10, ${gain(60)} at 60`);
-  assert.ok(gain(500, 0.2) > 0.2, `${gain(500, 0.2)} at 500, turning slowly`);
+test('strafing gains up to a top speed, twice the ride\'s, and never past it', () => {
+  assert.ok(Move.speed(play(body({ vz: -6 }), 3, t => strafe(t, 60))) > 7.5, 'it still gains');
+  let most = 0;
+  play(body({ vz: -9 }), 20, t => strafe(t, 60), { each: b => { most = Math.max(most, Move.speed(b)); } });
+  assert.ok(most <= 2 * WALK.speed + 1e-9 && most > 2 * WALK.speed - 0.5, `${most}`);
+  assert.ok(Move.speed(play(body({ vz: -40 }), 0.5, t => strafe(t, 60))) <= 2 * WALK.speed + 1e-9, 'too fast is brought down');
+});
+test('W held in the air goes where you look: turn the view and the jump turns with it, at the same speed', () => {
+  const b = play(body({ vz: -5, air: 0.5, rise: 4 }), 0.4, () => ({ move: W, turn: -(Math.PI / 2) / 24 })); // a quarter turn right
+  assert.ok(b.vx > 4.5 && Math.abs(b.vz) < 1, `${b.vx}, ${b.vz}`); // facing -z, a right turn faces +x
+  assert.ok(Math.abs(Move.speed(b) - 5) < 0.3, `${Move.speed(b)}`);
+});
+test('a jump from standing, with W held, goes forward', () => {
+  const b = play(body(), 0.5, t => ({ move: W, hold: t < 0.05 }));
+  assert.ok(b.vz < -4, `${b.vz}`);
 });
 test('W held with A or D does not spoil a strafe', () => {
   const both = (t, fps) => { const c = strafe(t, fps); return { ...c, move: { x: c.move.x * Math.SQRT1_2, y: Math.SQRT1_2 } }; };
@@ -68,9 +79,9 @@ test('turning in the air turns the way you fly', () => {
   assert.ok(!Move.grounded(b)); assert.ok(b.vx > 8 && Math.abs(b.vz) < 5, `${b.vx}, ${b.vz}`);
 });
 test('a hop a little after landing keeps all the speed', () => {
-  const b = body({ vz: -15, air: 0.01, rise: -1 });
+  const b = body({ vz: -9, air: 0.01, rise: -1 });
   play(b, 0.08, () => ({ move: NONE })); assert.equal(Move.grounded(b), true);
-  Move.press(b); play(b, 0.2, () => ({ move: NONE })); assert.equal(Move.grounded(b), false); assert.equal(Move.speed(b), 15);
+  Move.press(b); play(b, 0.2, () => ({ move: NONE })); assert.equal(Move.grounded(b), false); assert.equal(Move.speed(b), 9);
 });
 test('falling alone still lands', () => {
   const b = body({ air: 1 }); for (let i = 0; i < 60; i++) Move.fall(b, 1 / 60); assert.equal(Move.grounded(b), true);
