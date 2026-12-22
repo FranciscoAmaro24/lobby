@@ -92,8 +92,10 @@
   };
   const speak = window.KanaSpeak.create({ sounds, node: $('speak'), results: () => state.words, save, say, hush, hasVoice });
   const talk = window.KanaTalk.create({ sounds, node: $('talk'), say, hush, hasVoice });
-  /** Tabs that draw themselves and take their own keys. */
-  const TABS = { speak, talk };
+  const grammar = window.KanaGrammar.create({ node: $('grammar'), say, hush, hasVoice });
+  /** Tabs that draw themselves and take their own keys. Grammar is Japanese grammar, so it is not there in Turkish. */
+  const TABS = { speak, talk, grammar };
+  if (L.id !== 'ja') document.querySelector('nav [data-go=grammar]').hidden = true;
 
   // ---------- views ----------
   let view = 'practice';

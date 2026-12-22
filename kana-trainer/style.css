@@ -176,3 +176,29 @@ label input { accent-color: var(--accent); margin: 0; }
 @media (pointer: coarse) { .sound { cursor: pointer; } } /* so that a tap counts as pointing */
 main { overflow-x: clip; } /* the sound of a letter at the edge */
 #language { margin-left: 12px; font-size: 14px; }
+
+/* Grammar: the lessons down the side, the open one beside them. */
+.grammar { display: grid; grid-template-columns: minmax(180px, 240px) 1fr; gap: 24px; align-items: start; }
+.grammar ol.lessons { margin: 0; padding: 0; list-style: none; border-top: 1px solid #ddd; }
+.grammar ol.lessons button { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-bottom: 1px solid #ddd; background: none; font: inherit; cursor: pointer; }
+.grammar ol.lessons button[aria-current="true"] { background: #1d1d22; color: #fff; }
+.lesson h2 { margin: 0 0 6px; font-size: 22px; font-weight: 600; }
+.lesson h3 { margin: 22px 0 6px; font-size: 16px; font-weight: 600; }
+.lesson .said { margin: 0 0 8px; padding: 6px 10px; background: #fff4d6; border-left: 3px solid #e0a020; }
+.lesson .examples { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.lesson button.example { display: grid; grid-template-columns: 1fr; text-align: left; padding: 8px 12px; border: 1px solid #ccc; background: #fff; font: inherit; cursor: pointer; }
+.lesson button.example:hover { border-color: #1d1d22; }
+.lesson .example .jp { font-size: 22px; }
+.lesson .example .romaji, .lesson .ask .en { color: #555; }
+.lesson .example .en { font-size: 14px; color: #333; }
+.lesson .ask span[lang] { font-size: 22px; }
+.lesson .options { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson .options button:disabled { color: inherit; opacity: 1; cursor: default; }
+.lesson .options button { min-width: 64px; min-height: 44px; font-size: 20px; border: 2px solid #1d1d22; background: #fff; cursor: pointer; }
+.lesson .options button.right { background: #e7f4ea; border-color: #2f8f4e; }
+.lesson .options button.wrong { background: #fbe9ea; border-color: #c8323f; }
+.lesson .options button.answer { outline: 3px solid #2f8f4e; outline-offset: 1px; }
+.lesson .quiet { color: #666; font-size: 14px; }
+@media (max-width: 700px) {
+  .grammar { grid-template-columns: 1fr; }
+}

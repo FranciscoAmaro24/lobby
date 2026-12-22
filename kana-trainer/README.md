@@ -29,6 +29,14 @@ empty ones. The notebook is shared by everyone. Nothing else of a conversation i
 
 The model can be wrong, and it guesses past your mistakes. To add a situation, with its example, add it to `topics.js`.
 
+## Grammar
+
+Thirteen short lessons, in order, on what holds a sentence together: the order of words, the particles (は said wa, を said
+o, へ said e, に, が, の, と, も, で, か, よ and ね), です and ます in the present, past and negative, and これ, それ, あれ, どれ.
+Each has examples to tap and hear, with romaji and English, and a small check, not timed and not counted. Japanese only.
+The lessons are in `grammar.js`; an example is a list of words, so its romaji comes from Kana's own rules, and every word is
+in the word list or a short list of extras checked against JMdict (`grammar.test.js` holds all of it).
+
 ## How letters are said
 
 In Speak and Talk, pointing at a letter shows its sound; "Show how every letter is said" puts it above all of them, which also works

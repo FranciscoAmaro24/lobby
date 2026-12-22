@@ -773,6 +773,26 @@ try {
   step('Watashiwa and Kana in two tabs keep each other\'s answers');
 
   {
+    // Kana's Grammar: lessons in order; one opens with its examples, said as they are said (は as wa), and a check.
+    await a.go('/kana-trainer/', `document.querySelector('nav [data-go=grammar]')`);
+    await a.run(`document.querySelector('nav [data-go=grammar]').click()`);
+    await a.until(`document.querySelectorAll('#grammar ol.lessons button').length >= 12`, 'the lessons');
+    await a.run(`document.querySelector('#grammar [data-lesson=wa]').click()`);
+    assert.equal(await a.run(`document.querySelectorAll('#grammar .example').length`), 3);
+    assert.match(await a.run(`document.querySelector('#grammar .example .romaji').textContent`), /^watashi wa gakusei desu$/);
+    assert.match(await a.run(`document.querySelector('#grammar .said').textContent`), /said “wa”/);
+    await a.run(`[...document.querySelectorAll('#grammar .options button')].find(b => b.textContent === 'を').click()`);
+    assert.equal(await a.run(`document.querySelector('#grammar .result').textContent`), 'It is は.');
+    assert.equal(await a.run(`document.querySelectorAll('#grammar .options button:disabled').length`), 4);
+    await a.shot('kana-grammar');
+    // Japanese grammar is not there when Kana is in Turkish.
+    await a.run(`localStorage.setItem('kana-trainer.language', 'tr')`); await a.go('/kana-trainer/', `document.querySelector('nav [data-go=grammar]')`);
+    assert.equal(await a.run(`document.querySelector('nav [data-go=grammar]').checkVisibility()`), false);
+    await a.run(`localStorage.removeItem('kana-trainer.language')`);
+  }
+  step('Kana: a Grammar tab, lesson by lesson, with examples and a check; not in Turkish');
+
+  {
     // Two players: each sees the other, with their name; walking into each other starts a race the site judges.
     const b = await device(); await b.on('Emulation.setFocusEmulationEnabled', { enabled: true });
     await b.go('/dev/sign-in?user=bob');
@@ -846,6 +866,8 @@ try {
     await q.run(`document.querySelector('#talk [data-act=begin]').click()`); await look('kana-talking');
     const letter = await q.run(`(() => { const b = document.querySelector('#talk .said .sound').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
     await q.on('Input.synthesizeTapGesture', letter); assert.notEqual(await q.run(`getComputedStyle(document.querySelector('#talk .said .sound'), '::after').content`), 'none'); await look('kana-tap');
+    await q.go('/kana-trainer/', `document.querySelector('nav [data-go=grammar]')`); await q.run(`document.querySelector('nav [data-go=grammar]').click()`); await look('kana-grammar-list');
+    await q.run(`document.querySelector('#grammar [data-lesson=desu-masu]').click()`); await look('kana-grammar');
     await q.go('/math-trainer/', synced); await look('maths'); await tab('tables', 'maths-tables'); await tapOn('Practise'); await look('maths-tables-run'); await tapOn('End'); await tab('progress', 'maths-progress');
     await tab('setup', 'maths'); await q.run(`document.getElementById('config').requestSubmit()`); await look('maths-run'); await q.run(`document.querySelector('#choices button')?.click()`); await tapOn('End'); await look('maths-end');
     await q.go('/faces/', `document.querySelector('.tiles, .swatches')`); await look('faces'); await q.run(`document.querySelectorAll('#tabs button')[1].click(); scrollTo(0, 400)`); // Hair: a tab long enough to scroll
