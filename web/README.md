@@ -64,7 +64,7 @@ and styles for a week (`build.mjs` puts a hash in their address), practice is se
 notebook has one live connection instead of asking for changes. If that fails, it asks every 15 to 60 seconds, and stops after 5
 minutes without anyone there.
 
-Kana's Speak and Talk tabs use Cloudflare's models (`src/speech.js`, `src/talk.js`), which have their own free allowance: 10,000 units a day, by
+Kana's Speak and Talk tabs use Cloudflare's models (`src/speech.js`, `src/talk.js`; both take `lang` `ja` or `tr`, see `kana-trainer/README.md`), which have their own free allowance: 10,000 units a day, by
 the listed prices about 200 minutes of sound, or roughly 400 exchanges in Talk. On the free plan it then refuses until midnight UTC, and the page says so; it
 cannot cost money unless the account is moved to the paid plan. Recordings are at most 16 seconds and are not stored.
 Cloudflare retires models now and then: `src/talk.js` has a second one, and the log (`npx wrangler tail`) says when the first fails.
@@ -76,7 +76,7 @@ and leave auto-reload off, since everyone in the lobby uses it.
 
 ## Larp meter
 
-`/larp/` ranks everyone by how far they are in an app, and the app's own bar shows your place. Each app can have its own
+`/larp/` (where a higher place gets more beside its name, up to a dragon for first, and which pretends to have a virus until cured with the button or Esc) ranks everyone by how far they are in an app, and the app's own bar shows your place. Each app can have its own
 meter; so far only Kana has one: the kana known in any mode, of 208. Everyone signed in can see names, faces and these
 numbers. The numbers come from each person's browser, so it can be fooled.
 

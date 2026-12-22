@@ -1,14 +1,20 @@
-/* The page: practice settings, a session, and the chart of every kana. */
+/* The page: practice settings, a session, and the chart of every kana. What is learned comes from window.Kana: Japanese,
+   or Turkish for whoever turkish.js picks. K.LANGUAGE has the words the page uses for it. */
 (function () {
   'use strict';
-  const K = window.Kana;
+  const K = window.Kana, L = K.LANGUAGE;
+  /** The scripts to choose from, and 'both' only if there are two. */
+  const SCRIPT_IDS = Object.keys(K.SCRIPTS), CHOICES = SCRIPT_IDS.length > 1 ? [...SCRIPT_IDS, 'both'] : SCRIPT_IDS;
+  const cap = t => t[0].toUpperCase() + t.slice(1);
+  document.title = L.title;
+  document.querySelector('header .name').textContent = L.title;
   const { el, figures, secs, clock, chart } = window.UI;
   const $ = id => document.getElementById(id);
   /** replaceChildren, leaving out empty parts (replaceChildren itself would write "null"). */
   const put = (node, ...parts) => node.replaceChildren(...parts.filter(p => p != null && p !== false));
 
   // ---------- storage ----------
-  const KEY = 'kana-trainer.v1';
+  const KEY = L.store;
   const isNum = v => typeof v === 'number' && Number.isFinite(v);
   const oneOf = (v, list, fallback) => (list.includes(v) ? v : fallback);
   function load() {
@@ -31,12 +37,12 @@
       facts,
       stats,
       rows,
-      script: oneOf(d.script, ['h', 'k', 'both'], 'h'),
+      script: oneOf(d.script, CHOICES, SCRIPT_IDS[0]),
       mode: oneOf(d.mode, Object.keys(K.MODES), 'read'),
       minutes: oneOf(d.minutes, [1, 3, 5, 0], 3),
       speak: d.speak !== false,
       sounds: d.sounds === true,
-      view: { script: oneOf(d.view?.script, ['h', 'k'], 'h'), mode: oneOf(d.view?.mode, Object.keys(K.MODES), 'read') },
+      view: { script: oneOf(d.view?.script, SCRIPT_IDS, SCRIPT_IDS[0]), mode: oneOf(d.view?.mode, Object.keys(K.MODES), 'read') },
       // What was said in Speak, by word. The rules are in words.js.
       words: Object.fromEntries(Object.entries(d.words || {}).filter(([id, r]) => window.KanaWords.BY_ID.has(id) && window.KanaWords.validResult(r))),
       history: Array.isArray(d.history) ? d.history.filter(h => h && isNum(h.at) && isNum(h.known) && K.MODES[h.mode] && K.SCRIPTS[h.script]) : [],
@@ -50,13 +56,12 @@
   }
 
   // ---------- speech ----------
-  // Uses the system's Japanese voice if there is one. Without it, Listen is off and nothing is spoken.
+  // Uses the system's voice for the language if there is one. Without it, Listen is off and nothing is spoken.
   let voice = null;
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
   function findVoice() {
-    const ja = synth ? synth.getVoices().filter(v => /^ja\b/i.test(v.lang)) : [];
-    // Kyoko and Otoya are the standard macOS voices; the others are novelty voices.
-    const found = ja.find(v => /kyoko|otoya/i.test(v.name)) || ja.find(v => v.localService) || ja[0] || null;
+    const own = synth ? synth.getVoices().filter(v => new RegExp(`^${L.id}\\b`, 'i').test(v.lang)) : [];
+    const found = own.find(v => L.voice.test(v.name)) || own.find(v => v.localService) || own[0] || null;
     if (found !== voice) { voice = found; if (!run) render(); }
   }
   function say(text, onstart) {
@@ -101,7 +106,7 @@
   const scriptsOf = s => (s === 'both' ? ['h', 'k'] : [s]);
   const BANDS = [[1000, 'under 1 s'], [1500, '1 to 1.5 s'], [2500, '1.5 to 2.5 s'], [4000, '2.5 to 4 s'], [Infinity, 'over 4 s']];
   const band = ms => BANDS.findIndex(([top]) => ms <= top);
-  const jp = (text, props = {}) => el('span', { lang: 'ja', ...props }, text);
+  const jp = (text, props = {}) => el('span', { lang: L.id, ...props }, text);
   function radios(name, list, current, onchange) {
     return list.map(([value, text, disabled]) => el('label', {},
       el('input', { type: 'radio', name, checked: current === value, disabled: !!disabled, onchange: () => onchange(value) }), text));
@@ -113,7 +118,7 @@
   let lastSession = null;
   function renderPractice() {
     const set = (k, v) => { state[k] = v; save(); renderPractice(); };
-    const shown = state.script === 'k' ? 'k' : 'h';
+    const shown = SCRIPT_IDS.includes(state.script) ? state.script : SCRIPT_IDS[0];
     const keys = K.poolKeys(state.mode, scriptsOf(state.script), state.rows);
     const sum = K.summary(state.facts, keys);
     if (state.mode === 'listen' && !voice) state.mode = 'read';
@@ -136,19 +141,19 @@
       ? el('p', { class: 'right' }, 'You know all of these. ',
         el('button', { type: 'button', class: 'link', onclick: () => set('rows', [...state.rows, next.id]) },
           'Add the ', jp(K.kana(K.BY_ID.get(next.label), shown)), ' row'), ' next.')
-      : allKnown ? el('p', { class: 'right' }, 'You know every kana in this mode.') : null;
+      : allKnown ? el('p', { class: 'right' }, `You know every ${L.unit} in this mode.`) : null;
 
     put($('practice'), 
       el('h1', { tabindex: '-1' }, 'Practice'),
-      el('p', { class: 'soft' }, `New kana come in a few at a time. A kana counts as known after three right answers with a median under ${secs(K.GOAL)} and no recent miss. Slow and missed ones are asked most.`),
+      el('p', { class: 'soft' }, `New ${L.units} come in a few at a time. A ${L.unit} counts as known after three right answers with a median under ${secs(K.GOAL)} and no recent miss. Slow and missed ones are asked most.`),
       el('div', { class: 'block' },
-        field('Script', el('div', {}, ...radios('script', [['h', 'Hiragana'], ['k', 'Katakana'], ['both', 'Both']], state.script, v => set('script', v)))),
-        field('Mode', el('div', {}, ...radios('mode', [['read', 'Read: see kana, type romaji'], ['recall', 'Recall: see romaji, choose kana'], ['listen', 'Listen: hear it, choose kana', !voice]], state.mode, v => set('mode', v))),
-          voice ? null : el('p', { class: 'note' }, 'Listen needs a Japanese voice: System Settings, Accessibility, Spoken Content, System voice, Manage Voices, Japanese.')),
+        CHOICES.length > 1 && field('Script', el('div', {}, ...radios('script', CHOICES.map(s => [s, K.SCRIPTS[s] || 'Both']), state.script, v => set('script', v)))),
+        field('Mode', el('div', {}, ...radios('mode', [['read', `Read: see ${L.unit}, type ${L.sound}`], ['recall', `Recall: see ${L.sound}, choose ${L.unit}`], ['listen', `Listen: hear it, choose ${L.unit}`, !voice]], state.mode, v => set('mode', v))),
+          voice ? null : el('p', { class: 'note' }, `Listen needs a ${L.name} voice: ${L.voiceHelp}.`)),
         ...K.GROUPS.map(rowField),
         field('Length', el('div', {}, ...radios('minutes', [[1, '1 min'], [3, '3 min'], [5, '5 min'], [0, 'No limit']], state.minutes, v => set('minutes', v)))),
         ...(voice && state.mode !== 'listen' ? [field('Sound', el('div', {}, el('label', {},
-          el('input', { type: 'checkbox', checked: state.speak, onchange: e => set('speak', e.target.checked) }), 'Say each kana after you answer')))] : [])),
+          el('input', { type: 'checkbox', checked: state.speak, onchange: e => set('speak', e.target.checked) }), `Say each ${L.unit} after you answer`)))] : [])),
       figures([['Known', `${sum.known} of ${sum.total}`], ['Seen', `${sum.seen} of ${sum.total}`], ['Average time', sum.average === null ? '–' : secs(sum.average)]]),
       suggestion,
       el('div', { class: 'actions' },
@@ -179,10 +184,10 @@
       el('p', { class: 'hint', id: 'k-hint' }),
       typed
         ? el('form', { class: 'typed', autocomplete: 'off', onsubmit: e => e.preventDefault() },
-          el('input', { id: 'k-answer', type: 'text', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'Romaji', oninput: onInput }))
-        : el('div', { class: 'options', id: 'k-options', role: 'group', 'aria-label': 'Choose the kana' }),
+          el('input', { id: 'k-answer', type: 'text', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': cap(L.sound), oninput: onInput }))
+        : el('div', { class: 'options', id: 'k-options', role: 'group', 'aria-label': `Choose the ${L.unit}` }),
       el('p', { class: 'run-keys' }, el('button', { type: 'button', onclick: giveUp }, 'Show answer', el('kbd', {}, 'Enter')),
-        typed ? 'Type the romaji; it moves on when right. A wrong letter shows the answer, which you then type.'
+        typed ? `Type the ${L.sound}; it moves on when right. A wrong letter shows the answer, which you then type.`
           : [el('span', { class: 'keys' }, 'Press 1 to 4 or click. '), 'A wrong choice shows the answer, which you then choose.']),
       el('p', { class: 'feedback', id: 'k-feedback', 'aria-live': 'polite' }));
     run.timer = setInterval(tick, 200);
@@ -211,8 +216,8 @@
     const prompt = $('k-prompt');
     feedback('', '');
     if (run.mode === 'read') {
-      put(prompt, el('p', { class: 'prompt', lang: 'ja' }, q.text));
-      hint(fresh ? ['New kana. It is read ', el('b', {}, item.romaji), '. Type it.'] : []);
+      put(prompt, el('p', { class: 'prompt', lang: L.id }, q.text));
+      hint(fresh ? [`New ${L.unit}. It is read `, el('b', {}, item.romaji), '. Type it.'] : []);
       const input = $('k-answer');
       input.value = ''; input.classList.remove('wrong'); input.focus();
     } else {
@@ -224,9 +229,9 @@
       }
       q.options = K.options(item, script, run.keys.map(k => K.parseKey(k).item));
       put($('k-options'), ...q.options.map((o, i) => el('button', {
-        type: 'button', lang: 'ja', class: fresh && o === item ? 'new' : '', 'aria-label': `${i + 1}: ${K.kana(o, script)}`, onclick: () => choose(i),
+        type: 'button', lang: L.id, class: fresh && o === item ? 'new' : '', 'aria-label': `${i + 1}: ${K.kana(o, script)}`, onclick: () => choose(i),
       }, el('kbd', {}, String(i + 1)), K.kana(o, script))));
-      hint(fresh ? ['New kana: ', jp(q.text), ` is ${item.romaji}. Choose it.`] : []);
+      hint(fresh ? [`New ${L.unit}: `, jp(q.text), ` is ${item.romaji}. Choose it.`] : []);
       document.activeElement?.blur?.();
     }
     run.asked = performance.now();
@@ -350,9 +355,9 @@
     const history = state.history.filter(h => h.mode === mode && h.script === script).slice(-80);
     put($('chart'), 
       el('h1', { tabindex: '-1' }, 'Chart'),
-      el('p', { class: 'soft' }, `Each kana shows its median time over its last five right answers in the chosen mode.${voice ? ' Choose one to hear it.' : ''}`),
+      el('p', { class: 'soft' }, `Each ${L.unit} shows its median time over its last five right answers in the chosen mode.${voice ? ' Choose one to hear it.' : ''}`),
       el('div', { class: 'toggles' },
-        el('div', { role: 'group', 'aria-label': 'Script' }, ...radios('view-script', Object.entries(K.SCRIPTS), script, v => set('script', v))),
+        SCRIPT_IDS.length > 1 && el('div', { role: 'group', 'aria-label': 'Script' }, ...radios('view-script', Object.entries(K.SCRIPTS), script, v => set('script', v))),
         el('div', { role: 'group', 'aria-label': 'Mode' }, ...radios('view-mode', Object.entries(K.MODES), mode, v => set('mode', v)))),
       figures([['Known', `${sum.known} of ${sum.total}`], ['Seen', `${sum.seen} of ${sum.total}`], ['Average time', sum.average === null ? '–' : secs(sum.average)]]),
       el('div', { class: 'grids' }, ...K.GROUPS.map(g => grid(g, mode, script))),
@@ -360,18 +365,18 @@
         el('span', {}, el('i', { class: 'seen' }), 'seen, no right answer yet'), el('span', {}, el('i', { class: 'unseen' }), 'not seen'),
         el('span', {}, el('i', { class: 'missed-key' }), 'missed recently')),
       statsTable(mode, script),
-      history.length > 1 ? el('section', { class: 'block' }, el('h2', {}, `Kana known after each session, ${K.MODES[mode].toLowerCase()}, ${K.SCRIPTS[script].toLowerCase()}`),
-        chart(history, { value: h => h.known, format: String, steps: [5, 10, 20, 25, 50], what: 'Kana known' })) : null,
+      history.length > 1 ? el('section', { class: 'block' }, el('h2', {}, `${cap(L.units)} known after each session, ${which(mode, script)}`),
+        chart(history, { value: h => h.known, format: String, steps: [5, 10, 20, 25, 50], what: `${cap(L.units)} known` })) : null,
       Object.keys(state.facts).length || Object.keys(state.stats).length ? el('div', { class: 'actions' }, el('button', { type: 'button', onclick: () => {
-        if (confirm('Delete every kana time, the history and your spoken words, for all modes and both scripts? This cannot be undone.')) {
+        if (confirm(`Delete every ${L.unit} time, the history and your spoken words, for all modes${SCRIPT_IDS.length > 1 ? ' and both scripts' : ''}? This cannot be undone.`)) {
           state.facts = {}; state.stats = {}; state.history = []; state.words = {}; lastSession = null; save(); renderChart();
         }
-      } }, 'Delete all kana history')) : null);
+      } }, `Delete all ${L.unit} history`)) : null);
   }
   function grid(group, mode, script) {
     const rows = K.ROWS.filter(r => r.group === group.id);
     return el('section', {}, el('h2', {}, group.name),
-      el('table', { class: 'kana', 'aria-label': `${group.name}, ${K.SCRIPTS[script]}` },
+      el('table', { class: `kana${group.columns.length > 5 ? ' wide' : ''}`, 'aria-label': SCRIPT_IDS.length > 1 ? `${group.name}, ${K.SCRIPTS[script]}` : group.name },
         el('thead', {}, el('tr', {}, ...group.columns.map(c => el('th', { scope: 'col' }, c)))),
         el('tbody', {}, ...rows.map(r => el('tr', {}, ...r.cells.map(item => {
           if (!item) return el('td', { class: 'empty' });
@@ -382,11 +387,13 @@
           return el('td', { class: `${cls}${f.missed ? ' missed' : ''}${group.id === 'combo' ? ' combo' : ''}` },
             el('button', { type: 'button', 'aria-label': lines.join('. '), onclick: () => say(text),
               onpointerenter: showCard, onfocus: showCard, onpointerleave: hideCard, onblur: hideCard },
-            el('b', { lang: 'ja' }, text), el('small', {}, item.romaji)));
+            el('b', { lang: L.id }, text), el('small', {}, item.romaji)));
         }))))));
   }
 
   // ---------- statistics per kana ----------
+  /** The mode, and the script if there is more than one, for headings. */
+  const which = (mode, script) => [K.MODES[mode], SCRIPT_IDS.length > 1 && K.SCRIPTS[script]].filter(Boolean).join(', ').toLowerCase();
   const pct = (a, b) => (b ? `${Math.round(100 * a / b)}%` : '–');
   const stamp = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   /** Everything known about one kana in one mode and script, as lines of text. */
@@ -403,7 +410,7 @@
   }
   function card(target, lines) {
     const box = $('k-card') || $('chart').appendChild(el('div', { id: 'k-card', class: 'card', 'aria-hidden': 'true' }));
-    put(box, el('b', { lang: 'ja' }, lines[0]), ...lines.slice(1).map(l => el('span', {}, l)));
+    put(box, el('b', { lang: L.id }, lines[0]), ...lines.slice(1).map(l => el('span', {}, l)));
     box.hidden = false;
     const at = target.getBoundingClientRect(), base = $('chart').getBoundingClientRect();
     const left = Math.min(at.left - base.left, base.width - box.offsetWidth);
@@ -421,7 +428,7 @@
     }).filter(Boolean);
     if (!rows.length) return null;
     const cols = [
-      ['order', 'Kana'], ['seen', 'Seen', true], ['right', 'Right', true], ['wrong', 'Wrong', true],
+      ['order', cap(L.unit)], ['seen', 'Seen', true], ['right', 'Right', true], ['wrong', 'Wrong', true],
       ['rate', 'Right %', true], ['median', 'Median', true], ['best', 'Best', true], ['last', 'Last asked', true],
     ];
     const value = (r, col) => (r[col] === null ? Infinity : r[col]);
@@ -444,7 +451,7 @@
       el('td', { class: 'num' }, r.best === null ? '–' : secs(r.best)),
       el('td', { class: 'num' }, r.last ? stamp(r.last) : '–')));
     return el('section', { class: 'block' },
-      el('h2', {}, `Statistics per kana, ${K.MODES[mode].toLowerCase()}, ${K.SCRIPTS[script].toLowerCase()}`),
+      el('h2', {}, `Statistics per ${L.unit}, ${which(mode, script)}`),
       el('p', { class: 'soft' }, `${rows.length} of ${K.ITEMS.length} seen. Click a heading to sort.`),
       el('div', { class: 'scroll' }, el('table', { class: 'stats' }, el('thead', {}, el('tr', {}, ...head)), el('tbody', {}, ...body))));
   }

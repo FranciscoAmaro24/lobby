@@ -31,6 +31,8 @@
       return { ...b, ...a, facts, stats, ...(a.words || b.words ? { words } : {}), history: byTime(a.history, b.history) };
     },
   };
+  // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), keeps the same shape.
+  MERGE['kana-trainer.tr.v1'] = MERGE['kana-trainer.v1'];
   /** mine wins where the two cannot be joined, such as settings. */
   function merge(key, mine, theirs) {
     if (!theirs) return mine;

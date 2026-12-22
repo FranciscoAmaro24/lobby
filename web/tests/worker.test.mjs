@@ -387,6 +387,28 @@ test('a spoken word is listened to, and nothing else is accepted', async () => {
   console.error = error;
 });
 
+test('Turkish, for kiko: words and phrases are heard in Turkish, and the conversation is in Turkish without readings', async () => {
+  const env = environment(), a = await member(env, 'kiko'), { AI } = env;
+  const send = (word, lang) => worker.fetch(new Request(`${SITE}/api/speech${word === null ? '' : `/${encodeURIComponent(word)}`}${lang ? `?lang=${lang}` : ''}`,
+    { method: 'POST', headers: { Origin: SITE, Cookie: a.cookie }, body: new Uint8Array(32_000).fill(1) }), env);
+  AI.says = 'Kedi.'; assert.deepEqual(await (await send('kedi', 'tr')).json(), { heard: 'Kedi', understood: true });
+  const [{ language, initial_prompt: hint }] = AI.asked; assert.equal(language, 'tr'); assert.match(hint, /^Kelimeler: .*kedi/); assert.equal(hint.split(', ').length, 6);
+  AI.says = 'Altyazı M.K.'; assert.deepEqual(await (await send(null, 'tr')).json(), { heard: '' });
+  for (const [word, lang, status] of [['kedi', 'xx', 400], ['kedi', 'toString', 400], ['さかな', 'tr', 404], ['kedi', null, 404]]) assert.equal((await send(word, lang)).status, status, `${word} ${lang}`);
+
+  const say = (lines, more) => a('POST', '/api/talk', { lang: 'tr', topic: 'cafe', lines, ...more });
+  const them = { who: 'them', text: 'Hoş geldiniz! Ne alırsınız?' }, me = { who: 'me', text: 'Bir çay, lütfen.' };
+  const idea = { text: 'Şekersiz, lütfen.', english: 'Without sugar, please.' };
+  AI.replies = [JSON.stringify({ you: 'A tea, please.', reply: 'Şekerli mi?', english: 'With sugar?', ideas: [idea, { text: 'ペン' }] })]; AI.asked = [];
+  assert.deepEqual((await say([them, me])).data, { text: 'Şekerli mi?', kana: '', english: 'With sugar?', you: 'A tea, please.', youKana: '', ideas: [{ ...idea, kana: '' }], by: 'free' }); // the idea in katakana is left out
+  const system = AI.asked[0].messages[0].content; assert.match(system, /spoken Turkish conversation/); assert.match(system, /CEFR A1/); assert.doesNotMatch(system, /kana|hiragana|Japanese/);
+  AI.replies = [JSON.stringify({ reply: 'Ne kadar?', english: 'How much?' })]; assert.deepEqual((await say([them], { want: 'japanese', english: 'how much' })).data, { text: 'Ne kadar?', kana: '', english: 'How much?', by: 'free' });
+  assert.match(AI.asked[1].messages[0].content, /Put it into natural, simple Turkish/);
+  AI.asked = [];
+  for (const more of [{ lang: 'xx' }, { lang: 'toString' }, { topic: 'nothing' }]) assert.equal((await say([them, me], more)).status, 400, JSON.stringify(more));
+  assert.equal(AI.asked.length, 0);
+});
+
 test('a conversation: the answer, ideas, how to say something, a second model, and nothing odd let in', async () => {
   const env = environment(), a = await member(env, 'kiko'), { AI } = env, say = (lines, more) => a('POST', '/api/talk', { topic: 'cafe', lines, ...more });
   const them = { who: 'them', text: 'ご注文は何ですか。' }, me = { who: 'me', text: 'コーヒーをください' };

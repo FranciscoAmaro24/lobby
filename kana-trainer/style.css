@@ -166,6 +166,9 @@ label input { accent-color: var(--accent); margin: 0; }
 }
 
 @media (max-width: 720px) {
+  /* Turkish: eight vowels to a row, and a second button beside Send. */
+  .kana.wide td { width: 40px; height: 52px; } .kana.wide td b { font-size: 20px; } .kana.wide td small { font-size: 11px; }
+  .type { flex-wrap: wrap; } .type:has([data-act=say]) input { flex-basis: 100%; }
   header { flex-wrap: wrap; gap: 4px 20px; }
   nav button { white-space: nowrap; }
   .status { gap: 16px; white-space: nowrap; }

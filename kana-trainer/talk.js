@@ -2,7 +2,7 @@
    It needs the website (window.Lobby). The conversation is only on this page until you save it to the notebook. */
 (function () {
   'use strict';
-  const { TOPICS, BY_ID } = window.KanaTopics, { el } = window.UI, Rec = window.KanaRecorder;
+  const { TOPICS } = window.KanaTopics, { el } = window.UI, Rec = window.KanaRecorder, L = window.Kana.LANGUAGE;
   const LONGEST = 15000, QUIET = 1500;
 
   /** The conversation as a note. Marks that mean something in the notebook are left out of the lines. */
@@ -18,14 +18,16 @@
     const quiet = () => { hush(); Rec.silence(); };
     const to = (p, m = null) => { phase = p; message = m; render(); };
     const them = () => lines.findLast(l => l.who === 'them');
-    const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+    // In Japanese, text without Japanese letters is English to learn to say. Turkish looks too much like English for that,
+    // so it has its own button.
+    const JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, guesses = L.id === 'ja';
 
     function begin() {
       lines = [{ who: 'them', ...topic.opening }]; phrase = null; typed = ''; review = null; example = false;
       to('idle'); say(topic.opening.text);
     }
     const listen = () => { if (phase === 'idle' && lines.length) { quiet(); say(them().text); } };
-    const sent = extra => ({ topic: topic.id, lines: lines.map(({ who, text }) => ({ who, text })), ...extra });
+    const sent = extra => ({ lang: L.id, topic: topic.id, lines: lines.map(({ who, text }) => ({ who, text })), ...extra });
 
     async function answer(text, here) {
       const mine = { who: 'me', text, kana: '', english: '' };
@@ -55,7 +57,7 @@
           onlevel: l => { const bar = node.querySelector('.level div'); if (bar) bar.style.width = `${100 * l}%`; } });
         const cut = await recording.done;
         if (!here()) return;
-        const heard = cut && (await window.Lobby.hear(null, Rec.bytes(cut))).heard;
+        const heard = cut && (await window.Lobby.hear(null, Rec.bytes(cut), L.id)).heard;
         if (!here()) return;
         if (!heard) return to('idle', ['wrong', cut ? 'No words were made out. Try again, a little louder.' : 'Nothing was heard. Check that the right microphone is on.']);
         await answer(heard, here);
@@ -66,8 +68,15 @@
       const text = typed.trim();
       if (phase !== 'idle' || !text) return;
       quiet();
-      if (!JAPANESE.test(text)) return ask({ want: 'japanese', english: text }, r => { phrase = r; typed = ''; });
+      if (guesses && !JAPANESE.test(text)) return howToSay();
       const t = ++turn; answer(text, () => t === turn);
+    }
+    /** How to say what is typed, in the language being learned. */
+    function howToSay() {
+      const text = typed.trim();
+      if (phase !== 'idle' || !text) return;
+      quiet();
+      ask({ want: 'japanese', english: text }, r => { phrase = r; typed = ''; });
     }
     async function ask(question, use) {
       const t = ++turn;
@@ -98,7 +107,7 @@
       const idle = phase === 'idle';
       return [
         el('h1', { tabindex: '-1' }, 'Save to the notebook'),
-        el('p', { class: 'soft' }, 'Write the translations you want, or let the model fill in the empty ones. Lines without one are saved in Japanese only.'),
+        el('p', { class: 'soft' }, `Write the translations you want, or let the model fill in the empty ones. Lines without one are saved in ${L.name} only.`),
         el('ol', { class: 'lines' }, ...lines.map((l, i) => el('li', { class: l.who },
           el('p', { class: 'said' }, jp(l.text, l.kana)),
           el('input', { type: 'text', maxlength: '300', 'aria-label': `Translation of: ${l.text}`, placeholder: 'Translation', value: review.english[i], disabled: !idle || !!review.saved, oninput: e => { review.english[i] = e.target.value; } })))),
@@ -138,8 +147,9 @@
         Rec.can() && el('div', { class: 'level', 'aria-hidden': 'true' }, el('div')),
         el('p', { class: `feedback ${status[0]}`, role: 'status' }, ...status.slice(1)),
         el('form', { class: 'type', autocomplete: 'off', onsubmit: send },
-          el('input', { type: 'text', lang: 'ja', maxlength: '300', 'data-act': 'type', 'aria-label': 'Type Japanese to answer, or English to learn how to say it', placeholder: 'Japanese to answer, or English to learn how to say it', value: typed, disabled: !idle, oninput: e => { typed = e.target.value; } }),
-          el('button', { type: 'submit', disabled: !idle }, 'Send')),
+          el('input', { type: 'text', lang: L.id, maxlength: '300', 'data-act': 'type', 'aria-label': `Type ${L.name} to answer, or English to learn how to say it`, placeholder: `${L.name} to answer, or English to learn how to say it`, value: typed, disabled: !idle, oninput: e => { typed = e.target.value; } }),
+          el('button', { type: 'submit', disabled: !idle }, 'Send'),
+          !guesses && el('button', { type: 'button', 'data-act': 'say', disabled: !idle, onclick: howToSay }, 'How do I say this?')),
         el('div', { class: 'actions' },
           button('save', 'Save to the notebook', null, () => { quiet(); review = { english: lines.map(() => ''), saved: null }; to('idle'); }, { disabled: !idle || lines.length < 3 }),
           button('new', 'New conversation', null, () => { if (lines.length < 3 || confirm('Start again? This conversation is lost unless you saved it.')) { quiet(); lines = []; to('idle'); } }, { disabled: !idle })),
@@ -149,7 +159,7 @@
     function drawStart(button) {
       return [
         el('h1', { tabindex: '-1' }, 'Talk'),
-        el('p', { class: 'soft' }, 'Have a short conversation in simple Japanese. Say something, read and hear the answer, and answer back.'),
+        el('p', { class: 'soft' }, `Have a short conversation in simple ${L.name}. Say something, read and hear the answer, and answer back.`),
         el('div', { class: 'block' }, el('div', { class: 'field', role: 'group', 'aria-label': 'Situation' }, el('span', { class: 'field-name' }, 'Situation'),
           el('div', {}, ...TOPICS.map(t => el('label', {}, el('input', { type: 'radio', name: 'topic', checked: t === topic, onchange: () => { topic = t; render(); } }), t.name))))),
         el('div', { class: 'actions' }, button('begin', 'Start', 'Enter', begin, { class: 'primary' }), button('example', example ? 'Hide the example' : 'See an example', 'E', toggleExample)),
@@ -157,7 +167,7 @@
         example && el('section', { 'aria-label': 'Example' }, el('h2', {}, `Example: ${topic.name}`), el('ol', { class: 'lines' }, ...topic.example.map(l => el('li', { class: l.who },
           el('span', { class: 'who' }, l.who === 'me' ? 'You' : topic.who), el('p', { class: 'said' }, jp(l.text, l.kana)), el('p', {}, jp(l.kana)), el('p', { class: 'soft' }, l.english),
           hasVoice() && el('button', { type: 'button', class: 'link', onclick: () => { quiet(); say(l.text); } }, 'Listen'))))),
-        el('p', { class: 'soft' }, 'The answers come from a language model, so the Japanese and the translations can be wrong. It also guesses past your mistakes: being understood does not mean it was correct.'),
+        el('p', { class: 'soft' }, `The answers come from a language model, so the ${L.name} and the translations can be wrong. It also guesses past your mistakes: being understood does not mean it was correct.`),
         el('p', { class: 'soft' }, 'What you say is sent to Cloudflare to be recognised, and the text to Cloudflare or Anthropic to be answered. The lobby keeps nothing unless you save the conversation to the notebook.'),
       ];
     }
@@ -165,7 +175,7 @@
       const had = document.activeElement?.dataset?.act;
       const button = (act, text, kbd, onclick, props = {}) => el('button', { type: 'button', 'data-act': act, onclick, ...props }, text, kbd && el('kbd', {}, kbd));
       const parts = !window.Lobby?.talk
-        ? [el('h1', { tabindex: '-1' }, 'Talk'), el('p', {}, 'Conversations need the website. Open Kana on ', el('a', { href: 'https://kiko-lobby.dev/kana-trainer/', target: '_blank', rel: 'noopener' }, 'the website'), '.')]
+        ? [el('h1', { tabindex: '-1' }, 'Talk'), el('p', {}, 'Conversations need the website. Open ', L.title, ' on ', el('a', { href: 'https://kiko-lobby.dev/kana-trainer/', target: '_blank', rel: 'noopener' }, 'the website'), '.')]
         : review ? drawReview(button) : lines.length ? drawTalk(button) : drawStart(button);
       node.replaceChildren(...parts.filter(Boolean));
       if (had) node.querySelector(`[data-act="${had}"]:not(:disabled)`)?.focus({ preventScroll: true });
