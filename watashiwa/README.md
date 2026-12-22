@@ -27,6 +27,8 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
   The results make the leaderboard, the inventory's Duels page.
 - **Jump:** Space, a notch of the mouse wheel, or a controller's bottom button, while walking about. High in the air you
   meet nobody.
+- **In the air** you keep going, and facing, the way you were going: a jump to the side stays to the side, and a jump from
+  standing goes whichever way is held.
 - **Forward in the air** goes where you look: hold W and turn the view, and the jump turns with it, at the same speed.
 - **Bunnyhop:** the rest of the movement follows Counter-Strike's rules (move.js). Hold Space, or scroll as you land, to jump again at once
   and keep your speed. In the air, hold A or D and turn the view the same way: your character turns with it, and you

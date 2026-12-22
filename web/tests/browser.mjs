@@ -543,7 +543,8 @@ try {
     await a.run(`Watashiwa.world.respawn()`);
     for (const k of DOWN) await key('keyDown', ...k);
     await a.until(`Watashiwa.world.speed > 6.5`, 'faster by strafing');
-    assert.ok(await a.run(`Math.cos(Watashiwa.world.facing - Watashiwa.world.yaw - Math.PI)`) > 0.9, 'in the air you face where the camera looks');
+    const faced = () => a.run(`(v => Math.cos(Watashiwa.world.facing - Math.atan2(v.x, v.z)))(Watashiwa.world.velocity)`);
+    assert.ok(await faced() > 0.9, 'in the air you face the way you fly');
     for (const k of DOWN.slice(1)) await key('keyUp', ...k);
     await a.until(`Watashiwa.world.speed <= 5.1 && Watashiwa.world.position().air === 0`, 'the ground slows you');
     await key('keyUp', ...DOWN[0]);
@@ -551,6 +552,14 @@ try {
     await a.on('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 600, y: 300, deltaX: 0, deltaY: 100 });
     await a.until(`Watashiwa.world.position().air > 0.8`, 'a jump by the wheel');
     await a.until(`Watashiwa.world.position().air === 0`, 'landing');
+    // A jump while running to the side keeps going, and facing, to the side: the camera, still looking ahead, does not turn you.
+    await a.run(`Watashiwa.world.respawn()`);
+    await key('keyDown', ...DOWN[0]); await a.until(`Watashiwa.world.speed > 4`, 'running to the right');
+    await key('keyDown', ...DOWN[2]); await key('keyUp', ...DOWN[2]); await a.until(`Watashiwa.world.position().air > 0.6`, 'a jump to the side');
+    const across = await a.run(`Math.cos(Watashiwa.world.facing - Watashiwa.world.yaw - Math.PI)`);
+    assert.ok(Math.abs(across) < 0.4 && await faced() > 0.9, `still facing the side in the air: ${across}`);
+    await a.shot('watashiwa-side-jump');
+    await key('keyUp', ...DOWN[0]); await a.until(`Watashiwa.world.position().air === 0`, 'landing');
     // W held in the air flies where you look: a jump, then a quarter turn with the mouse (as the lock would give it).
     await a.run(`Watashiwa.world.respawn()`);
     await key('keyDown', 'KeyW', 'w', 87); await key('keyDown', 'Space', ' ', 32); await key('keyUp', 'Space', ' ', 32);

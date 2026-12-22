@@ -35,7 +35,8 @@ test('strafing with the turn keeps gaining, hop after hop', () => {
   play(b, 3, t => strafe(t, 60)); assert.ok(Move.speed(b) > first + 1, `${first} to ${Move.speed(b)}`);
 });
 test('strafing against the turn, or without turning, does not gain', () => {
-  assert.ok(Move.speed(play(body({ vz: -5 }), 3, t => strafe(t, 60, -1.8))) < 5.2);
+  // Two hops: by then it has all but stopped you, and the next jump is one from standing.
+  assert.ok(Move.speed(play(body({ vz: -5 }), 1.5, t => strafe(t, 60, -1.8))) < 2);
   assert.ok(Move.speed(play(body({ vz: -5 }), 3, () => ({ move: D, hold: true }))) < 5.2);
 });
 test('a slow and a fast screen gain about the same', () => {
@@ -69,6 +70,20 @@ test('W held in the air goes where you look: turn the view and the jump turns wi
 test('a jump from standing, with W held, goes forward', () => {
   const b = play(body(), 0.5, t => ({ move: W, hold: t < 0.05 }));
   assert.ok(b.vz < -4, `${b.vz}`);
+});
+test('a jump from standing goes the way that is held, whichever it is, not only forward', () => {
+  const k = Math.SQRT1_2;
+  for (const [x, y] of [[1, 0], [-1, 0], [0, -1], [k, k], [-k, -k]]) {
+    const b = play(body(), 0.5, t => ({ move: { x, y }, hold: t < 0.05 })), v = Move.speed(b);
+    assert.ok(v > 4 && v < 5.5 && (b.vx * x - b.vz * y) / v > 0.99, `${x}, ${y}: ${b.vx}, ${b.vz}`);
+  }
+});
+test('you face the way you move, on the ground and in the air, wherever the view points; standing, you keep facing as you were', () => {
+  const b = play(body(), 0.5, () => ({ move: D })); // running to the right of the view
+  Move.press(b); play(b, 0.3, () => ({ move: D }));
+  assert.ok(!Move.grounded(b)); assert.ok(b.vx > 4.5, 'still flying to the right');
+  assert.ok(Math.abs(Move.heading(b) - Math.PI / 2) < 0.15, `${Move.heading(b)}`);
+  assert.equal(Move.heading(body({ air: 1, rise: 2 })), null);
 });
 test('W held with A or D does not spoil a strafe', () => {
   const both = (t, fps) => { const c = strafe(t, fps); return { ...c, move: { x: c.move.x * Math.SQRT1_2, y: Math.SQRT1_2 } }; };

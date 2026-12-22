@@ -15,11 +15,14 @@
   const TOP = 2; // the fastest you can go, in rides' speeds: bunnyhopping doubles a walk and no more
   const STEER = 25; // how fast W in the air turns your flight to the view, per second
 
-  const still = { vx: 0, vz: 0, air: 0, rise: 0, asked: 0, grace: 0 };
+  const still = { vx: 0, vz: 0, air: 0, rise: 0, asked: 0, grace: 0, stood: false }; // stood: this jump began standing, or nearly
   const grounded = b => b.air === 0 && b.rise === 0;
   const speed = b => Math.hypot(b.vx, b.vz);
   /** A jump asked for once: a tap of Space, or a notch of the mouse wheel. */
   const press = b => { b.asked = BUFFER; };
+
+  /** The way you face: where you are going, on the ground and in the air alike; null when (nearly) still, to stay as you were. */
+  const heading = b => (speed(b) > 0.3 ? Math.atan2(b.vx, b.vz) : null);
 
   function accelerate(b, x, z, upTo, by) {
     const add = Math.min(by, upTo - (b.vx * x + b.vz * z));
@@ -33,11 +36,13 @@
   }
   function slice(b, move, hold, ride, dt, go) {
     // The jump comes before friction, so a hop straight from the landing loses no speed.
-    if (grounded(b) && (hold || b.asked > 0)) { b.rise = Math.sqrt(2 * GRAVITY * ride.jump); b.asked = 0; }
+    if (grounded(b) && (hold || b.asked > 0)) { b.rise = Math.sqrt(2 * GRAVITY * ride.jump); b.asked = 0; b.stood = speed(b) < ride.speed / 2; }
     b.asked = Math.max(0, b.asked - dt);
     const ground = grounded(b) && b.grace <= 0;
     if (grounded(b)) b.grace = Math.max(0, b.grace - dt);
-    if (!ground && Math.abs(move.x) > 0.3) move = { x: move.x, y: 0 };
+    // After a jump from standing every direction speeds you up as on the ground, up to the ride's speed; otherwise A and D strafe.
+    const slow = !ground && b.stood && speed(b) < ride.speed * Math.min(1, Math.hypot(move.x, move.y));
+    if (!ground && !slow && Math.abs(move.x) > 0.3) move = { x: move.x, y: 0 };
     const sin = Math.sin(b.yaw), cos = Math.cos(b.yaw), l = Math.min(1, Math.hypot(move.x, move.y)), want = ride.speed * l;
     const x = l && (cos * move.x - sin * move.y) / l, z = l && (-sin * move.x - cos * move.y) / l;
     if (ground) {
@@ -49,7 +54,8 @@
       const v = speed(b), k = 1 - Math.exp(-STEER * dt);
       if (v > 0) { const tx = x * v, tz = z * v; b.vx += (tx - b.vx) * k; b.vz += (tz - b.vz) * k; const w = speed(b); if (w) { b.vx *= v / w; b.vz *= v / w; } }
       accelerate(b, x, z, want, ACCELERATE * want * dt);
-    } else accelerate(b, x, z, Math.min(want, ride.speed * AIR), AIR_ACCELERATE * want * dt);
+    } else if (slow) accelerate(b, x, z, want, ACCELERATE * want * dt);
+    else accelerate(b, x, z, Math.min(want, ride.speed * AIR), AIR_ACCELERATE * want * dt);
     const v = speed(b), most = ride.speed * TOP;
     if (v > most) { b.vx *= most / v; b.vz *= most / v; }
     go(b, b.vx * dt, b.vz * dt);
@@ -63,7 +69,7 @@
     const n = Math.max(1, Math.ceil(dt / SLICE));
     for (let i = 0; i < n; i++) { b.yaw += turn / n; if (dt > 0) slice(b, move, hold, ride, dt / n, go); }
   }
-  const api = { BUFFER, GRACE, TOP, still, grounded, speed, press, fall, step };
+  const api = { BUFFER, GRACE, TOP, still, grounded, speed, heading, press, fall, step };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Move = api;
 })(typeof window !== 'undefined' ? window : globalThis);

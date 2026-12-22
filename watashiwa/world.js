@@ -231,11 +231,11 @@
         if (wall.area && time - blockedSaid > 2) { blockedSaid = time; onBlocked(wall.area); }
       }
     }
-    /** You face where you go on the ground, and where the camera looks in the air. */
+    /** You face where you go, on the ground and in the air: a jump to the side does not turn you to the camera. */
     function face(dt) {
-      const air = !Move.grounded(you), moving = Move.speed(you) > 0.3;
-      if (!air && !moving) return;
-      const g = player.group.rotation, by = (air ? you.yaw + Math.PI : Math.atan2(you.vx, you.vz)) - g.y;
+      const to = Move.heading(you);
+      if (to === null) return;
+      const g = player.group.rotation, by = to - g.y;
       g.y += Math.atan2(Math.sin(by), Math.cos(by)) * (1 - Math.exp(-dt * 25)); // the short way round
     }
     function walk(dt, c) {
