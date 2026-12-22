@@ -96,11 +96,11 @@
     function draw(now) {
       const dt = Math.min(0.1, (now - last) / 1000); last = now; turn += dt * 0.6;
       if (page === 'rides') {
-        you.group.rotation.y = turn; you.animate(now / 100, true, { time: now / 1000 });
+        you.group.rotation.y = turn; you.animate(now / 1000, true, { time: now / 1000 }); // in seconds, as the world walks them
         big.scene.overrideMaterial = isOpen(chosen) ? null : SHADOW;
         big.renderer.render(big.scene, big.camera);
         tileFor.forEach((t, i) => {
-          const p = people[i]; p.group.visible = true; p.group.rotation.y = now / 1600 + i; p.animate(now / 100, true, { time: now / 1000 });
+          const p = people[i]; p.group.visible = true; p.group.rotation.y = now / 1600 + i; p.animate(now / 1000, true, { time: now / 1000 });
           small.scene.overrideMaterial = isOpen(t.r.id) ? null : SHADOW;
           small.renderer.render(small.scene, small.camera);
           t.ctx.clearRect(0, 0, 96, 96); t.ctx.drawImage(small.renderer.domElement, 0, 0);
