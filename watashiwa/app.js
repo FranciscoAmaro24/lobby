@@ -23,16 +23,26 @@
 
   // The view locked to the mouse, if so set: only while walking about, so a duel and the menu have the pointer. The browser
   // takes Escape to unlock it, so losing the lock while walking is a pause.
-  const lockable = () => save.mouse && playing && !paused && !game.inventory && !game.summary && !game.pvp && game.world?.state === 'walk';
-  let lostAt = -Infinity;
+  // A phone has no mouse to lock to, though the setting may have come to it from a computer.
+  const lockable = () => save.mouse && !matchMedia('(pointer: coarse)').matches && playing && !paused && !game.inventory && !game.summary && !game.pvp && game.world?.state === 'walk';
+  let lostAt = -Infinity, letGo = false; // letGo: the page itself gave the lock up, so its end is no pause
   const lock = () => { if (lockable() && !document.pointerLockElement) $('world').requestPointerLock?.()?.catch?.(() => { /* pointerlockerror says it */ }); };
-  const unlock = () => { if (document.pointerLockElement) document.exitPointerLock(); };
+  const unlock = () => { if (document.pointerLockElement) { letGo = true; document.exitPointerLock(); } };
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement) { if (!lockable()) unlock(); } else if (lockable()) { lostAt = performance.now(); pause(true); }
+    if (document.pointerLockElement) { if (!lockable()) unlock(); return; }
+    const own = letGo; letGo = false;
+    if (!lockable()) return;
+    if (own) lock(); // the inventory was closed again before the lock had ended
+    else { lostAt = performance.now(); pause(true); }
   });
-  // Browsers refuse a lock just after Escape; a click on the island asks again.
-  document.addEventListener('pointerlockerror', () => { if (lockable()) say('Click the island to lock the view to the mouse.'); });
+  // After Escape browsers refuse the lock until the next click, so while it is wanted and missing a hint says to click the
+  // island, which asks again.
+  const hint = () => { $('relock').hidden = !(lockable() && !document.pointerLockElement); };
+  document.addEventListener('pointerlockerror', hint);
+  document.addEventListener('pointerlockchange', hint);
+  setInterval(hint, 250);
   $('world').addEventListener('click', lock);
+  $('relock').addEventListener('click', () => { $('relock').blur(); lock(); }); // blur: Space is to jump, not to press it
 
   function startDuel(e) {
     unlock();
@@ -176,7 +186,8 @@
       save, me: game.me, progress: () => kana.read(),
       onPick: id => { save.ride = id; keep(); game.world.setRide(id); },
       onSeen: id => { save.seen = [...new Set([...(save.seen || []), id])]; keep(); },
-      onClose: () => { game.inventory = null; held.delete('inventory'); clock(); $('inv-button').focus({ preventScroll: true }); lock(); },
+      // Focus goes back to the island, not to the Inventory button, where Space would open it again instead of jumping.
+      onClose: () => { game.inventory = null; held.delete('inventory'); clock(); document.activeElement?.blur(); lock(); hint(); },
     });
   }
   const showMouse = () => { $('mouse').textContent = `Lock view to mouse: ${save.mouse ? 'on' : 'off'}`; };

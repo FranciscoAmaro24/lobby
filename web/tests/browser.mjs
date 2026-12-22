@@ -551,6 +551,62 @@ try {
     await a.on('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 600, y: 300, deltaX: 0, deltaY: 100 });
     await a.until(`Watashiwa.world.position().air > 0.8`, 'a jump by the wheel');
     await a.until(`Watashiwa.world.position().air === 0`, 'landing');
+    // W held in the air flies where you look: a jump, then a quarter turn with the mouse (as the lock would give it).
+    await a.run(`Watashiwa.world.respawn()`);
+    await key('keyDown', 'KeyW', 'w', 87); await key('keyDown', 'Space', ' ', 32); await key('keyUp', 'Space', ' ', 32);
+    await a.until(`Watashiwa.world.position().air > 0.3`, 'a forward jump');
+    const yaw0 = await a.run(`Watashiwa.world.yaw`);
+    // Kept only from frames in the air: on the ground W would turn you anyway.
+    await a.run(`window.__flight = null; (function see() { const w = Watashiwa.world, v = w.velocity; if (w.position().air > 0.05) { __flight = [Math.atan2(v.x, v.z), w.yaw]; requestAnimationFrame(see); } })()`);
+    for (const [type, x] of [['mousePressed', 600], ['mouseMoved', 700], ['mouseMoved', 800], ['mouseReleased', 800]]) await a.on('Input.dispatchMouseEvent', { type, x, y: 300, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+    await a.until(`Watashiwa.world.position().air === 0`, 'landing');
+    const [flight, look] = await a.run(`__flight`);
+    await key('keyUp', 'KeyW', 'w', 87);
+    assert.ok(Math.abs(look - yaw0) > 0.5, `the drag turned the view: ${yaw0} to ${look}`);
+    // Forward is (−sin yaw, −cos yaw): the flight is that of the view just before landing.
+    const want = Math.atan2(-Math.sin(look), -Math.cos(look));
+    assert.ok(Math.cos(flight - want) > 0.95, `the jump turned with the view: flying ${flight}, looking ${want}`);
+    // The inventory, opened and closed with I, leaves Space to jump, not to press its button again.
+    await key('keyDown', 'KeyI', 'i', 73); await key('keyUp', 'KeyI', 'i', 73); await a.until(`!document.getElementById('inventory').hidden`);
+    await key('keyDown', 'KeyI', 'i', 73); await key('keyUp', 'KeyI', 'i', 73); await a.until(`document.getElementById('inventory').hidden`);
+    await a.run(`document.getElementById('inv-button').click()`); await a.until(`!document.getElementById('inventory').hidden`);
+    await a.run(`document.getElementById('inv-close').click()`); await a.until(`document.getElementById('inventory').hidden`);
+    await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Space', key: ' ', windowsVirtualKeyCode: 32, text: ' ' });
+    await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'Space', key: ' ', windowsVirtualKeyCode: 32 });
+    await a.until(`Watashiwa.world.position().air > 0.5`, 'Space jumps after the inventory');
+    assert.equal(await a.run(`document.getElementById('inventory').hidden`), true, 'Space did not open the inventory again');
+    await a.until(`Watashiwa.world.position().air === 0`, 'landing');
+    // The view locked to the mouse, in and out of the menus. The browser's lock is played here, answering a moment later as
+    // the real one does, because whether a test may have the real one is up to the browser; __refuse is a browser saying no.
+    await a.run(`(() => {
+      let on = null; window.__refuse = false;
+      const tell = name => document.dispatchEvent(new Event(name));
+      Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => on });
+      Element.prototype.requestPointerLock = function () { return new Promise((ok, no) => setTimeout(() => { if (__refuse) { tell('pointerlockerror'); no(new Error('refused')); } else { on = this; tell('pointerlockchange'); ok(); } }, 30)); };
+      document.exitPointerLock = window.__lose = () => setTimeout(() => { on = null; tell('pointerlockchange'); }, 30);
+    })()`);
+    const tap = async (code, k, vk) => { await key('keyDown', code, k, vk); await key('keyUp', code, k, vk); }, still = () => new Promise(ok => setTimeout(ok, 400));
+    const hidden = id => `document.getElementById('${id}').hidden`, seen = `document.getElementById('relock').checkVisibility()`;
+    const locked = what => a.until(`document.pointerLockElement && ${hidden('inventory')} && ${hidden('pause')} && ${hidden('relock')}`, what);
+    const mouse = async () => { await tap('Escape', 'Escape', 27); await a.until(`!${hidden('pause')}`, 'the pause menu'); await a.run(`document.getElementById('mouse').click(); document.getElementById('resume').click()`); };
+    await mouse(); await locked('the lock, after resuming');
+    for (const [open, close] of [[['KeyI', 'i', 73], ['KeyI', 'i', 73]], [['Tab', 'Tab', 9], ['Tab', 'Tab', 9]], [['KeyI', 'i', 73], ['Escape', 'Escape', 27]], [['KeyI', 'i', 73], null]]) {
+      await tap(...open); await a.until(`!document.pointerLockElement && !${hidden('inventory')}`, 'the inventory with the pointer free');
+      await still(); assert.equal(await a.run(seen), false, 'no hint over the inventory');
+      if (close) await tap(...close); else await a.run(`document.getElementById('inv-close').click()`);
+      await locked(`the lock again after ${open[0]} and ${close ? close[0] : 'the close button'}`);
+    }
+    // Opened and closed before the browser has let go of the mouse: locked again, not paused.
+    await a.run(`(() => { const i = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyI', key: 'i', bubbles: true, cancelable: true })); i(); i(); })()`);
+    await still(); await locked('the lock after a quick look');
+    // Escape takes the lock from the page, which pauses; resuming with a refusal shows the hint, and a click on it locks.
+    await a.run(`__refuse = true; __lose()`); await a.until(`!${hidden('pause')}`, 'a lost lock pauses');
+    await still(); assert.equal(await a.run(seen), false, 'no hint over the pause menu');
+    await tap('Escape', 'Escape', 27); await a.until(seen, 'the hint to click');
+    await a.shot('watashiwa-hint');
+    await a.run(`__refuse = false; document.getElementById('relock').click()`); await locked('the lock from the hint');
+    await mouse(); await a.until(`!document.pointerLockElement`, 'the mouse free');
+    await still(); assert.equal(await a.run(seen), false, 'no hint with the lock off');
     await a.run(`Watashiwa.world.respawn()`);
     await a.run(`Watashiwa.world.enemies.forEach(e => { if (Math.abs(e.x) < 60) e.x += 100; })`);
     await a.shot('watashiwa-world');
@@ -774,7 +830,7 @@ try {
 
   {
     // Kana's Grammar: lessons in order; one opens with its examples, said as they are said (は as wa), and a check.
-    await a.go('/kana-trainer/', `document.querySelector('nav [data-go=grammar]')`);
+    await a.go('/kana-trainer/', `[...document.querySelectorAll('main')].some(m => !m.hidden)`);
     await a.run(`document.querySelector('nav [data-go=grammar]').click()`);
     await a.until(`document.querySelectorAll('#grammar ol.lessons button').length >= 12`, 'the lessons');
     await a.run(`document.querySelector('#grammar [data-lesson=wa]').click()`);
@@ -786,7 +842,7 @@ try {
     assert.equal(await a.run(`document.querySelectorAll('#grammar .options button:disabled').length`), 4);
     await a.shot('kana-grammar');
     // Japanese grammar is not there when Kana is in Turkish.
-    await a.run(`localStorage.setItem('kana-trainer.language', 'tr')`); await a.go('/kana-trainer/', `document.querySelector('nav [data-go=grammar]')`);
+    await a.run(`localStorage.setItem('kana-trainer.language', 'tr')`); await a.go('/kana-trainer/', `[...document.querySelectorAll('main')].some(m => !m.hidden)`);
     assert.equal(await a.run(`document.querySelector('nav [data-go=grammar]').checkVisibility()`), false);
     await a.run(`localStorage.removeItem('kana-trainer.language')`);
   }
@@ -866,7 +922,7 @@ try {
     await q.run(`document.querySelector('#talk [data-act=begin]').click()`); await look('kana-talking');
     const letter = await q.run(`(() => { const b = document.querySelector('#talk .said .sound').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
     await q.on('Input.synthesizeTapGesture', letter); assert.notEqual(await q.run(`getComputedStyle(document.querySelector('#talk .said .sound'), '::after').content`), 'none'); await look('kana-tap');
-    await q.go('/kana-trainer/', `document.querySelector('nav [data-go=grammar]')`); await q.run(`document.querySelector('nav [data-go=grammar]').click()`); await look('kana-grammar-list');
+    await q.go('/kana-trainer/', `[...document.querySelectorAll('main')].some(m => !m.hidden)`); await q.run(`document.querySelector('nav [data-go=grammar]').click()`); await look('kana-grammar-list');
     await q.run(`document.querySelector('#grammar [data-lesson=desu-masu]').click()`); await look('kana-grammar');
     await q.go('/math-trainer/', synced); await look('maths'); await tab('tables', 'maths-tables'); await tapOn('Practise'); await look('maths-tables-run'); await tapOn('End'); await tab('progress', 'maths-progress');
     await tab('setup', 'maths'); await q.run(`document.getElementById('config').requestSubmit()`); await look('maths-run'); await q.run(`document.querySelector('#choices button')?.click()`); await tapOn('End'); await look('maths-end');
@@ -897,6 +953,10 @@ try {
     await q.run(`document.getElementById('play').click(); Watashiwa.world.enemies.forEach(e => { e.x += 100; })`);
     for (const id of ['jump-button', 'pause-button', 'inv-button']) assert.equal(await q.run(`document.getElementById('${id}').checkVisibility()`), true, id);
     assert.equal(await q.run(`document.querySelector('.joystick').checkVisibility()`), true, 'the stick');
+    // The mouse lock turned on at a computer comes along with the save; a phone has no mouse, so no hint for it.
+    await q.run(`Watashiwa.save.mouse = true`); await wait(400);
+    assert.equal(await q.run(`document.getElementById('relock').checkVisibility()`), false, 'no mouse hint on a phone');
+    await q.run(`Watashiwa.save.mouse = false`);
     await look('watashiwa');
     const jump = await q.run(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('jump-button').getBoundingClientRect())`);
     await q.run(`window.__top = 0; (function high() { __top = Math.max(__top, Watashiwa.world.position().air); requestAnimationFrame(high); })()`);

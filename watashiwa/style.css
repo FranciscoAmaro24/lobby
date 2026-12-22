@@ -117,3 +117,6 @@ body.paused .corner, body:has(#inventory:not([hidden])) .corner, body:has(#duel:
 .inv-duels th { font-weight: 600; font-size: 14px; }
 .inv-duels td:first-child { width: 2em; color: #666; }
 .inv-duels tr.me td { background: #fff4d6; }
+
+/* The hint that the mouse lock is wanted and missing: a click on it, or on the island, locks again. */
+#relock { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 1; font: inherit; font-size: 15px; padding: 8px 14px; border: 2px solid #1d1d22; background: rgba(255, 255, 255, 0.92); color: #1d1d22; cursor: pointer; }

@@ -27,11 +27,13 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
   The results make the leaderboard, the inventory's Duels page.
 - **Jump:** Space, a notch of the mouse wheel, or a controller's bottom button, while walking about. High in the air you
   meet nobody.
-- **Bunnyhop:** movement follows Counter-Strike's rules (move.js). Hold Space, or scroll as you land, to jump again at once
+- **Forward in the air** goes where you look: hold W and turn the view, and the jump turns with it, at the same speed.
+- **Bunnyhop:** the rest of the movement follows Counter-Strike's rules (move.js). Hold Space, or scroll as you land, to jump again at once
   and keep your speed. In the air, hold A or D and turn the view the same way: your character turns with it, and you
-  gain speed, hop after hop, with no top speed. The ground slows you to the ride's speed only from 0.1 s after landing.
+  gain speed, hop after hop, up to twice the ride's speed. The ground slows you to the ride's speed only from 0.1 s after landing.
 - **Lock view to mouse** (pause menu, off at first): moving the mouse turns the view, without dragging. Esc gives the
-  pointer back and pauses; so does a duel, without the pause.
+  pointer back and pauses; a duel and the inventory give it back without the pause. Browsers may refuse to lock again
+  until a click, so when the lock is missing a hint says to click; that, or a click on the island, locks again.
 - **Rides** (rides.js, models.js): walking, drippy shoes, rollers, skateboard, pogo stick, mobility scooter, bike and car,
   unlocked by enemies beaten in all areas together (0, 0, 2, 5, 8, 12, 17, 24), each faster than walking, the car twice.
   Picked in the inventory (I, Tab, or the button in the corner), which also lists every kana and word found (found.js).

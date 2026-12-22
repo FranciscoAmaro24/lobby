@@ -3,13 +3,17 @@
    there is no friction, and a key only adds speed while you have little of it in the key's own direction. So holding A or D
    and turning the same way (air strafing) keeps adding speed, and jumping again at once on landing (bunnyhopping) keeps it.
    Some things are kinder than there: air acceleration is that of a bunnyhop server, so strafes work at high speed too; W and S do not spoil a strafe, and the ground waits a moment before it slows you.
-   There is no top speed. No page in it, so node tests it. */
+   Two things are unlike there, so a jump goes where you look: W held in the air (without A or D) turns your flight to the
+   view and speeds you up to the ride's speed, as on the ground; and speed tops out at TOP times the ride's. No page in it,
+   so node tests it. */
 (root => {
   const FRICTION = 5.2, ACCELERATE = 5.5, AIR_ACCELERATE = 100, GRAVITY = 16;
   const STOP = 0.32, AIR = 0.12; // parts of the ride's speed: below STOP friction no longer weakens; AIR is what a key can give in the air
   const SLICE = 1 / 256; // a frame is moved in slices this long or shorter, so slow and fast screens move alike
   const BUFFER = 0.15; // a jump asked for this long before landing is done on landing
   const GRACE = 0.1; // this long after landing you still move as in the air, so a hop a little late loses nothing
+  const TOP = 2; // the fastest you can go, in rides' speeds: bunnyhopping doubles a walk and no more
+  const STEER = 25; // how fast W in the air turns your flight to the view, per second
 
   const still = { vx: 0, vz: 0, air: 0, rise: 0, asked: 0, grace: 0 };
   const grounded = b => b.air === 0 && b.rise === 0;
@@ -40,7 +44,14 @@
       const v = speed(b), k = v ? Math.max(0, v - Math.max(v, ride.speed * STOP) * FRICTION * dt) / v : 0;
       b.vx *= k; b.vz *= k;
       accelerate(b, x, z, want, ACCELERATE * want * dt);
+    } else if (move.y > 0.3 && Math.abs(move.x) <= 0.3) {
+      // Forward in the air: the flight turns to the view, keeping its speed, and gains up to the ride's speed.
+      const v = speed(b), k = 1 - Math.exp(-STEER * dt);
+      if (v > 0) { const tx = x * v, tz = z * v; b.vx += (tx - b.vx) * k; b.vz += (tz - b.vz) * k; const w = speed(b); if (w) { b.vx *= v / w; b.vz *= v / w; } }
+      accelerate(b, x, z, want, ACCELERATE * want * dt);
     } else accelerate(b, x, z, Math.min(want, ride.speed * AIR), AIR_ACCELERATE * want * dt);
+    const v = speed(b), most = ride.speed * TOP;
+    if (v > most) { b.vx *= most / v; b.vz *= most / v; }
     go(b, b.vx * dt, b.vz * dt);
     fall(b, dt);
   }
@@ -52,7 +63,7 @@
     const n = Math.max(1, Math.ceil(dt / SLICE));
     for (let i = 0; i < n; i++) { b.yaw += turn / n; if (dt > 0) slice(b, move, hold, ride, dt / n, go); }
   }
-  const api = { BUFFER, GRACE, still, grounded, speed, press, fall, step };
+  const api = { BUFFER, GRACE, TOP, still, grounded, speed, press, fall, step };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Move = api;
 })(typeof window !== 'undefined' ? window : globalThis);
