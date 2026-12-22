@@ -10,7 +10,7 @@ test('nonsense loads as a blank save', () => {
   assert.deepEqual(odd, { ...Save.blank(), beaten: { caves: 4 } });
 });
 test('a valid save loads as itself', () => {
-  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, mouse: true, ride: 'skate', seen: ['walk', 'skate'], updated: 1700000000000 };
+  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, mouse: true, ride: 'skate', seen: ['walk', 'skate'], items: { crown: 1, stick: 4 }, worn: { hat: 'crown' }, updated: 1700000000000 };
   assert.deepEqual(Save.load(JSON.stringify(s)), s);
 });
 test('two devices: beaten counts take the larger, the position and settings the later', () => {
@@ -33,4 +33,20 @@ test('the rides already looked at are kept, known ones only, once each', () => {
   const Save = require('./save.js');
   assert.deepEqual(Save.blank().seen, ['walk']);
   assert.deepEqual(Save.load(JSON.stringify({ seen: ['bike', 'bike', 'jetpack', 3] })).seen, ['bike']);
+});
+
+test('things found are kept by count, known ones only; worn only if owned and in its slot', () => {
+  const Loot = require('./loot.js');
+  const hat = Loot.ITEMS.find(i => i.slot === 'hat'), aura = Loot.ITEMS.find(i => i.slot === 'aura');
+  assert.deepEqual(Save.blank().items, {}); assert.deepEqual(Save.blank().worn, {});
+  const s = Save.load(JSON.stringify({ items: { [hat.id]: 3, [aura.id]: 1, jetpack: 2, x: -1 }, worn: { hat: hat.id, aura: 'jetpack', cape: aura.id } }));
+  assert.deepEqual(s.items, { [hat.id]: 3, [aura.id]: 1 });
+  assert.deepEqual(s.worn, { hat: hat.id });
+  assert.deepEqual(Save.load(JSON.stringify({ items: { [hat.id]: 2.5 }, worn: { hat: hat.id } })).worn, {});
+  assert.deepEqual(Save.load(JSON.stringify({ items: [1], worn: 'hat' })).items, {});
+});
+test('two devices: things found take the larger count', () => {
+  const a = { beaten: {}, items: { x: 2, y: 1 }, worn: { hat: 'x' }, updated: 10 }, b = { beaten: {}, items: { x: 1, z: 4 }, worn: {}, updated: 20 };
+  assert.deepEqual(merge('watashiwa.v1', a, b).items, { x: 2, y: 1, z: 4 });
+  assert.deepEqual(merge('watashiwa.v1', a, b).worn, {});
 });

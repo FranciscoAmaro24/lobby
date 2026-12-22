@@ -3,8 +3,16 @@
  *  Only the worker can reach it, so it trusts what the worker says about who is connecting. Fights live in memory: a fight
  *  lasts a minute or so, and if the object is ever lost in the middle, the pages give up on it by themselves. */
 import * as Race from './race.js';
+import Rides from '../../watashiwa/rides.js';
+import Loot from '../../watashiwa/loot.js';
 
 const QUIET = 3, MAX_OPEN = 60, MAX_EACH = 4, NEAR = 1.2, AGAIN = 15_000, FAR = 1000;
+/** What someone may be seen with, from the value of their saved watashiwa.v1: the rides open to them, and what they wear. */
+export function look(value) {
+  let save = null; try { save = JSON.parse(value); } catch { /* none, or broken: on foot, in their own clothes */ }
+  if (!save || typeof save !== 'object') save = {};
+  return { rides: Rides.open(save), worn: Loot.wearable(save) };
+}
 const number = (v, most) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= most ? Math.round(v * 100) / 100 : null);
 
 export class Play {
@@ -13,6 +21,7 @@ export class Play {
   constructor(state, env) {
     this.state = state; this.env = env;
     this.fights = new Map(); // tab -> fight, for both players' tabs
+    this.reading = new Set(); // the tabs whose save is being read again
     this.recent = new Map(); // 'tab tab' -> when their last fight ended
     if (typeof WebSocketRequestResponsePair !== 'undefined') state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
@@ -27,12 +36,12 @@ export class Play {
     if (open.length >= MAX_OPEN || open.filter(s => this.me(s)?.name === who.name).length >= MAX_EACH) return new Response('too many open games', { status: 429 });
     const { 0: client, 1: server } = new WebSocketPair(), tab = crypto.randomUUID().slice(0, 8);
     this.state.acceptWebSocket(server);
-    server.serializeAttachment({ tab, name: who.name, id: who.id, rides: who.rides, at: null, busy: false });
+    server.serializeAttachment({ tab, name: who.name, id: who.id, rides: who.rides, worn: who.worn || {}, at: null, busy: false });
     server.send(JSON.stringify({ you: { tab, name: who.name }, here: open.map(s => this.me(s)).filter(m => m?.at).map(m => this.moved(m)) }));
     return new Response(null, { status: 101, webSocket: client });
   }
   me(s) { try { return s.deserializeAttachment(); } catch { return null; } }
-  moved(m) { return { tab: m.tab, name: m.name, ...m.at }; }
+  moved(m) { return { tab: m.tab, name: m.name, ...m.at, ...(Object.keys(m.worn || {}).length ? { worn: m.worn } : {}) }; }
   send(s, data) { try { s.send(JSON.stringify(data)); } catch { /* it is closing */ } }
   others(socket, data) { for (const s of this.state.getWebSockets()) if (s !== socket) this.send(s, data); }
 
@@ -46,6 +55,7 @@ export class Play {
     if (said.answer && typeof said.answer === 'object') return this.answer(socket, me, said.answer);
     // The page could not take the fight (it met an enemy at the same moment): off, with no winner.
     if (said.decline === true) { const fight = this.fights.get(me.tab); if (fight) this.end(fight, null, 'busy'); return; }
+    if (said.dressed === true) return this.dressed(socket, me);
     if (!said.at || typeof said.at !== 'object') return;
     const a = said.at, x = number(a.x, FAR), z = number(a.z, FAR), yaw = number(a.yaw, 1e4), air = number(a.air, 10);
     if (x === null || z === null || yaw === null || air === null) return;
@@ -54,6 +64,17 @@ export class Play {
     socket.serializeAttachment(now);
     this.others(socket, { moved: this.moved(now) });
     this.bump(socket, now);
+  }
+  /** Their save has changed: what they wear and may ride is read from it again, one reading at a time for each page. */
+  async dressed(socket, me) {
+    if (this.reading.has(me.tab)) return;
+    this.reading.add(me.tab);
+    try {
+      const row = await this.env.DB.prepare(`SELECT value FROM progress WHERE user_id = ? AND key = 'watashiwa.v1'`).bind(me.id).first();
+      const now = { ...this.me(socket), ...look(row?.value) }; // they may have moved meanwhile
+      socket.serializeAttachment(now);
+      if (now.at) this.others(socket, { moved: this.moved(now) });
+    } catch { /* seen as before */ } finally { this.reading.delete(me.tab); }
   }
   /** Two people walking into each other, both on the ground and free, start a race (not twice in a row too soon). */
   bump(socket, me) {

@@ -1,11 +1,11 @@
 /* Watashiwa together: the connection to everyone else in the game (the site's play.js). It tells the others where you are,
    five times a second while you move, and draws them in the world; fights between players are passed to the game (app.js).
-   Live.connect({ world, free(), on: { fight, ask, out, result, over } }) -> { answer(n, reading), close() }. */
+   Live.connect({ world, free(), on: { fight, ask, out, result, over } }) -> { answer(n, reading), decline(), dressed(), close() }. */
 (root => {
-  const EVERY = 200, STILL = 2000, PING = 25_000;
+  const EVERY = 200, STILL = 2000, PING = 25_000, SAVED = [2000, 17_000]; // SAVED: when a changed save has reached the site, usually, and at the latest
 
   function connect({ world, free = () => true, on = {} }) {
-    let socket = null, wait = 1000, closed = false, stopped = false, timer = 0, ping = 0, last = '', lastAt = 0, wasFree = null;
+    let socket = null, wait = 1000, closed = false, stopped = false, timer = 0, ping = 0, dress = [], last = '', lastAt = 0, wasFree = null;
     const send = data => { if (socket?.readyState === 1) socket.send(JSON.stringify(data)); };
 
     function open() {
@@ -40,8 +40,10 @@
     ping = setInterval(() => { if (socket?.readyState === 1) socket.send('ping'); }, PING);
     return {
       answer: (n, reading) => send({ answer: { n, reading } }),
+      /** What you wear has changed: the site reads it from your save, so it is told to look once the save has had time to get there. */
+      dressed() { dress.forEach(clearTimeout); dress = SAVED.map(ms => setTimeout(() => send({ dressed: true }), ms)); },
       decline: () => send({ decline: true }),
-      close() { closed = stopped = true; clearInterval(timer); clearInterval(ping); socket?.close(); },
+      close() { closed = stopped = true; clearInterval(timer); clearInterval(ping); dress.forEach(clearTimeout); socket?.close(); },
     };
   }
   root.Live = { connect };

@@ -647,6 +647,7 @@ try {
     await w(`Object.defineProperty(document, 'visibilityState', { get: () => 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`);
     await new Promise(ok => setTimeout(ok, 3000));
     await w(`delete document.visibilityState; document.dispatchEvent(new Event('visibilitychange'))`);
+    await w(`Loot.roll = () => Loot.BY_ID.get('crown')`); // what this win drops
     await w(`Watashiwa.save.beaten.village = 1`); // so this win is the second, which unlocks the rollers
     for (let i = 0; i < 40 && await w(`!Watashiwa.duel.over`); i++) { await answerRight(); await new Promise(ok => setTimeout(ok, 150)); }
     // When it ends, the duel box stays as a summary of every question, until Continue.
@@ -655,6 +656,7 @@ try {
     assert.equal(await w(`document.getElementById('duel').hidden`), false, 'the summary stays');
     assert.equal(await w(`document.querySelectorAll('#duel .summary li').length`), await w(`Watashiwa.duel.asked.length`));
     assert.equal(await w(`Watashiwa.world.state`), 'duel', 'nobody else is met while it shows');
+    assert.match(await w(`document.querySelector('#duel .drop.legendary').textContent`), /Dropped: Crown legendary hat.*New/);
     await a.shot('watashiwa-summary');
     await w(`document.getElementById('continue').click()`);
     await a.until(`document.getElementById('duel').hidden && Watashiwa.world.state === 'walk'`, 'won');
@@ -789,6 +791,36 @@ try {
     await a.run(`(() => { const p = Watashiwa.world.position(); Watashiwa.world.gallery(${JSON.stringify(kinds)}, p); })()`);
     await new Promise(ok => setTimeout(ok, 600)); await a.shot('watashiwa-kinds');
   }
+  {
+    // The wardrobe: the crown just dropped can be worn, and is kept; what is not found is a shadow that says where it drops.
+    const kept = () => a.run(`JSON.parse(localStorage.getItem('watashiwa.v1'))`);
+    assert.equal((await kept()).items.crown, 1);
+    await a.run(`document.getElementById('inv-button').click(); document.getElementById('tab-wear').click()`);
+    await a.until(`document.querySelectorAll('.slots button').length === 8 && document.querySelector('[data-thing=crown]')`, 'the wardrobe');
+    await a.run(`document.querySelector('[data-thing=lava-horns]').click()`);
+    assert.match(await a.run(`document.querySelector('.inv-wear .inv-name').textContent`), /Lava horns, epic: not found yet, dropped in the volcano/);
+    assert.deepEqual((await kept()).worn, {}, 'what is not found cannot be worn');
+    await a.run(`document.querySelector('[data-thing=crown]').click()`); assert.deepEqual((await kept()).worn, { hat: 'crown' });
+    await new Promise(ok => setTimeout(ok, 400)); await a.shot('watashiwa-wardrobe');
+    await a.run(`document.querySelector('[data-thing=crown]').click()`); assert.deepEqual((await kept()).worn, {}, 'again takes it off');
+    await a.run(`document.getElementById('inv-close').click()`);
+    // Every slot, all found, to look at; and every single thing adds something to the model and is taken away again.
+    const bare = await a.run(`(() => {
+      const count = m => { let n = 0; m.group.traverse(() => n++); return n + ':' + m.shirts.map(s => s.material.uuid); };
+      const m = Models.make('person', { face: null }), was = count(m);
+      return Loot.ITEMS.filter(i => { Models.wear(m, { [i.slot]: i.id }); m.animate(1, true, { time: 1 }); const on = count(m); Models.wear(m, {}); return on === was || count(m) !== was; }).map(i => i.id);
+    })()`);
+    assert.deepEqual(bare, [], 'things that draw nothing, or stay behind');
+    await a.run(`window.__had = JSON.stringify([Watashiwa.save.items, Watashiwa.save.worn]); Loot.ITEMS.forEach(i => { Watashiwa.save.items[i.id] = 1; });
+      document.getElementById('inv-button').click(); document.getElementById('tab-wear').click()`);
+    for (const s of ['aura', 'hat', 'glasses', 'suit', 'cape', 'beard', 'ride', 'weapon']) {
+      await a.run(`document.querySelector('[data-slot=${s}]').click(); [...document.querySelectorAll('#things button')].at(-1).click()`);
+      await new Promise(ok => setTimeout(ok, 300)); await a.shot(`watashiwa-wear-${s}`);
+    }
+    await a.run(`document.getElementById('inv-close').click()`); await new Promise(ok => setTimeout(ok, 500)); await a.shot('watashiwa-dressed');
+    await a.run(`[Watashiwa.save.items, Watashiwa.save.worn] = JSON.parse(__had); localStorage.setItem('watashiwa.v1', JSON.stringify(Watashiwa.save)); Watashiwa.world.wear({})`);
+  }
+  step('Watashiwa: enemies drop things, and the wardrobe wears them');
   step('Watashiwa: every kind of enemy has its own model, and every face shape and hair style is drawn');
   {
     // A closed gate stops you and says what opens it.
@@ -854,13 +886,14 @@ try {
     await b.go('/dev/sign-in?user=bob');
     const enter = async (t, at) => {
       await t.go('/watashiwa/', `window.Watashiwa?.world?.enemies.length > 0`);
-      await t.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: ${JSON.stringify(at)}, beaten: {}, updated: Date.now() }))`);
+      await t.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: ${JSON.stringify(at)}, beaten: {}, items: { crown: 1 }, worn: { hat: 'crown' }, updated: Date.now() }))`);
       await t.go('/watashiwa/', `window.Watashiwa?.world?.enemies.length > 0`);
       await t.run(`Watashiwa.world.enemies.forEach(e => { e.x += 100; }); document.getElementById('play').click()`);
     };
     await enter(a, { x: 0, z: 1, area: 'village' }); await enter(b, { x: 0, z: 4.5, area: 'village' });
     await a.until(`Watashiwa.world.others.some(o => o.name === 'bob')`, 'amy sees bob');
     await b.until(`Watashiwa.world.others.some(o => o.name === 'amy')`, 'bob sees amy');
+    await b.until(`Watashiwa.world.others.find(o => o.name === 'amy').worn.hat === 'crown'`, 'bob sees what amy wears');
     await a.shot('watashiwa-together');
     await b.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
     await b.until(`!!Watashiwa.pvp || Watashiwa.world.position().z < 0`, 'bob walks to amy');
@@ -963,6 +996,7 @@ try {
     await q.on('Input.synthesizeTapGesture', { x: jump[0], y: jump[1], gestureSourceType: 'touch' });
     await q.until(`__top > 0.3`, 'the jump button jumps');
     await q.run(`document.getElementById('inv-button').click()`); await q.until(`!document.getElementById('inventory').hidden`); await look('watashiwa-inventory');
+    await q.run(`document.getElementById('tab-wear').click()`); await q.until(`document.querySelector('#things button')`); await look('watashiwa-wardrobe');
     await q.run(`document.getElementById('inv-close').click()`);
     await q.run(`document.getElementById('pause-button').click()`); await q.until(`!document.getElementById('pause').hidden`); await look('watashiwa-pause');
     await q.run(`document.getElementById('resume').click()`);

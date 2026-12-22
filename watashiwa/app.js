@@ -89,10 +89,18 @@
     Duel.end(d);
     const area = Areas.BY_ID.get(d.area.id);
     UI.Sound.play(d.over === 'won' ? 'won' : 'lost');
-    let after;
+    let after, drop = null;
     if (d.over === 'won') {
       const opened = Areas.open(save), had = Rides.open(save);
-      save.beaten[area.id] = (save.beaten[area.id] || 0) + 1; keep();
+      save.beaten[area.id] = (save.beaten[area.id] || 0) + 1;
+      const item = Loot.roll(Math.random, { area: area.id, boss: !!d.enemy.boss });
+      if (item) {
+        const first = !save.items[item.id], rarity = Loot.RARITY.get(item.rarity);
+        save.items[item.id] = (save.items[item.id] || 0) + 1;
+        drop = UI.el('p', { class: `drop ${item.rarity}` }, 'Dropped: ', UI.el('b', {}, item.name), ` ${rarity.name.toLowerCase()} ${Loot.SLOTS.find(s => s.id === item.slot).name.toLowerCase()}`,
+          UI.el('small', {}, first ? 'New: wear it from the inventory (I)' : `You have ${save.items[item.id]}`));
+      }
+      keep();
       const now = Areas.open(save), added = now.find(id => !opened.includes(id));
       const rides = Rides.open(save).filter(id => !had.includes(id)).map(id => Rides.BY_ID.get(id).name);
       const text = [added ? `The way to the ${Areas.BY_ID.get(added).name.toLowerCase()} is open.`
@@ -101,7 +109,7 @@
       after = () => { game.world.leave(true); say(text, rides.length ? 5000 : 3000); };
     } else after = () => { game.world.respawn(); say('You were beaten, and wake in the village.'); };
     // The fight stays on screen as a summary until Continue; the world waits too, so nobody else is met meanwhile.
-    game.summary = screen.summary(d.asked, d.over, () => { game.summary = null; screen.close(); screen = null; after(); lock(); });
+    game.summary = screen.summary(d.asked, d.over, () => { game.summary = null; screen.close(); screen = null; after(); lock(); }, undefined, drop);
   }
 
   // Fights with other players (live.js): a race the site judges, on the duel screen. Only when free: walking, nothing open.
@@ -177,7 +185,7 @@
     } else if (screen?.typing()) $('answer').focus();
     else lock();
   }
-  // The inventory: rides to pick, and everything found. The game stands still while it is open.
+  // The inventory: rides to pick, things to wear, and everything found. The game stands still while it is open.
   function inventory() {
     if (game.inventory || !playing || (game.duel && !game.duel.over) || game.summary || game.pvp) return;
     if (paused) pause(false);
@@ -185,6 +193,7 @@
     game.inventory = Inventory.open({
       save, me: game.me, progress: () => kana.read(),
       onPick: id => { save.ride = id; keep(); game.world.setRide(id); },
+      onWear: worn => { save.worn = worn; keep(); game.world.wear(worn); game.live?.dressed(); },
       onSeen: id => { save.seen = [...new Set([...(save.seen || []), id])]; keep(); },
       // Focus goes back to the island, not to the Inventory button, where Space would open it again instead of jumping.
       onClose: () => { game.inventory = null; held.delete('inventory'); clock(); document.activeElement?.blur(); lock(); hint(); },

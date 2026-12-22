@@ -172,6 +172,7 @@
     let ride = root.Rides.RIDES[0];
     const setRide = id => { ride = root.Rides.BY_ID.get(id) || root.Rides.RIDES[0]; Models.ride(player, ride.id); };
     setRide('walk');
+    Models.wear(player, save?.worn);
 
     // Enemies: the kinds of each area, some wearing other lobby members' faces.
     const rng = seeded(Date.now() | 0), faces = people.filter(p => !p.me), enemies = [];
@@ -286,11 +287,13 @@
         FaceTexture.make(p?.face, m.name).then(t => withFace(part, t)).catch(() => {});
         const label = nameSign(m.name); label.position.y = 2.55; part.group.add(label);
         scene.add(part.group);
-        o = { tab, name: m.name, part, x: m.x, z: m.z, yaw: m.yaw, air: m.air, ride: null, walk: 0 };
+        o = { tab, name: m.name, part, x: m.x, z: m.z, yaw: m.yaw, air: m.air, ride: null, worn: '{}', walk: 0 };
         others.set(tab, o);
       }
       o.to = m;
       if (o.ride !== m.ride) { Models.ride(o.part, m.ride); o.ride = m.ride; }
+      const worn = JSON.stringify(m.worn || {});
+      if (o.worn !== worn) { Models.wear(o.part, m.worn || {}); o.worn = worn; }
     }
     function moveOthers(dt) {
       const k = 1 - Math.exp(-dt * 10);
@@ -306,11 +309,11 @@
 
     const world = {
       enemies,
-      /** Another player, where they are now: { name, x, z, yaw, air, ride, moving }. */
+      /** Another player, where they are now: { name, x, z, yaw, air, ride, moving, worn }. */
       other,
       /** Another player has gone. */
       gone(tab) { const o = others.get(tab); if (!o) return; scene.remove(o.part.group); others.delete(tab); if (dueling === o) { state = 'walk'; dueling = null; } },
-      get others() { return [...others.values()].map(o => ({ tab: o.tab, name: o.name, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, ride: o.ride })); },
+      get others() { return [...others.values()].map(o => ({ tab: o.tab, name: o.name, x: Math.round(o.x * 100) / 100, z: Math.round(o.z * 100) / 100, ride: o.ride, worn: JSON.parse(o.worn) })); },
       /** Where you are and how you are moving, for the others to see. */
       pose: () => ({ x: Math.round(you.x * 100) / 100, z: Math.round(you.z * 100) / 100, yaw: Math.round(player.group.rotation.y * 100) / 100, air: Math.round(you.air * 100) / 100, ride: ride.id, moving: you.walk > 0 && state === 'walk' }),
       /** A fight with another player: the two of you face each other, side on, as in a duel. */
@@ -359,6 +362,8 @@
         for (const e of enemies) e.cooldown = Math.max(e.cooldown, 2);
       },
       setRide,
+      /** Puts on what is worn ({ slot: id }, loot.js), in place of what was. */
+      wear: worn => Models.wear(player, worn),
       get ride() { return ride.id; },
       /** How fast you move over the ground, and the way you look. */
       get speed() { return Math.round(Move.speed(you) * 100) / 100; },

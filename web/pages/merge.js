@@ -31,11 +31,12 @@
       return { ...b, ...a, facts, stats, ...(a.words || b.words ? { words } : {}), history: byTime(a.history, b.history) };
     },
   };
-  // Watashiwa: the most beaten in each area from either device; where you stood and the settings from the later copy.
+  // Watashiwa: the most beaten in each area, and the most of each thing found, from either device; where you stood, what
+  // is worn and the settings from the later copy.
+  const most = (x, y) => { const out = {}; for (const k of keysOf(x, y)) out[k] = Math.max(Number(object(x)[k]) || 0, Number(object(y)[k]) || 0); return out; };
   MERGE['watashiwa.v1'] = (a, b) => {
-    const beaten = {}, later = (b.updated || 0) > (a.updated || 0) ? b : a;
-    for (const k of keysOf(a.beaten, b.beaten)) beaten[k] = Math.max(Number(object(a.beaten)[k]) || 0, Number(object(b.beaten)[k]) || 0);
-    return { ...a, ...later, beaten };
+    const later = (b.updated || 0) > (a.updated || 0) ? b : a;
+    return { ...a, ...later, beaten: most(a.beaten, b.beaten), ...(a.items || b.items ? { items: most(a.items, b.items) } : {}) };
   };
   // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), keeps the same shape.
   MERGE['kana-trainer.tr.v1'] = MERGE['kana-trainer.v1'];
