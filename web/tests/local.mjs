@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { digest } from '../src/auth.js';
 import { Room } from '../src/room.js';
@@ -27,7 +27,7 @@ export function database() {
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
 export const assets = {
   async fetch(request) {
-    let path = normalize(decodeURIComponent(new URL(request.url).pathname));
+    let path = posix.normalize(decodeURIComponent(new URL(request.url).pathname));
     if (path.endsWith('/')) path += 'index.html';
     const file = join(root, 'dist', path);
     if (!existsSync(file) || !statSync(file).isFile()) return new Response('not found', { status: 404 });

@@ -8,7 +8,7 @@ const length = m => Math.hypot(m.x, m.y);
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
 test('nothing held: standing still', () => {
-  assert.deepEqual(Input.combine(none), { move: { x: 0, y: 0 }, turn: 0, choose: null, pressed: [false, false, false, false], space: false, jump: false });
+  assert.deepEqual(Input.combine(none), { move: { x: 0, y: 0 }, turn: 0, choose: null, pressed: [false, false, false, false], space: false, jump: false, hold: false });
 });
 test('WASD and arrows walk, and two keys together are not faster', () => {
   assert.deepEqual(Input.combine({ ...none, keys: new Set(['KeyW']) }).move, { x: 0, y: 1 });
@@ -53,10 +53,12 @@ test('all three at once are not faster, and nothing odd gets through', () => {
 test('Space or the bottom button jumps once per press', () => {
   const held = Input.combine({ keys: new Set(['Space']) });
   assert.equal(held.jump, true);
-  assert.equal(Input.combine({ keys: new Set(['Space']) }, held).jump, false, 'held down is one jump');
+  assert.equal(Input.combine({ keys: new Set(['Space']) }, held).jump, false, 'held down is one press');
+  assert.equal(Input.combine({ keys: new Set(['Space']) }, held).hold, true, 'and still held');
   const pad = { axes: [0, 0, 0, 0], buttons: [{ pressed: true }] };
   const first = Input.combine({ keys: new Set(), pads: [pad] });
   assert.equal(first.jump, true);
-  assert.equal(Input.combine({ keys: new Set(), pads: [pad] }, first).jump, false);
+  const still = Input.combine({ keys: new Set(), pads: [pad] }, first);
+  assert.equal(still.jump, false); assert.equal(still.hold, true);
   assert.equal(Input.combine({ keys: new Set() }).jump, false);
 });

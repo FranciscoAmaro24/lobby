@@ -6,11 +6,11 @@ const { merge } = globalThis.LobbyMerge;
 
 test('nonsense loads as a blank save', () => {
   for (const text of ['x', 'null', '', null, '[]', '{"beaten":"no"}']) assert.deepEqual(Save.load(text), Save.blank(), String(text));
-  const odd = Save.load(JSON.stringify({ at: { x: 'far', z: 1, area: 'moon' }, beaten: { village: -3, nowhere: 2, forest: 2.5, caves: 4 }, sound: 'yes', updated: -1 }));
+  const odd = Save.load(JSON.stringify({ at: { x: 'far', z: 1, area: 'moon' }, beaten: { village: -3, nowhere: 2, forest: 2.5, caves: 4 }, sound: 'yes', mouse: 1, updated: -1 }));
   assert.deepEqual(odd, { ...Save.blank(), beaten: { caves: 4 } });
 });
 test('a valid save loads as itself', () => {
-  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, ride: 'skate', seen: ['walk', 'skate'], updated: 1700000000000 };
+  const s = { at: { x: 3.5, z: -2, area: 'forest' }, beaten: { village: 5, forest: 1 }, sound: false, mouse: true, ride: 'skate', seen: ['walk', 'skate'], updated: 1700000000000 };
   assert.deepEqual(Save.load(JSON.stringify(s)), s);
 });
 test('two devices: beaten counts take the larger, the position and settings the later', () => {
