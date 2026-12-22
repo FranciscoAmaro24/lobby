@@ -1,4 +1,4 @@
-/* Turkish, for whoever is called kiko: the same tabs, with Turkish syllables, words and conversations in place of the
+/* Turkish, for whoever chooses it with the button by the title: the same tabs, with Turkish syllables, words and conversations in place of the
    Japanese ones. It swaps window.Kana, KanaWords, KanaLetters and KanaTopics before the tabs start, so it loads after those
    and before speak.js. The site's speech and talk endpoints take lang=tr for it. No DOM except in draw, so node can test it. */
 (function (root) {
@@ -267,12 +267,15 @@ Evde kitap okuyacağım. | I will read a book at home.
   const topics = { TOPICS, BY_ID: new Map(TOPICS.map(t => [t.id, t])) };
 
   const api = { practice, words, letters: lettersApi, topics, LANGUAGE };
-  /** Whether this person gets Turkish in place of Japanese. */
-  const isTurkish = name => String(name ?? '').trim().toLowerCase() === 'kiko';
-  if (inNode) module.exports = { ...api, isTurkish };
+  // ---------- which language ----------
+  /** Japanese unless this browser was told Turkish. The choice is kept per device, and each language keeps its own progress. */
+  const CHOICE = 'kana-trainer.language';
+  const chosen = storage => { try { return storage?.getItem(CHOICE) === 'tr' ? 'tr' : 'ja'; } catch { return 'ja'; } };
+  const choose = (storage, id) => { try { storage.setItem(CHOICE, id === 'tr' ? 'tr' : 'ja'); return true; } catch { return false; } };
+  Object.assign(api, { CHOICE, chosen, choose });
+  if (inNode) module.exports = api;
   else {
     root.Turkish = api;
-    // The site sets Lobby.name before the app's scripts start (pages/lobby.js). In the Mac lobby there is no name.
-    if (isTurkish(root.Lobby?.name)) Object.assign(root, { Kana: practice, KanaWords: words, KanaLetters: lettersApi, KanaTopics: topics });
+    if (chosen(root.localStorage) === 'tr') Object.assign(root, { Kana: practice, KanaWords: words, KanaLetters: lettersApi, KanaTopics: topics });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

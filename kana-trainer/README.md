@@ -55,20 +55,20 @@ practice uses; for kana practised before the counts existed, they start from tho
 
 ## Turkish
 
-On the website, someone signed in as **kiko** (in any case) gets the same game in Turkish, called Türkçe. Practice has the 8 vowels
+The button by the title, **Türkçe**, switches to the same game in Turkish, and **日本語** back; the choice is kept on that device, and everyone starts in Japanese. Practice has the 8 vowels
 and each of 20 consonants with every vowel, 168 syllables in all. Read asks for the sound in English letters: ç is ch, ş sh, c j,
 j zh, ı uh, i ee or i, ö oe or ur, u oo or u, ü ue or ew; so çü is chue. ğ starts no word, so it has no row, but Speak and Talk show
 it. Speak has 96 words and Talk the same five situations, in Turkish, without readings, since Turkish is said as it is written.
 Talk cannot tell typed Turkish from English, so it has a **How do I say this?** button. Listening needs a Turkish voice (Yelda on macOS).
-Turkish progress is kept apart, in `kana-trainer.tr.v1`, and does not count for the larp meter. In the Mac lobby there is no name,
-so it is always Japanese.
+Turkish progress is kept apart, in `kana-trainer.tr.v1`, and does not count for the larp meter. The switch works in the Mac lobby too,
+though Speak and Talk need the website.
 
 ## Files
 
 | File | What it does |
 |---|---|
 | `kana.js` | The kana, spellings, look-alikes, options and practice rules (`build`, for any chart). No DOM |
-| `turkish.js` | Turkish: syllables, words, letter sounds and situations; swaps them in for kiko |
+| `turkish.js` | Turkish: syllables, words, letter sounds and situations; swaps them in when chosen |
 | `words.js` | The words for Speak, and the rules for what counts as understood. No DOM |
 | `speak.js` | The Speak tab |
 | `talk.js`, `topics.js` | The Talk tab, and its situations |

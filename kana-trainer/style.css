@@ -175,3 +175,4 @@ label input { accent-color: var(--accent); margin: 0; }
 }
 @media (pointer: coarse) { .sound { cursor: pointer; } } /* so that a tap counts as pointing */
 main { overflow-x: clip; } /* the sound of a letter at the edge */
+#language { margin-left: 12px; font-size: 14px; }

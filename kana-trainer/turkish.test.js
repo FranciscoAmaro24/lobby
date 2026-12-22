@@ -4,9 +4,14 @@ const assert = require('node:assert/strict');
 const T = require('./turkish.js');
 const P = T.practice;
 
-test('only kiko gets Turkish', () => {
-  for (const name of ['kiko', 'Kiko', ' KIKO ']) assert.ok(T.isTurkish(name), name);
-  for (const name of ['chungus', 'kiko2', '', null, undefined]) assert.ok(!T.isTurkish(name), String(name));
+test('Japanese unless Turkish was chosen, on this device', () => {
+  const store = (data = {}) => ({ getItem: k => data[k] ?? null, setItem: (k, v) => { data[k] = String(v); }, data });
+  assert.equal(T.chosen(store()), 'ja'); assert.equal(T.chosen(undefined), 'ja');
+  assert.equal(T.chosen({ getItem() { throw new Error('private mode'); } }), 'ja');
+  const s = store();
+  assert.ok(T.choose(s, 'tr')); assert.equal(T.chosen(s), 'tr');
+  assert.ok(T.choose(s, 'anything else')); assert.equal(s.data[T.CHOICE], 'ja'); assert.equal(T.chosen(s), 'ja');
+  assert.equal(T.choose({ setItem() { throw new Error('full'); } }, 'tr'), false);
 });
 
 test('the chart: eight vowels, then each consonant with every vowel, each said its own way', () => {

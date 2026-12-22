@@ -8,6 +8,10 @@
   const cap = t => t[0].toUpperCase() + t.slice(1);
   document.title = L.title;
   document.querySelector('header .name').textContent = L.title;
+  // Japanese or Turkish, for this device. The page starts again in the other one; each keeps its own progress.
+  const other = L.id === 'tr' ? { id: 'ja', title: '日本語', name: 'Japanese' } : { id: 'tr', title: 'Türkçe', name: 'Turkish' };
+  Object.assign(document.getElementById('language'), { textContent: other.title, lang: other.id, title: `Practise ${other.name} instead`,
+    onclick: () => { if (window.Turkish?.choose(localStorage, other.id)) location.reload(); } });
   const { el, figures, secs, clock, chart } = window.UI;
   const $ = id => document.getElementById(id);
   /** replaceChildren, leaving out empty parts (replaceChildren itself would write "null"). */

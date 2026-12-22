@@ -95,3 +95,16 @@ For a larp meter, give it a `score` there and a rule in `src/larp.js`.
 Each app's own stylesheet handles narrow screens; `pages/lobby.css` and `pages/home.css` make things larger for fingers and hide
 keyboard hints. The notebook shows the list or one note there. The phone part of `tests/browser.mjs` (on its own: `node tests/browser.mjs <folder for pictures> phone`) opens every page at 375 × 667
 and fails if something runs off the side, is too small to tap, or would make an iPhone zoom in.
+
+## Deploying
+
+`.github/workflows/site.yml` runs the tests on every pull request and on `main`, and after a merge into `main` applies new
+migrations and deploys, if the tests passed. Whatever is merged goes live, so read a pull request before merging it, and run
+`node tests/browser.mjs` on the Mac first: it needs the Mac's Japanese voice, so the pipeline leaves it out.
+It needs two repository secrets, set once:
+
+- `CLOUDFLARE_API_TOKEN`: a token made at dash.cloudflare.com → My Profile → API Tokens, from the "Edit Cloudflare Workers"
+  template, with Account → D1 → Edit added. Set it with `gh secret set CLOUDFLARE_API_TOKEN` (it asks for the value).
+- `CLOUDFLARE_ACCOUNT_ID`: the account's id, from `npx wrangler whoami`.
+
+Deploying from the Mac (`npx wrangler deploy` in `web/`) still works.
