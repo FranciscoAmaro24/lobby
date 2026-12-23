@@ -9,7 +9,7 @@
       else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
       else if (v !== false && v != null) n.setAttribute(k, v === true ? '' : v);
     }
-    n.append(...children.filter(c => c != null && c !== false));
+    n.append(...children.flat(Infinity).filter(c => c != null && c !== false)); // a list of children counts as its items
     return n;
   }
   function svg(tag, attrs = {}, text) {

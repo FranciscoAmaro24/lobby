@@ -28,7 +28,10 @@
       }
       const words = {};
       for (const k of keysOf(a.words, b.words)) words[k] = (a.words?.[k]?.last ?? -1) >= (b.words?.[k]?.last ?? -1) ? a.words[k] : b.words[k];
-      return { ...b, ...a, facts, stats, ...(a.words || b.words ? { words } : {}), history: byTime(a.history, b.history) };
+      // The Words tab's sessions, and what was seen, from both devices; its settings from this one.
+      const reading = a.reading || b.reading ? { reading: { ...object(b.reading), ...object(a.reading), runs: byTime(a.reading?.runs, b.reading?.runs),
+        seen: [...new Set([...list(a.reading?.seen), ...list(b.reading?.seen)])] } } : {};
+      return { ...b, ...a, facts, stats, ...(a.words || b.words ? { words } : {}), ...reading, history: byTime(a.history, b.history) };
     },
   };
   // Watashiwa: the most beaten in each area, and the most of each thing found, from either device; where you stood, what

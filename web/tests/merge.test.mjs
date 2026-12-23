@@ -28,3 +28,9 @@ test('Kanji joins as Kana does: each kanji keeps the copy practised last', () =>
   assert.deepEqual(r.facts, { 'meaning:山': [2], 'recall:川': [2] });
   assert.deepEqual(r.history.map(h => h.at), [1, 2]);
 });
+
+test("Kana's Words sessions from both devices are kept; its settings come from this one", () => {
+  const r = merge('kana-trainer.v1', { reading: { script: 'k', runs: [{ at: 1 }, { at: 3 }], seen: ['a', 'b'] } }, { reading: { script: 'h', count: 5, runs: [{ at: 2 }], seen: ['b', 'c'] } });
+  assert.deepEqual(r.reading, { script: 'k', count: 5, runs: [{ at: 1 }, { at: 2 }, { at: 3 }], seen: ['a', 'b', 'c'] });
+  assert.equal(merge('kana-trainer.v1', { facts: {} }, { facts: {} }).reading, undefined);
+});

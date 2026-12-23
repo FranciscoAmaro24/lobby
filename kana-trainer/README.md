@@ -3,6 +3,26 @@
 Learn hiragana and katakana: all 104 of each (46 basic, 25 with dakuten and handakuten, 33 combinations).
 Open `index.html` in a browser, or open Kana in the lobby. Progress is kept in the browser's localStorage.
 
+## Words
+
+Reading practice past single kana: 681 words, phrases, sentences and longer sentences (joined with て, から, けど, ので), all in
+kana, the sentences spaced between words. They are in topics, everyday basics first, then home and family, food, travel,
+shopping, school and work, time and weather, people and feelings, free time, health, and nature; katakana loanwords are in each.
+
+Type each in romaji; the kana fade as you get through them. A wrong letter does not go in and counts as a mistake. Spaces and
+case do not matter, other spellings count (si, tu, syo), ー is the vowel again or -, ん may be n, nn or n' (shown n' before a
+vowel, as in sen'en), and は and へ that end a word may be wa and e. Enter shows the romaji. Then, as chosen before starting,
+either choose what it means from four, or see the meaning, and Enter goes on. The first time you meet one, its meaning is
+shown from the start (and marked among the four), and it does not count in the meanings right first time.
+
+Choose the topics, hiragana, katakana (anything with katakana in it) or both, which kinds, and 5, 10 or 20 at a time. Each
+session keeps its kana a minute (leaving out those whose romaji was shown), the share of letters right first time, and which
+ones you have finished, in `reading` inside `kana-trainer.v1`, with a chart. It never touches the per-kana progress, so it does
+not move the larp meter. Japanese only.
+
+To add a word, phrase or sentence, add a line to `phrases.js` under its topic; to add a topic, add a `# id Name` line and its
+items, and the page lists it by itself.
+
 ## Speak
 
 The Speak tab has 118 everyday words. **Listen** says the word with the system's Japanese voice. On the website, **Speak**
@@ -78,11 +98,13 @@ though Speak and Talk need the website.
 | `kana.js` | The kana, spellings, look-alikes, options and practice rules (`build`, for any chart). No DOM |
 | `turkish.js` | Turkish: syllables, words, letter sounds and situations; swaps them in when chosen |
 | `words.js` | The words for Speak, and the rules for what counts as understood. No DOM |
+| `phrases.js` | The words, phrases and sentences of the Words tab, and the rules for typing them in romaji. No DOM |
+| `reading.js` | The Words tab |
 | `speak.js` | The Speak tab |
 | `talk.js`, `topics.js` | The Talk tab, and its situations |
 | `letters.js` | How each letter of a text is said |
 | `recorder.js` | Records from the microphone and plays it back, for both |
-| `kana.test.js`, `words.test.js`, `turkish.test.js` | Tests: `node --test` |
+| `kana.test.js`, `words.test.js`, `turkish.test.js`, `phrases.test.js` | Tests: `node --test` |
 | `app.js` | Practice settings, a session, the chart |
 | `ui.js` | Drawing helpers, a copy of `../math-trainer/ui.js` (each lobby page is its own origin, so they cannot share a file) |
 | `style.css` | Styles, light and dark |
