@@ -2,7 +2,7 @@
    or Turkish for whoever turkish.js picks. K.LANGUAGE has the words the page uses for it. */
 (function () {
   'use strict';
-  const K = window.Kana, L = K.LANGUAGE;
+  const K = window.Kana, L = K.LANGUAGE, P = window.KanaPhrases;
   /** The scripts to choose from, and 'both' only if there are two. */
   const SCRIPT_IDS = Object.keys(K.SCRIPTS), CHOICES = SCRIPT_IDS.length > 1 ? [...SCRIPT_IDS, 'both'] : SCRIPT_IDS;
   const cap = t => t[0].toUpperCase() + t.slice(1);
@@ -50,6 +50,14 @@
       // What was said in Speak, by word. The rules are in words.js.
       words: Object.fromEntries(Object.entries(d.words || {}).filter(([id, r]) => window.KanaWords.BY_ID.has(id) && window.KanaWords.validResult(r))),
       history: Array.isArray(d.history) ? d.history.filter(h => h && isNum(h.at) && isNum(h.known) && K.MODES[h.mode] && K.SCRIPTS[h.script]) : [],
+      // The Words tab: its settings and each session's speed and accuracy, apart from the facts the larp meter counts.
+      reading: (r => ({
+        script: oneOf(r.script, Object.keys(P.SCRIPTS), 'h'),
+        kinds: Array.isArray(r.kinds) ? Object.keys(P.KINDS).filter(k => r.kinds.includes(k)) : ['w'],
+        count: oneOf(r.count, [5, 10, 20], 10),
+        speak: r.speak !== false,
+        runs: Array.isArray(r.runs) ? r.runs.filter(P.validRun) : [],
+      }))(d.reading && typeof d.reading === 'object' ? d.reading : {}),
     };
   }
   const state = load();
@@ -59,7 +67,7 @@
     // latest practice, as two devices are joined (merge.js). Settings stay this page's own.
     if (window.LobbyMerge && localStorage.getItem(KEY)) {
       const joined = window.LobbyMerge.merge(KEY, state, load());
-      for (const k of ['facts', 'stats', 'words', 'history']) if (joined[k]) state[k] = joined[k];
+      for (const k of ['facts', 'stats', 'words', 'history', 'reading']) if (joined[k]) state[k] = joined[k];
     }
     state.history = state.history.slice(-2000);
     try { localStorage.setItem(KEY, JSON.stringify(state)); saveFailed = false; } catch { saveFailed = true; }
@@ -93,9 +101,10 @@
   const speak = window.KanaSpeak.create({ sounds, node: $('speak'), results: () => state.words, save, say, hush, hasVoice });
   const talk = window.KanaTalk.create({ sounds, node: $('talk'), say, hush, hasVoice });
   const grammar = window.KanaGrammar.create({ node: $('grammar'), say, hush, hasVoice });
-  /** Tabs that draw themselves and take their own keys. Grammar is Japanese grammar, so it is not there in Turkish. */
-  const TABS = { speak, talk, grammar };
-  if (L.id !== 'ja') document.querySelector('nav [data-go=grammar]').hidden = true;
+  const reading = window.KanaReading.create({ node: $('reading'), data: () => state.reading, save, say, hush, hasVoice });
+  /** Tabs that draw themselves and take their own keys. Grammar and Words are Japanese only, so they are not there in Turkish. */
+  const TABS = { reading, speak, talk, grammar };
+  if (L.id !== 'ja') for (const t of ['grammar', 'reading']) document.querySelector(`nav [data-go=${t}]`).hidden = true;
 
   // ---------- views ----------
   let view = 'practice';
@@ -472,5 +481,5 @@
   show('practice');
   render();
   // Tests reach in through this; the page itself does not use it.
-  window.KanaApp = { state, start, finish, speak, talk, get run() { return run; } };
+  window.KanaApp = { state, start, finish, speak, talk, reading, get run() { return run; } };
 })();
