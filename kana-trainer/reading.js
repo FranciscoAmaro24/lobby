@@ -12,7 +12,7 @@
 
     // ---------- a session ----------
     function start() {
-      const d = data(), list = P.choose(d.script, d.kinds);
+      const d = data(), list = P.choose(d.script, d.kinds, d.themes);
       if (!list.length) return;
       run = { items: P.deal(list, d.count, recent), at: 0, log: [] };
       recent = [...recent, ...run.items.map(i => i.id)].slice(-60);
@@ -22,7 +22,9 @@
     function show(i) {
       run.at = i;
       const item = run.items[i];
-      run.q = { item, phase: 'typing', typed: '', done: 0, letters: 0, mistakes: 0, helped: false, wrongMeaning: false, shown: performance.now(), options: null };
+      // Never finished before: its meaning is shown from the start, and the meaning step does not count.
+      const fresh = !data().seen.includes(item.id);
+      run.q = { item, fresh, phase: 'typing', typed: '', done: 0, letters: 0, mistakes: 0, helped: false, wrongMeaning: false, shown: performance.now(), options: null };
       render();
       node.querySelector('#r-answer')?.focus();
     }
@@ -42,8 +44,8 @@
       mark();
       if (r.state === 'right') {
         q.ms = performance.now() - q.shown;
-        q.phase = 'meaning';
-        q.options = P.meanings(q.item);
+        if (data().quiz) { q.phase = 'meaning'; q.options = P.meanings(q.item); }
+        else { q.phase = 'shown'; if (data().speak) say(q.item.text); }
         render();
       }
     }
@@ -68,12 +70,19 @@
         node.querySelectorAll('.options button')[q.options.indexOf(q.item)]?.classList.add('answer');
         return;
       }
-      const { item } = q;
-      run.log.push({ id: item.id, kana: item.kana, ms: q.ms, letters: q.letters, mistakes: q.mistakes, helped: q.helped, meaningRight: !q.wrongMeaning });
-      if (data().speak) say(item.text);
+      if (data().speak) say(q.item.text);
+      advance(!q.wrongMeaning);
+    }
+    /** Done with this one: meaningRight is true or false after the quiz, null when the meaning was only shown. */
+    function advance(meaningRight) {
+      const q = run.q, { item } = q;
+      run.log.push({ id: item.id, kana: item.kana, ms: q.ms, letters: q.letters, mistakes: q.mistakes, helped: q.helped, fresh: q.fresh, meaningRight });
+      const d = data();
+      if (!d.seen.includes(item.id)) d.seen = [...d.seen, item.id];
       run.previous = item;
       if (run.at + 1 < run.items.length) show(run.at + 1); else finish();
     }
+    function next() { if (run?.q.phase === 'shown') advance(null); }
     function finish() {
       if (!run) return;
       const log = run.log;
@@ -103,25 +112,31 @@
           el('button', { type: 'button', onclick: finish }, 'End', el('kbd', {}, 'Esc'))),
         el('div', { class: 'bar' }, Object.assign(el('div'), { style: `width: ${100 * run.at / run.items.length}%` })),
         line,
+        q.phase === 'shown' ? el('p', { class: 'new-meaning' }, el('span', { class: 'soft' }, q.fresh ? 'New. It means ' : 'It means '), el('b', {}, item.meaning))
+          : q.fresh ? el('p', { class: 'new-meaning' }, el('span', { class: 'soft' }, 'New. It means '), el('b', {}, item.meaning)) : null,
         typing && q.helped ? el('p', { class: 'hint' }, item.romaji) : null,
         !typing ? el('p', { class: 'hint' }, item.romaji, q.mistakes ? el('span', { class: 'soft' }, ` · ${q.mistakes} ${q.mistakes === 1 ? 'mistake' : 'mistakes'}`) : null) : null,
         typing
           ? el('form', { class: 'typed', autocomplete: 'off', onsubmit: e => e.preventDefault() },
             el('input', { id: 'r-answer', type: 'text', class: 'reading', value: q.typed, spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'Romaji', oninput: onInput }))
+          : q.phase === 'shown' ? el('div', { class: 'actions' }, el('button', { type: 'button', class: 'primary', 'data-act': 'next', onclick: next }, run.at + 1 < run.items.length ? 'Next' : 'Finish', el('kbd', {}, 'Enter')))
           : el('div', { class: 'options meanings', role: 'group', 'aria-label': 'Choose the meaning' },
-            ...q.options.map((o, i) => el('button', { type: 'button', onclick: () => choose(i) }, el('kbd', {}, String(i + 1)), o.meaning))),
+            ...q.options.map((o, i) => el('button', { type: 'button', class: q.fresh && o === item ? 'new' : '', onclick: () => choose(i) }, el('kbd', {}, String(i + 1)), o.meaning))),
         el('p', { class: 'run-keys' }, typing
           ? [el('button', { type: 'button', onclick: help, disabled: q.helped }, 'Show romaji', el('kbd', {}, 'Enter')),
             'Type it in romaji; spaces do not matter. A wrong letter does not go in. は and へ that mark a word can be wa and e.']
-          : [el('span', { class: 'keys' }, 'Press 1 to 4 or click. '), 'What does it mean?']),
+          : q.phase === 'shown' ? null
+          : [el('span', { class: 'keys' }, 'Press 1 to 4 or click. '), q.fresh ? 'Choose its meaning, marked.' : 'What does it mean?']),
         prev ? el('p', { class: 'soft previous' }, 'Last: ', jp(prev.text), ` ${prev.romaji}, ${prev.meaning}`) : null,
       ].filter(Boolean));
-      if (!typing) document.activeElement?.blur?.();
+      if (q.phase === 'shown') node.querySelector('[data-act=next]')?.focus({ preventScroll: true });
+      else if (!typing) document.activeElement?.blur?.();
     }
 
     function drawSettings() {
       const d = data(), set = (k, v) => { d[k] = v; save(); drawSettings(); };
-      const list = P.choose(d.script, d.kinds), runs = d.runs;
+      const list = P.choose(d.script, d.kinds, d.themes), runs = d.runs;
+      const allThemes = P.THEME_IDS.every(t => d.themes.includes(t));
       const radios = (name, pairs, current, onchange) => pairs.map(([value, text]) => el('label', {},
         el('input', { type: 'radio', name, checked: current === value, onchange: () => onchange(value) }), text));
       const field = (name, ...content) => el('div', { class: 'field', role: 'group', 'aria-label': name }, el('span', { class: 'field-name' }, name), el('div', {}, ...content));
@@ -131,15 +146,20 @@
         el('p', { class: 'soft' }, 'Read whole words, phrases and sentences in kana. Type each in romaji, then choose what it means. This is practice only: it does not change your kana progress or the larp meter.'),
         el('div', { class: 'block' },
           field('Script', ...radios('r-script', Object.entries(P.SCRIPTS), d.script, v => set('script', v))),
+          field('Topics', ...P.THEMES.map(t => el('label', {},
+            el('input', { type: 'checkbox', checked: d.themes.includes(t.id), onchange: e => set('themes', P.THEME_IDS.filter(x => (x === t.id ? e.target.checked : d.themes.includes(x)))) }),
+            `${t.name} (${P.choose(d.script, d.kinds, [t.id]).length})`)),
+            el('button', { type: 'button', class: 'link', onclick: () => set('themes', allThemes ? [P.THEME_IDS[0]] : [...P.THEME_IDS]) }, allThemes ? 'Only the first' : 'All')),
           field('Include', ...Object.entries(P.KINDS).map(([k, name]) => el('label', {},
             el('input', { type: 'checkbox', checked: d.kinds.includes(k), onchange: e => set('kinds', Object.keys(P.KINDS).filter(x => (x === k ? e.target.checked : d.kinds.includes(x)))) }),
-            `${name} (${P.ITEMS.filter(i => i.kind === k && P.fits(i, d.script)).length})`))),
+            `${name} (${P.choose(d.script, [k], d.themes).length})`))),
+          field('After typing', ...radios('r-quiz', [[true, 'Choose the meaning from four'], [false, 'Show the meaning; Enter goes on']], d.quiz, v => set('quiz', v))),
           field('Length', ...radios('r-count', COUNTS.map(n => [n, `${n} at a time`]), d.count, v => set('count', v))),
           hasVoice() ? field('Sound', el('label', {}, el('input', { type: 'checkbox', checked: d.speak, onchange: e => set('speak', e.target.checked) }), 'Say it after you answer')) : null),
-        runs.length ? figures([['Sessions', String(runs.length)], ['Best speed', `${best} kana a minute`], ['Last accuracy', pct(lastRun.accuracy)]]) : null,
+        runs.length ? figures([['Seen', `${d.seen.length} of ${P.ITEMS.length}`], ['Sessions', String(runs.length)], ['Best speed', `${best} kana a minute`], ['Last accuracy', pct(lastRun.accuracy)]]) : null,
         el('div', { class: 'actions' },
           el('button', { class: 'primary', type: 'button', disabled: !list.length, onclick: start }, 'Start', el('kbd', {}, 'Enter')),
-          list.length ? el('span', { class: 'soft' }, `${list.length} to choose from`) : el('span', { class: 'soft' }, 'Choose at least one kind.')),
+          list.length ? el('span', { class: 'soft' }, `${list.length} to choose from`) : el('span', { class: 'soft' }, 'Nothing fits: choose at least one topic and kind.')),
         last ? summary(last) : null,
         runs.length > 1 ? el('section', { class: 'block' }, el('h2', {}, 'Kana a minute, each session'),
           chart(runs.slice(-80), { value: r => r.kpm, format: String, steps: [10, 20, 25, 50, 100], what: 'Kana a minute' })) : null,
@@ -152,10 +172,10 @@
       const item = id => P.BY_ID.get(id);
       const list = (title, entries) => (entries.length ? el('ul', { class: 'review' }, ...entries.map(l => el('li', {},
         jp(item(l.id).text, { class: 'big' }), ` ${item(l.id).romaji}, ${item(l.id).meaning}`,
-        el('span', { class: 'soft' }, [l.mistakes ? `${l.mistakes} ${l.mistakes === 1 ? 'mistake' : 'mistakes'}` : '', l.helped ? 'romaji shown' : '', l.meaningRight ? '' : 'meaning missed'].filter(Boolean).map(t => ` · ${t}`).join(''))))) : null);
-      const hard = log.filter(l => l.mistakes || l.helped || !l.meaningRight);
+        el('span', { class: 'soft' }, [l.mistakes ? `${l.mistakes} ${l.mistakes === 1 ? 'mistake' : 'mistakes'}` : '', l.helped ? 'romaji shown' : '', l.meaningRight === false && !l.fresh ? 'meaning missed' : ''].filter(Boolean).map(t => ` · ${t}`).join(''))))) : null);
+      const hard = log.filter(l => l.mistakes || l.helped || (l.meaningRight === false && !l.fresh));
       return el('section', { class: 'block' }, el('h2', { tabindex: '-1' }, 'Last session'),
-        el('p', {}, `${r.n} read. ${r.kpm ? `${r.kpm} kana a minute, ` : ''}${pct(r.accuracy)} of letters right first time, ${r.meanings} of ${r.n} meanings right first time.`),
+        el('p', {}, `${r.n} read${r.fresh ? `, ${r.fresh} of them new` : ''}. ${r.kpm ? `${r.kpm} kana a minute, ` : ''}${pct(r.accuracy)} of letters right first time${r.asked ? `, ${r.meanings} of ${r.asked} meanings right first time` : ''}.`),
         hard.length ? el('p', { class: 'soft' }, 'To look at again:') : el('p', { class: 'right' }, 'No mistakes.'),
         list('', hard));
     }
@@ -166,6 +186,7 @@
         const q = run.q;
         if (q.phase === 'typing' && e.key === 'Enter') { e.preventDefault(); help(); }
         else if (q.phase === 'meaning' && /^[1-4]$/.test(e.key)) { e.preventDefault(); choose(Number(e.key) - 1); }
+        else if (q.phase === 'shown' && e.key === 'Enter') { e.preventDefault(); next(); }
         return;
       }
       if (e.key === 'Enter' && !e.target.closest?.('button, a, input')) { e.preventDefault(); start(); }

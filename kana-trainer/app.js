@@ -57,6 +57,9 @@
         count: oneOf(r.count, [5, 10, 20], 10),
         speak: r.speak !== false,
         runs: Array.isArray(r.runs) ? r.runs.filter(P.validRun) : [],
+        seen: Array.isArray(r.seen) ? [...new Set(r.seen.filter(id => P.BY_ID.has(id)))] : [],
+        themes: Array.isArray(r.themes) ? P.THEME_IDS.filter(t => r.themes.includes(t)) : [P.THEME_IDS[0]],
+        quiz: r.quiz !== false,
       }))(d.reading && typeof d.reading === 'object' ? d.reading : {}),
     };
   }

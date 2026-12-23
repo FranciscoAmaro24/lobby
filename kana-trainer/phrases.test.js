@@ -64,12 +64,33 @@ test('a session: not seen lately first; four distinct meanings, one right', () =
   }
 });
 
-test('a result: kana a minute without the helped ones, and letters right first time', () => {
+test('a result: kana a minute without the helped ones, letters right first time, meanings of those not new', () => {
   const r = P.result([
     { kana: 10, ms: 6000, letters: 20, mistakes: 0, helped: false, meaningRight: true },
     { kana: 10, ms: 30000, letters: 20, mistakes: 5, helped: true, meaningRight: false },
+    { kana: 0, ms: 0, letters: 0, mistakes: 0, helped: false, fresh: true, meaningRight: true },
   ]);
-  assert.deepEqual(r, { n: 2, kpm: 100, accuracy: 40 / 45, meanings: 1 });
+  assert.deepEqual(r, { n: 3, kpm: 100, accuracy: 40 / 45, asked: 2, meanings: 1, fresh: 1 });
+  // With the meaning only shown, nothing was asked.
+  assert.equal(P.result([{ kana: 5, ms: 3000, letters: 10, mistakes: 0, meaningRight: null }]).asked, 0);
   assert.ok(P.validRun({ at: 1, ...r }));
   assert.ok(!P.validRun({ at: 1, kpm: -1, accuracy: 1, n: 1 }));
+});
+
+test('themes: everyday basics first, each with words, phrases and sentences, and every item in one', () => {
+  assert.equal(P.THEME_IDS[0], 'basics');
+  assert.equal(new Set(P.THEME_IDS).size, P.THEME_IDS.length);
+  for (const t of P.THEME_IDS) for (const kind of ['w', 'p', 's']) assert.ok(P.choose('both', [kind], [t]).length >= 2, `${t} ${kind}`);
+  assert.ok(P.ITEMS.every(i => P.THEME_IDS.includes(i.theme)));
+  assert.equal(P.choose('both', Object.keys(P.KINDS)).length, P.ITEMS.length);
+  assert.ok(P.choose('h', ['w'], ['basics']).every(i => i.theme === 'basics' && i.kind === 'w' && i.script === 'h'));
+  assert.ok(P.choose('k', ['w'], ['food']).length >= 10, 'plenty of katakana');
+  assert.ok(P.ITEMS.length >= 600);
+});
+
+test("ん before a vowel or y is shown n', and typed n, nn or n'", () => {
+  assert.equal(P.romaji(P.pieces('せんえん')), "sen'en");
+  assert.equal(P.romaji(P.pieces('きんようび')), "kin'youbi");
+  assert.equal(P.romaji(P.pieces('しんぶん')), 'shinbun');
+  for (const t of ["sen'en", 'senen', 'sennen']) assert.equal(typing('せんえん', t), 'right', t);
 });
