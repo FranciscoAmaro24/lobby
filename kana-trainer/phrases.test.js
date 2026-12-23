@@ -94,3 +94,14 @@ test("ん before a vowel or y is shown n', and typed n, nn or n'", () => {
   assert.equal(P.romaji(P.pieces('しんぶん')), 'shinbun');
   for (const t of ["sen'en", 'senen', 'sennen']) assert.equal(typing('せんえん', t), 'right', t);
 });
+
+test('the speed board: the best session of 10 or more at 90% or more, under 400; the average of the last five such', () => {
+  const run = (at, kpm, n = 10, accuracy = 0.95) => ({ at, kpm, n, accuracy });
+  assert.deepEqual(P.speed([]), { best: 0, average: null });
+  assert.deepEqual(P.speed(undefined), { best: 0, average: null });
+  const runs = [run(1, 300, 9), run(2, 250, 10, 0.89), run(3, 500), run(4, 100), run(5, 120), run(6, 140), run(7, 160), run(8, 180), run(9, 200), { at: 10, kpm: 'x' }, null];
+  // Too short, too inaccurate and impossible are left out; the last five of the rest are 120 to 200.
+  assert.deepEqual(P.speed(runs), { best: 200, average: 160 });
+  assert.deepEqual(P.speed([run(2, 90), run(1, 400)]), { best: 400, average: 245 }, 'in time order, 400 itself counts');
+  assert.deepEqual(P.speed([run(1, 150, 10, 1.5)]), { best: 0, average: null }, 'accuracy over 100% is odd');
+});

@@ -17,12 +17,12 @@
 
   // ---------- pop-ups ----------
   function messages() {
-    const { people, of } = info, [first, second] = people, last = people[people.length - 1], me = people.find(p => p.me) || last, who = any(people);
+    const { people, of, unit = 'kana', speed } = info, [first, second] = people, last = people[people.length - 1], me = people.find(p => p.me) || last, who = any(people);
     const ahead = first.score - me.score;
     return [
       ['DRAGON.EXE', `🐉 ${Math.floor(between(3, 900))} dragons found on this computer.`, ['Feed them', 'Also feed them']],
       ['CONGRATULATIONS!!!', `You are the 1,000,000th larper! You have won 1 (one) ${any(['kana', 'dragon', 'kettle', 'sock', 'ゴ'])}.`, ['Claim', 'CLAIM HARDER']],
-      ['LARP ALERT', me === first ? 'You are first. Everyone is coming for you. EVERYONE.' : `${first.name} is ${ahead} kana ahead of you and is laughing.`, ['Cry', 'Study']],
+      ['LARP ALERT', me === first ? 'You are first. Everyone is coming for you. EVERYONE.' : `${first.name} is ${ahead} ${unit} ahead of you and is laughing.`, ['Cry', 'Study']],
       ['Installing more dragon', 'bar', ['Cancel (does nothing)']],
       ['Hot kana in your area', `${any(['ぬ', 'め', 'シ', 'ツ', 'ソ', 'ン'])} is 2 km away and wants to be confused with another kana.`, ['Read it', 'Panic']],
       ['ゴゴゴゴゴゴ', 'This window is menacing you.', ['Be menaced']],
@@ -30,7 +30,7 @@
       ['Critical error', `Error ${Math.floor(between(1000, 9999))}: ${who.name} is too powerful.`, ['OK', 'Not OK']],
       ['Free RAM', 'We have downloaded 64 GB of RAM. It is all dragons.', ['Thank you']],
       ['BREAKING NEWS', `${last.name} seen near a hiragana chart. Experts baffled.`, ['Wow', 'Wow but louder']],
-      ['Terms and conditions', `By reading this you agree to learn all ${of} kana by yesterday.`, ['Agree', 'Agree but scared']],
+      ['Terms and conditions', speed ? `By reading this you agree to read ${of + 100} ${unit} by yesterday.` : `By reading this you agree to learn all ${of} ${unit} by yesterday.`, ['Agree', 'Agree but scared']],
       ['Robaki', 'I am a kettle now. This is your fault. 🫖', ['Sorry']],
       second ? ['Rivalry detected', `${second.name} is only ${first.score - second.score} behind ${first.name}. FIGHT. FIGHT. FIGHT.`, ['Fight', 'Get popcorn']] : ['Lonely', 'There is nobody else here. Only dragons.', ['Hello, dragons']],
     ];
@@ -135,7 +135,8 @@
   }
   addEventListener('keydown', e => { if (e.key === 'Escape') cure(); });
 
-  /** people, best first: { name, score, me, picture }. of: the most anyone can score. dragon: makes one. */
+  /** people, best first: { name, score, me, picture }. of: the most anyone can score. unit: what is counted (kana, kanji,
+   *  kana a minute). speed: a board with no total. dragon: makes one. */
   window.Chaos = { start(given) { info = given; const was = remembered(); if (was === 'no' || (was !== 'yes' && !still.matches)) infect(false); label(); } };
   label();
 })();

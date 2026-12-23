@@ -844,9 +844,21 @@ l|なつの よるに かわの ちかくで はなびを みました|on a summ
       fresh: log.filter(l => l.fresh).length,
     };
   }
+  /**
+   * The Kana speed board (web/src/larp.js): sessions of at least 10 read, with 90% or more of letters right first time, and
+   * not faster than 400 kana a minute, which no one types. best is the fastest such session; average the mean of the last five
+   * (null before there are any). Runs come from a browser, so anything odd is left out.
+   */
+  const SPEED = { least: 10, accuracy: 0.9, most: 400 };
+  function speed(runs) {
+    const ok = (Array.isArray(runs) ? runs : []).filter(r => validRun(r) && r.accuracy <= 1 && r.n >= SPEED.least && r.accuracy >= SPEED.accuracy && r.kpm > 0 && r.kpm <= SPEED.most)
+      .sort((a, b) => a.at - b.at);
+    const last = ok.slice(-5);
+    return { best: ok.length ? Math.max(...ok.map(r => Math.round(r.kpm))) : 0, average: last.length ? Math.round(last.reduce((t, r) => t + r.kpm, 0) / last.length) : null };
+  }
   const validRun = r => r && typeof r === 'object' && ['at', 'kpm', 'accuracy', 'n'].every(k => typeof r[k] === 'number' && Number.isFinite(r[k]) && r[k] >= 0);
 
-  const api = { ITEMS, BY_ID, KINDS, SCRIPTS, THEMES, THEME_IDS, pieces, clean, progress, romaji, kanaCount, fits, choose, shuffle, deal, meanings, result, validRun };
+  const api = { ITEMS, BY_ID, KINDS, SCRIPTS, THEMES, THEME_IDS, pieces, clean, progress, romaji, kanaCount, fits, choose, shuffle, deal, meanings, result, validRun, SPEED, speed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KanaPhrases = api;
 })(typeof window !== 'undefined' ? window : globalThis);
