@@ -38,8 +38,9 @@
     const later = (b.updated || 0) > (a.updated || 0) ? b : a;
     return { ...a, ...later, beaten: most(a.beaten, b.beaten), ...(a.items || b.items ? { items: most(a.items, b.items) } : {}) };
   };
-  // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), keeps the same shape.
+  // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), and Kanji keep the same shape.
   MERGE['kana-trainer.tr.v1'] = MERGE['kana-trainer.v1'];
+  MERGE['kanji-trainer.v1'] = MERGE['kana-trainer.v1'];
   /** mine wins where the two cannot be joined, such as settings. */
   function merge(key, mine, theirs) {
     if (!theirs) return mine;

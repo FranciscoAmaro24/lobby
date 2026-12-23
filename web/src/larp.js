@@ -1,5 +1,6 @@
-/** The larp meters: how far everyone is in an app, by the app's own rules. Only Kana has one so far. */
+/** The larp meters: how far everyone is in an app, by the app's own rules. Kana and Kanji have one so far. */
 import Kana from '../../kana-trainer/kana.js';
+import Kanji from '../../kanji-trainer/kanji.js';
 import { APPS } from './apps.js';
 import { reply } from './http.js';
 
@@ -11,6 +12,8 @@ const everyKana = Object.keys(Kana.SCRIPTS).flatMap(s => Kana.ITEMS.map(i => Obj
 const RULES = {
   // A kana counts once, whichever way it was learned: read, recall or listen.
   'kana-trainer.v1': { of: everyKana.length, count: v => { const f = facts(v); return everyKana.filter(keys => keys.some(k => Kana.fact(f, k).known)).length; } },
+  // A kanji counts once too: meaning, reading, recall or listen.
+  'kanji-trainer.v1': { of: Kanji.ITEMS.length, count: v => Kanji.knownAnywhere(facts(v)) },
 };
 export const scoreOf = (key, value) => (RULES[key] ? RULES[key].count(value) : null);
 

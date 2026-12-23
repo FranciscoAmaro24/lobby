@@ -1,6 +1,6 @@
 # The lobby on the web
 
-https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Notebook, Faces and Photos, with an account for each person.
+https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Kanji, Notebook, Faces and Photos, with an account for each person.
 It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`, a private R2 bucket for
 photos, `kiko-lobby-photos`, and a Durable Object (`src/room.js`) that knows who has the notebook open. The apps are taken from the
 folders beside this one when the site is built, so a change to an app reaches the site at the next deploy.
@@ -77,7 +77,7 @@ and leave auto-reload off, since everyone in the lobby uses it.
 ## Larp meter
 
 `/larp/` (where a higher place gets more beside its name, up to a dragon for first, and which pretends to have a virus until cured with the button or Esc) ranks everyone by how far they are in an app, and the app's own bar shows your place. Each app can have its own
-meter; so far only Kana has one: the kana known in any mode, of 208. Everyone signed in can see names, faces and these
+meter, and its own board on the page; so far Kana has one, the kana known in any mode, of 208, and Kanji another, the kanji known in any mode, of 247. Everyone signed in can see names, faces and these
 numbers. The numbers come from each person's browser, so it can be fooled.
 
 ## Bringing progress from the Mac lobby
