@@ -169,7 +169,7 @@
 
     put($('practice'), 
       el('h1', { tabindex: '-1' }, 'Practice'),
-      el('p', { class: 'soft' }, `New ${L.units} come in a few at a time. A ${L.unit} counts as known after three right answers with a median under ${secs(K.GOAL)} and no recent miss. Slow and missed ones are asked most.`),
+      el('p', { class: 'soft' }, `New ${L.units} come in one in every three questions until all are met; after that, the least asked, longest ago, slow and missed ones come most. A ${L.unit} counts as known after three right answers with a median under ${secs(K.GOAL)} and no recent miss.`),
       el('div', { class: 'block' },
         CHOICES.length > 1 && field('Script', el('div', {}, ...radios('script', CHOICES.map(s => [s, K.SCRIPTS[s] || 'Both']), state.script, v => set('script', v)))),
         field('Mode', el('div', {}, ...radios('mode', [['read', `Read: see ${L.unit}, type ${L.sound}`], ['recall', `Recall: see ${L.sound}, choose ${L.unit}`], ['listen', `Listen: hear it, choose ${L.unit}`, !voice]], state.mode, v => set('mode', v))),
@@ -193,7 +193,7 @@
     const keys = K.poolKeys(state.mode, scriptsOf(state.script), state.rows);
     if (!keys.length) return;
     run = {
-      mode: state.mode, keys, check, log: [], recent: [], due: [], lastFresh: false,
+      mode: state.mode, keys, check, log: [], recent: [], due: [], sinceFresh: Infinity,
       queue: check ? K.shuffle(Math.random, keys) : null,
       limit: check ? 0 : state.minutes * 60000, began: performance.now(),
       before: K.summary(state.facts, keys),
@@ -227,12 +227,12 @@
       // A missed kana comes back three questions later.
       const due = run.due.findIndex(d => d.at <= run.log.length);
       if (due >= 0) key = run.due.splice(due, 1)[0].key;
-      else ({ key, fresh } = K.pick(state.facts, run.keys, { recent: run.recent, lastFresh: run.lastFresh }));
+      else ({ key, fresh } = K.pickNext(state.facts, state.stats, run.keys, { recent: run.recent, sinceFresh: run.sinceFresh }));
     }
     const { item, script } = K.parseKey(key);
     if (fresh) K.introduce(state.facts, key);
     K.count(state.stats, key, 'seen');
-    run.lastFresh = fresh;
+    run.sinceFresh = fresh ? 0 : run.sinceFresh + 1;
     run.recent = [...run.recent, key].slice(-4);
     const q = run.q = { key, item, script, fresh, retyping: false, text: K.kana(item, script) };
     const both = run.keys.some(k => k.split(':')[1] !== script);

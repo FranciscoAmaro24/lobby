@@ -20,8 +20,8 @@ JLPT has published no kanji list since 2010; this follows the lists in common us
 Typed answers go on by themselves once they can only be right; otherwise press Enter. Unlike Kana, a wrong letter does
 not count as a miss until Enter, since English meanings have many spellings. Enter on an empty box shows the answer.
 
-The rest is Kana's: each kanji is tracked separately per mode; new ones come in in list order while fewer than four seen
-ones are unknown; a miss must be answered before going on and comes back three questions later. A kanji is known after three
+The rest is Kana's: each kanji is tracked separately per mode; new ones come in in list order, the first two at once and
+then one in every three questions, and seen ones are chosen by how few times and how long ago they were asked and how slow they are; a miss must be answered before going on and comes back three questions later. A kanji is known after three
 right answers, no miss in its last two, and a median over its last five of 4 s or less when typing, 3 s when choosing.
 
 ## Larp meter

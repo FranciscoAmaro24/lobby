@@ -131,7 +131,7 @@
 
     put($('practice'),
       el('h1', { tabindex: '-1' }, 'Practice'),
-      el('p', { class: 'soft' }, `The kanji of JLPT N5 and N4, in rows. New ones come in a few at a time, each shown with its meaning, readings and a word. A kanji counts as known after three right answers with a median under ${secs(K.GOALS[state.mode])} and no recent miss. Slow and missed ones are asked most.`),
+      el('p', { class: 'soft' }, `The kanji of JLPT N5 and N4, in rows. New ones come in one in every three questions until all are met, each shown with its meaning, readings and a word. A kanji counts as known after three right answers with a median under ${secs(K.GOALS[state.mode])} and no recent miss. After that, the least asked, longest ago, slow and missed ones come most.`),
       el('div', { class: 'block' },
         field('Mode', el('div', {}, ...radios('mode', [
           ['meaning', 'Meaning: see kanji, type English'], ['reading', 'Reading: see kanji, type a reading'],
@@ -157,7 +157,7 @@
     const keys = K.poolKeys(state.mode, state.rows);
     if (!keys.length) return;
     run = {
-      mode: state.mode, keys, check, log: [], recent: [], due: [], lastFresh: false,
+      mode: state.mode, keys, check, log: [], recent: [], due: [], sinceFresh: Infinity,
       queue: check ? K.shuffle(Math.random, keys) : null,
       limit: check ? 0 : state.minutes * 60000, began: performance.now(),
       before: K.summary(state.facts, keys),
@@ -194,12 +194,12 @@
       // A missed kanji comes back three questions later.
       const due = run.due.findIndex(d => d.at <= run.log.length);
       if (due >= 0) key = run.due.splice(due, 1)[0].key;
-      else ({ key, fresh } = K.pick(state.facts, run.keys, { recent: run.recent, lastFresh: run.lastFresh }));
+      else ({ key, fresh } = K.pickNext(state.facts, state.stats, run.keys, { recent: run.recent, sinceFresh: run.sinceFresh }));
     }
     const { item } = K.parseKey(key);
     if (fresh) K.introduce(state.facts, key);
     K.count(state.stats, key, 'seen');
-    run.lastFresh = fresh;
+    run.sinceFresh = fresh ? 0 : run.sinceFresh + 1;
     run.recent = [...run.recent, key].slice(-4);
     const q = run.q = { key, item, fresh, retyping: false };
 

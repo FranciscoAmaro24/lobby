@@ -423,7 +423,7 @@
   // A fact is one kanji in one mode, keyed "mode:kanji". It keeps its last six attempts: time in ms if right, -1 if
   // wrong. An empty list means it has been introduced but not yet answered. These are Kana's rules (kana-trainer/kana.js),
   // with more time for typing English and romaji.
-  const KEEP = 6, NEW_AT_ONCE = 4;
+  const KEEP = 6;
   const GOALS = { meaning: 4000, reading: 4000, recall: 3000, listen: 3000 };
   const factKey = (mode, item) => `${mode}:${item.id}`;
   function parseKey(key) {
@@ -461,27 +461,32 @@
   const validCount = s => s && ['seen', 'right', 'wrong'].every(k => Number.isInteger(s[k]) && s[k] >= 0)
     && ['best', 'last'].every(k => s[k] === null || (typeof s[k] === 'number' && Number.isFinite(s[k]) && s[k] >= 0));
 
-  /** How much to ask a seen fact: missed and unanswered ones most, then by how far over the goal it is. */
-  function weight(f, goal) {
-    if (f.median === null) return 6;
-    const r = f.median / goal;
-    return Math.min(8, Math.max(0.15, r ** 3)) + (f.missed ? 4 : 0) + (f.tries < 3 ? 1.5 : 0);
-  }
-
+  // ---------- choosing the next one: the same as Kana's Practice (kana-trainer/kana.js) ----------
+  const EVERY = 3, HOUR = 3_600_000;
   /**
-   * The next fact. A new kanji comes in, in list order, only while fewer than four seen ones are still unknown,
-   * and never twice in a row once two are seen; otherwise a seen kanji, weighted, avoiding the last few asked.
+   * How much to ask a seen fact: three equal parts, each from 0 to 1. Seen few times (its lifetime count), not asked for a
+   * long time (half after an hour, nearly all after a day), and slow or missed (half at the goal, all at twice the goal).
    */
-  function pick(facts, keys, { rng = Math.random, recent = [], lastFresh = false } = {}) {
-    const stats = keys.map(k => [k, fact(facts, k)]);
-    const seen = stats.filter(([, f]) => f.seen);
-    const shaky = seen.filter(([, f]) => !f.known).length;
-    const fresh = stats.find(([, f]) => !f.seen);
-    if (fresh && (seen.length < 2 || (shaky < NEW_AT_ONCE && !lastFresh))) return { key: fresh[0], fresh: true };
+  function balance(f, s, goal, now) {
+    const few = 3 / (3 + (s?.seen ?? f.tries));
+    const ago = typeof s?.last === 'number' ? Math.max(0, now - s.last) : Infinity;
+    const stale = ago === Infinity ? 1 : ago / (ago + HOUR);
+    const hard = f.missed || f.median === null ? 1 : Math.min(1, f.median / goal / 2);
+    return few + stale + hard + 0.05;
+  }
+  /**
+   * The next fact. New ones are never held back: the first two come in at once, then one in every three questions, in
+   * list order, until every chosen kanji has been met. Otherwise a seen one, by balance, avoiding the last few asked.
+   * sinceFresh is how many questions have been asked since the last new one.
+   */
+  function pickNext(facts, stats, keys, { rng = Math.random, recent = [], sinceFresh = Infinity, now = Date.now() } = {}) {
+    const all = keys.map(k => [k, fact(facts, k)]);
+    const seen = all.filter(([, f]) => f.seen), fresh = all.find(([, f]) => !f.seen);
+    if (fresh && (seen.length < 2 || sinceFresh >= EVERY - 1)) return { key: fresh[0], fresh: true };
     const avoid = recent.slice(-Math.min(3, Math.floor(seen.length / 2)));
     const choice = seen.filter(([k]) => !avoid.includes(k));
     const list = choice.length ? choice : seen;
-    return { key: weighted(rng, list.map(([k]) => k), Object.fromEntries(list.map(([k, f]) => [k, weight(f, GOALS[k.split(':')[0]])]))), fresh: false };
+    return { key: weighted(rng, list.map(([k]) => k), Object.fromEntries(list.map(([k, f]) => [k, balance(f, stats[k], GOALS[k.split(':')[0]], now)]))), fresh: false };
   }
 
   function summary(facts, keys) {
@@ -503,8 +508,8 @@
   const knownAnywhere = facts => ITEMS.filter(i => Object.keys(MODES).some(m => fact(facts, factKey(m, i)).known)).length;
 
   const api = { ITEMS, ROWS, GROUPS, MODES, TYPED, GOALS, BY_ID, ROW_BY_ID, LOOKS, toHira, romaji, readingText, gap, lookalikes,
-    clean, check, complete, clash, options, seeded, shuffle, factKey, parseKey, fact, record, introduce, count, validCount, weight,
-    pick, summary, poolKeys, nextRow, knownAnywhere };
+    clean, check, complete, clash, options, seeded, shuffle, factKey, parseKey, fact, record, introduce, count, validCount, balance,
+    pickNext, summary, poolKeys, nextRow, knownAnywhere };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Kanji = api;
 })(typeof window !== 'undefined' ? window : globalThis);
