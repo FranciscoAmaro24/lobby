@@ -96,17 +96,20 @@ test('known: three right, median under the goal for the mode, no recent miss', (
   assert.equal(facts['reading:川'].length, 6);
 });
 
-test('practice brings new kanji in a few at a time, in list order', () => {
+test('practice brings every new kanji in, one in three, however many seen ones are unknown', () => {
   const keys = K.poolKeys('meaning', ['numbers']);
   assert.deepEqual(keys.slice(0, 3), ['meaning:一', 'meaning:二', 'meaning:三']);
-  const facts = {}, rng = K.seeded(3);
-  let p = K.pick(facts, keys, { rng });
-  assert.deepEqual(p, { key: 'meaning:一', fresh: true });
-  K.introduce(facts, p.key);
-  p = K.pick(facts, keys, { rng });
-  assert.deepEqual(p, { key: 'meaning:二', fresh: true });
-  K.introduce(facts, p.key); K.introduce(facts, 'meaning:三'); K.introduce(facts, 'meaning:四');
-  for (let i = 0; i < 20; i++) assert.equal(K.pick(facts, keys, { rng }).fresh, false, 'four unknown: no new one');
+  const facts = {}, stats = {}, rng = K.seeded(3), asked = [];
+  let since = Infinity;
+  for (let i = 0; i < 3 * keys.length; i++) {
+    const p = K.pickNext(facts, stats, keys, { rng, sinceFresh: since });
+    if (p.fresh) K.introduce(facts, p.key);
+    K.count(stats, p.key, 'seen', null, 1000 * i);
+    since = p.fresh ? 0 : since + 1; asked.push(p);
+  }
+  assert.deepEqual(asked.slice(0, 2).map(p => p.key), ['meaning:一', 'meaning:二'], 'the first two at once');
+  assert.deepEqual(asked.filter(p => p.fresh).map(p => p.key), keys, 'every one, in list order, though none is known');
+  assert.ok(asked.slice(2, 3 * keys.length - 3).every((p, i) => p.fresh === (i % 3 === 2)), 'then one in every three');
   assert.equal(K.nextRow(['numbers']).id, 'money-and-time');
   assert.equal(K.parseKey('listen:山').item, at('山'));
 });

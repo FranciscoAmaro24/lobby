@@ -74,8 +74,10 @@ a wrong reading from the model gives a wrong or missing sound. Practice leaves t
 - **Listen**: the system's Japanese voice says a kana and you choose it. On macOS this uses Kyoko. The mode is off
   when there is no Japanese voice.
 
-Each kana is tracked separately per mode and per script. New kana are introduced in chart order, while fewer than four
-seen ones are still unknown. A kana is known after three right answers, a median time of 2 s or less over its last
+Each kana is tracked separately per mode and per script. New kana are never held back: the first two come in at once, then
+one in every three questions, in chart order, until all the chosen ones have been met. Otherwise a seen one is chosen by three
+equal parts: how few times it has been asked, how long since it was last asked (half after an hour), and how slow or recently
+missed it is (`balance` and `pickNext` in `kana.js`; Watashiwa's duels still use the older `pick`). A kana is known after three right answers, a median time of 2 s or less over its last
 five, and no miss in its last two. A miss must be answered before going on and comes back three questions later.
 
 The Chart tab shows each kana's speed. Hovering over a kana, or tabbing to it, shows how many times it has been seen,

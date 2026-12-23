@@ -131,3 +131,43 @@ test('lifetime counts per kana', () => {
   assert.ok(!K.validCount({ seen: -1, right: 0, wrong: 0, best: null, last: null }));
   assert.ok(!K.validCount({ seen: 1, right: 0, wrong: 0, best: 'x', last: null }));
 });
+
+test('practice brings every new kana in, one in three, even with a big pool of unknown ones', () => {
+  const keys = K.poolKeys('read', ['h'], ['a', 'ka', 'sa', 'ta', 'na']);
+  const facts = {}, stats = {}, rng = K.seeded(4);
+  // 20 seen, all still slow and unknown: the old rule would bring in nothing more.
+  for (const k of keys.slice(0, 20)) { K.introduce(facts, k); K.record(facts, k, 4000); K.count(stats, k, 'seen', null, 0); }
+  const order = [];
+  let since = Infinity;
+  for (let n = 0; n < 15; n++) {
+    const p = K.pickNext(facts, stats, keys, { rng, sinceFresh: since, now: 1e9 });
+    if (p.fresh) { order.push(p.key); K.introduce(facts, p.key); }
+    K.count(stats, p.key, 'seen', null, 1e9);
+    since = p.fresh ? 0 : since + 1;
+  }
+  assert.deepEqual(order, keys.slice(20, 25), 'one in every three, in chart order');
+  assert.equal(K.pickNext(facts, stats, keys.slice(0, 1), { rng, sinceFresh: 0 }).fresh, false, 'none left to bring in');
+  assert.deepEqual(K.pickNext({}, {}, keys, { rng, sinceFresh: 0 }), { key: keys[0], fresh: true }, 'the first two come at once');
+});
+
+test('balance: seen less, asked longer ago and slower or missed each count about the same', () => {
+  const HOUR = 3_600_000, now = 100 * HOUR, f = (median, missed = false, tries = 5) => ({ median, missed, tries });
+  const s = (seen, ago) => ({ seen, last: now - ago });
+  const base = K.balance(f(1000), s(30, 60_000), K.GOAL, now);
+  const few = K.balance(f(1000), s(1, 60_000), K.GOAL, now);
+  const stale = K.balance(f(1000), s(30, 48 * HOUR), K.GOAL, now);
+  const slow = K.balance(f(2 * K.GOAL), s(30, 60_000), K.GOAL, now);
+  const missed = K.balance(f(1000, true), s(30, 60_000), K.GOAL, now);
+  for (const [name, w] of Object.entries({ few, stale, slow, missed })) assert.ok(w - base > 0.6 && w - base < 1, `${name}: ${base} → ${w}`);
+  assert.ok(base > 0, 'a well-known one still comes up now and then');
+  assert.equal(K.balance(f(1000), undefined, K.GOAL, now) > few, true, 'no counts yet: treated as never asked');
+
+  // In practice: of 10 equal kana, the one not seen for two days and the one seen once are asked most.
+  const keys = K.poolKeys('read', ['h'], ['a', 'ka']), facts = {}, stats = {};
+  for (const k of keys) { for (let i = 0; i < 5; i++) K.record(facts, k, 1000); stats[k] = s(30, 60_000); }
+  stats[keys[3]] = s(30, 48 * HOUR); stats[keys[7]] = s(1, 60_000);
+  const hits = {}, rng = K.seeded(2);
+  for (let n = 0; n < 4000; n++) { const { key } = K.pickNext(facts, stats, keys, { rng, now }); hits[key] = (hits[key] || 0) + 1; }
+  const top = Object.entries(hits).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => k).sort();
+  assert.deepEqual(top, [keys[3], keys[7]].sort(), JSON.stringify(hits));
+});

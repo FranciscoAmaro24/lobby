@@ -188,8 +188,8 @@
     }
 
     /**
-     * The next fact. A new kana comes in, in chart order, only while fewer than four seen ones are still unknown,
-     * and never twice in a row once two are seen; otherwise a seen kana, weighted, avoiding the last few asked.
+     * The older rule, kept for Watashiwa's duels: a new kana comes in, in chart order, only while fewer than four seen ones
+     * are still unknown, and never twice in a row once two are seen; otherwise a seen kana, weighted, avoiding the last few.
      */
     function pick(facts, keys, { rng = Math.random, recent = [], lastFresh = false } = {}) {
       const stats = keys.map(k => [k, fact(facts, k)]);
@@ -201,6 +201,35 @@
       const choice = seen.filter(([k]) => !avoid.includes(k));
       const list = choice.length ? choice : seen;
       return { key: weighted(rng, list.map(([k]) => k), Object.fromEntries(list.map(([k, f]) => [k, weight(f)]))), fresh: false };
+    }
+
+    // ---------- choosing the next one, for the Practice tab (Kanji has the same, kanji-trainer/kanji.js) ----------
+    // pick above is the older rule, which held new kana back while four seen ones were unknown; Watashiwa's duels still use it.
+    const EVERY = 3, HOUR = 3_600_000;
+    /**
+     * How much to ask a seen fact: three equal parts, each from 0 to 1. Seen few times (its lifetime count), not asked for a
+     * long time (half after an hour, nearly all after a day), and slow or missed (half at the goal, all at twice the goal).
+     */
+    function balance(f, s, goal, now) {
+      const few = 3 / (3 + (s?.seen ?? f.tries));
+      const ago = typeof s?.last === 'number' ? Math.max(0, now - s.last) : Infinity;
+      const stale = ago === Infinity ? 1 : ago / (ago + HOUR);
+      const hard = f.missed || f.median === null ? 1 : Math.min(1, f.median / goal / 2);
+      return few + stale + hard + 0.05;
+    }
+    /**
+     * The next fact. New ones are never held back: the first two come in at once, then one in every three questions, in
+     * chart order, until every chosen kana has been met. Otherwise a seen one, by balance, avoiding the last few asked.
+     * sinceFresh is how many questions have been asked since the last new one.
+     */
+    function pickNext(facts, stats, keys, { rng = Math.random, recent = [], sinceFresh = Infinity, now = Date.now() } = {}) {
+      const all = keys.map(k => [k, fact(facts, k)]);
+      const seen = all.filter(([, f]) => f.seen), fresh = all.find(([, f]) => !f.seen);
+      if (fresh && (seen.length < 2 || sinceFresh >= EVERY - 1)) return { key: fresh[0], fresh: true };
+      const avoid = recent.slice(-Math.min(3, Math.floor(seen.length / 2)));
+      const choice = seen.filter(([k]) => !avoid.includes(k));
+      const list = choice.length ? choice : seen;
+      return { key: weighted(rng, list.map(([k]) => k), Object.fromEntries(list.map(([k, f]) => [k, balance(f, stats[k], GOAL, now)]))), fresh: false };
     }
 
     function summary(facts, keys) {
@@ -223,7 +252,7 @@
     const nextRow = rowIds => ROWS.find(r => !rowIds.includes(r.id)) || null;
 
     return { ROWS, ITEMS, GROUPS, SCRIPTS, MODES, GOAL, LANGUAGE, BY_ID, ROW_BY_ID, kana, lookalikes: (item, script) => lookalikes(item, script, BY_ID),
-      sameSound, check, options, seeded, shuffle, factKey, parseKey, fact, record, introduce, count, validCount, weight, pick, summary, poolKeys, nextRow, build };
+      sameSound, check, options, seeded, shuffle, factKey, parseKey, fact, record, introduce, count, validCount, weight, pick, balance, pickNext, summary, poolKeys, nextRow, build };
   }
 
   /** How the page talks about what is learned. Turkish has its own (turkish.js). */
