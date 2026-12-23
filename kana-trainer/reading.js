@@ -140,7 +140,7 @@
       const radios = (name, pairs, current, onchange) => pairs.map(([value, text]) => el('label', {},
         el('input', { type: 'radio', name, checked: current === value, onchange: () => onchange(value) }), text));
       const field = (name, ...content) => el('div', { class: 'field', role: 'group', 'aria-label': name }, el('span', { class: 'field-name' }, name), el('div', {}, ...content));
-      const best = runs.length ? Math.max(...runs.map(r => r.kpm)) : null, lastRun = runs.at(-1);
+      const best = runs.length ? Math.max(...runs.map(r => r.kpm)) : null, lastRun = runs.at(-1), board = P.speed(runs);
       node.replaceChildren(...[
         el('h1', { tabindex: '-1' }, 'Words'),
         el('p', { class: 'soft' }, 'Read whole words, phrases and sentences in kana. Type each in romaji, then choose what it means. This is practice only: it does not change your kana progress or the larp meter.'),
@@ -156,7 +156,9 @@
           field('After typing', ...radios('r-quiz', [[true, 'Choose the meaning from four'], [false, 'Show the meaning; Enter goes on']], d.quiz, v => set('quiz', v))),
           field('Length', ...radios('r-count', COUNTS.map(n => [n, `${n} at a time`]), d.count, v => set('count', v))),
           hasVoice() ? field('Sound', el('label', {}, el('input', { type: 'checkbox', checked: d.speak, onchange: e => set('speak', e.target.checked) }), 'Say it after you answer')) : null),
-        runs.length ? figures([['Seen', `${d.seen.length} of ${P.ITEMS.length}`], ['Sessions', String(runs.length)], ['Best speed', `${best} kana a minute`], ['Last accuracy', pct(lastRun.accuracy)]]) : null,
+        runs.length ? figures([['Seen', `${d.seen.length} of ${P.ITEMS.length}`], ['Sessions', String(runs.length)], ['Best speed', `${best} kana a minute`], ['Last accuracy', pct(lastRun.accuracy)],
+          ['Speed board record', board.best ? `${board.best} kana a minute` : '–']]) : null,
+        el('p', { class: 'soft' }, `On the larp page's Kana speed board, sessions of ${P.SPEED.least} or more read, with ${P.SPEED.accuracy * 100}% or more of letters right first time, count${board.average === null ? '.' : `; your last five average ${board.average} kana a minute.`}`),
         el('div', { class: 'actions' },
           el('button', { class: 'primary', type: 'button', disabled: !list.length, onclick: start }, 'Start', el('kbd', {}, 'Enter')),
           list.length ? el('span', { class: 'soft' }, `${list.length} to choose from`) : el('span', { class: 'soft' }, 'Nothing fits: choose at least one topic and kind.')),

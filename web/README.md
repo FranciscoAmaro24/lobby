@@ -77,7 +77,10 @@ and leave auto-reload off, since everyone in the lobby uses it.
 ## Larp meter
 
 `/larp/` (where a higher place gets more beside its name, up to a dragon for first, and which pretends to have a virus until cured with the button or Esc) ranks everyone by how far they are in an app, and the app's own bar shows your place. Each app can have its own
-meter, and its own board on the page; so far Kana has one, the kana known in any mode, of 208, and Kanji another, the kanji known in any mode, of 247. Everyone signed in can see names, faces and these
+meter, and its own board on the page; so far Kana has one, the kana known in any mode, of 208, and Kanji another, the kanji known in any mode, of 247.
+Kana also has a second board, Kana speed: the fastest session in its Words tab of at least 10 read with 90% of letters right first
+time (over 400 kana a minute is not counted), with the average of the last five beside it; it has no total, so the bar is against
+whoever is first. Boards like it are listed in `EXTRA` in `src/larp.js` and kept in `progress.extra`. Everyone signed in can see names, faces and these
 numbers. The numbers come from each person's browser, so it can be fooled.
 
 ## Bringing progress from the Mac lobby

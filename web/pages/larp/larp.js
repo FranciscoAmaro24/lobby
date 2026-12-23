@@ -66,7 +66,7 @@
     const app = data.apps.find(a => a.id === location.hash.slice(1)) || data.apps[0], done = p => p.done[app.id];
     const people = [...data.people].sort((a, b) => done(b) - done(a) || a.username.localeCompare(b.username));
     $('app').textContent = app.name;
-    $('about').textContent = `${app.name}: ${app.what}. Out of ${app.of}.`;
+    $('about').textContent = app.speed ? `${app.name}: ${app.what}.` : `${app.name}: ${app.what}. Out of ${app.of}.`;
     $('apps-nav').hidden = data.apps.length < 2;
     $('apps-nav').replaceChildren(...data.apps.map(a => {
       const link = el('a', { href: `#${a.id}`, textContent: a.name });
@@ -79,10 +79,13 @@
       return el('tr', { className: `l${level}${p.me ? ' me' : ''}` },
         el('td', { textContent: String(place) }),
         el('th', { scope: 'row' }, ...(level === 5 ? [dragon()] : []), whoIs(p, level)),
-        el('td', {}, el('span', { textContent: `${percent(done(p) / app.of)} ` }), el('small', { className: 'soft', textContent: `${done(p)} of ${app.of}` }), el('div', { className: 'meter' }, fill)));
+        app.speed
+          // No total: the number itself, and a bar against whoever is first.
+          ? el('td', {}, el('span', { textContent: `${done(p)} ` }), el('small', { className: 'soft', textContent: `${app.unit}${p.average?.[app.id] != null ? `; last five ${p.average[app.id]} on average` : ''}` }), el('div', { className: 'meter' }, fill))
+          : el('td', {}, el('span', { textContent: `${percent(done(p) / app.of)} ` }), el('small', { className: 'soft', textContent: `${done(p)} of ${app.of}` }), el('div', { className: 'meter' }, fill)));
     }));
     $('board').hidden = $('next').hidden = false;
-    window.Chaos.start({ of: app.of, dragon, people: people.map(p => {
+    window.Chaos.start({ of: app.of, unit: app.unit || 'kana', speed: !!app.speed, dragon, people: people.map(p => {
       const face = window.Face.sanitize(p.face || { name: p.username });
       return { name: face.name || p.username, score: done(p), me: p.me, picture: picture(window.Face.draw(face)) };
     }) });

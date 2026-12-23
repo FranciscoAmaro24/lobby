@@ -3,7 +3,7 @@ import * as auth from './auth.js';
 import { KEYS } from './apps.js';
 import { HEADERS, Problem, reply } from './http.js';
 import { images } from './images.js';
-import { larp, scoreOf } from './larp.js';
+import { extraOf, larp, scoreOf } from './larp.js';
 import { photos } from './photos.js';
 import { speech } from './speech.js';
 import { talk } from './talk.js';
@@ -71,10 +71,10 @@ async function progress(request, db, user, key) {
   if (!value || typeof value !== 'object' || Array.isArray(value) || !Number.isSafeInteger(base) || base < 0) throw new Problem(400, 'bad request');
   const text = JSON.stringify(value);
   if (size(text) > MAX_VALUE) throw new Problem(413, 'too large');
-  const score = scoreOf(key, value);
+  const score = scoreOf(key, value), extra = extraOf(key, value);
   const { meta } = base === 0
-    ? await db.prepare('INSERT INTO progress (user_id, key, value, version, updated, score) VALUES (?, ?, ?, 1, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, key, text, Date.now(), score).run()
-    : await db.prepare('UPDATE progress SET value = ?, version = version + 1, updated = ?, score = ? WHERE user_id = ? AND key = ? AND version = ?').bind(text, Date.now(), score, user.id, key, base).run();
+    ? await db.prepare('INSERT INTO progress (user_id, key, value, version, updated, score, extra) VALUES (?, ?, ?, 1, ?, ?, ?) ON CONFLICT DO NOTHING').bind(user.id, key, text, Date.now(), score, extra).run()
+    : await db.prepare('UPDATE progress SET value = ?, version = version + 1, updated = ?, score = ?, extra = ? WHERE user_id = ? AND key = ? AND version = ?').bind(text, Date.now(), score, extra, user.id, key, base).run();
   return meta.changes ? reply({ version: base + 1, ...(score === null || score === undefined ? {} : { score }) }) : reply(await read(), 409);
 }
 

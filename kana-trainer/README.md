@@ -18,7 +18,9 @@ shown from the start (and marked among the four), and it does not count in the m
 Choose the topics, hiragana, katakana (anything with katakana in it) or both, which kinds, and 5, 10 or 20 at a time. Each
 session keeps its kana a minute (leaving out those whose romaji was shown), the share of letters right first time, and which
 ones you have finished, in `reading` inside `kana-trainer.v1`, with a chart. It never touches the per-kana progress, so it does
-not move the larp meter. Japanese only.
+not move the larp meter. Sessions of 10 or more read with 90% or more of letters right first time (and under 400 kana a minute)
+count on the larp page's separate Kana speed board: the fastest ranks you, and the average of your last five is shown beside it
+(`speed` in `phrases.js`). Japanese only.
 
 To add a word, phrase or sentence, add a line to `phrases.js` under its topic; to add a topic, add a `# id Name` line and its
 items, and the page lists it by itself.

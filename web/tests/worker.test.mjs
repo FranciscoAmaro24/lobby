@@ -190,21 +190,34 @@ test('the larp meter ranks by the apps\' own rules', async () => {
   const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob'), id = (await a('GET', '/api/me')).data.id;
   const board = async call => Object.fromEntries((await call('GET', '/api/larp')).data.people.map(p => [p.username, p]));
   const put = (key, value, base = 0) => a('PUT', `/api/progress/${key}`, { value, base, user: id });
-  assert.deepEqual((await board(b)).amy.done, { 'kana-trainer': 0, 'kanji-trainer': 0 });
+  assert.deepEqual((await board(b)).amy.done, { 'kana-trainer': 0, 'kanji-trainer': 0, 'kana-speed': 0 });
   await put('math-trainer.tables.v1', { facts: { '1×1': [900] } });
   // Known twice over in one script counts once; a recent miss or too few answers does not count.
   await put('kana-trainer.v1', { facts: { 'read:h:あ': [900, 900, 900], 'recall:h:あ': [900, 900, 900], 'read:k:あ': [900, 900, 900], 'read:h:い': [900, 900, 900, -1], 'read:h:う': [900], 'read:h:nope': [1, 1, 1], 'read:h:え': 'bad', 'read:h:お': [null, 1, 1, 1] } });
   const { amy, bob } = await board(b);
-  assert.deepEqual(amy.done, { 'kana-trainer': 2, 'kanji-trainer': 0 }); assert.deepEqual([amy.me, bob.me, bob.done['kana-trainer']], [false, true, 0]);
-  assert.deepEqual(Object.keys(amy), ['username', 'face', 'me', 'done']);
+  assert.deepEqual(amy.done, { 'kana-trainer': 2, 'kanji-trainer': 0, 'kana-speed': 0 }); assert.deepEqual([amy.me, bob.me, bob.done['kana-trainer']], [false, true, 0]);
+  assert.deepEqual(Object.keys(amy), ['username', 'face', 'me', 'done', 'average']);
   // Progress saved before scores existed is counted when the board is read.
   await env.DB.prepare('UPDATE progress SET score = NULL').bind().run();
   assert.equal((await board(b)).amy.done['kana-trainer'], 2);
   // Kanji has its own board: a kanji known in two modes counts once, and typing gets four seconds where choosing gets three.
   await put('kanji-trainer.v1', { facts: { 'meaning:山': [3900, 3900, 3900], 'recall:山': [900, 900, 900], 'recall:川': [3900, 3900, 3900], 'reading:一': [900, 900, -1], 'meaning:nope': [1, 1, 1] } });
-  assert.deepEqual((await board(b)).amy.done, { 'kana-trainer': 2, 'kanji-trainer': 1 });
+  assert.deepEqual((await board(b)).amy.done, { 'kana-trainer': 2, 'kanji-trainer': 1, 'kana-speed': 0 });
   const kanji = (await b('GET', '/api/larp')).data.apps.find(x => x.id === 'kanji-trainer');
   assert.deepEqual([kanji.name, kanji.of], ['Kanji', 247]);
+  // Kana speed, from the Words tab's sessions in the same store, beside the kana known.
+  const version = async key => (await a('GET', `/api/progress/${key}`)).data.version;
+  const runs = [{ at: 1, kpm: 150, n: 10, accuracy: 0.95 }, { at: 2, kpm: 210, n: 10, accuracy: 0.92 }, { at: 3, kpm: 380, n: 5, accuracy: 1 }, { at: 4, kpm: 999, n: 20, accuracy: 1 }];
+  const saved = (await a('GET', '/api/progress/kana-trainer.v1')).data.value;
+  await put('kana-trainer.v1', { ...saved, reading: { runs } }, await version('kana-trainer.v1'));
+  let both = await (await b('GET', '/api/larp')).data, amy2 = both.people.find(p => p.username === 'amy');
+  assert.deepEqual([amy2.done['kana-trainer'], amy2.done['kana-speed'], amy2.average['kana-speed']], [2, 210, 180]);
+  const speed = both.apps.find(x => x.id === 'kana-speed');
+  assert.deepEqual([speed.name, speed.unit, speed.of, speed.speed], ['Kana speed', 'kana a minute', 210, true], 'the bar is against the fastest');
+  assert.equal(both.people.find(p => p.username === 'bob').average['kana-speed'], null);
+  // Sessions saved before the board existed count when it is next read.
+  await env.DB.prepare('UPDATE progress SET extra = NULL').bind().run();
+  assert.equal((await board(b)).amy.done['kana-speed'], 210);
   for (const bad of [{ facts: null }, { facts: [] }, { facts: 'x' }, {}]) assert.equal((await put('kana-trainer.v1', bad, (await a('GET', '/api/progress/kana-trainer.v1')).data.version)).status, 200);
   assert.equal((await client(env)('GET', '/api/larp')).status, 401);
 });
