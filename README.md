@@ -7,6 +7,7 @@ A Mac launcher for my side projects, and the small apps written for it.
 | `lobby/` | The launcher, a SwiftUI app. Shows each app inside one window or in its own |
 | `math-trainer/` | Timed mental arithmetic for trading interviews, and times tables |
 | `kana-trainer/` | Hiragana and katakana: read, recall and listen |
+| `kanji-trainer/` | The kanji of JLPT N5 and N4: meaning, reading, recall and listen |
 | `notebook/` | Notes, saved as Markdown files |
 | `faces/` | Avatar maker for the lobby's users |
 | `web/` | The website, kiko-lobby.dev: these apps with accounts, on Cloudflare |

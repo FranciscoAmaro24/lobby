@@ -21,3 +21,10 @@ test('each spoken word keeps its latest result', () => {
   assert.deepEqual(r.words, { x: { last: 5 }, y: { last: 2 }, z: { last: 3 } });
   assert.deepEqual(merge('kana-trainer.v1', { words: { x: { last: 5 } } }, {}).words, { x: { last: 5 } });
 });
+
+test('Kanji joins as Kana does: each kanji keeps the copy practised last', () => {
+  const r = merge('kanji-trainer.v1', { facts: { 'meaning:山': [1] }, stats: { 'meaning:山': { last: 5 } }, history: [{ at: 1 }] },
+    { facts: { 'meaning:山': [2], 'recall:川': [2] }, stats: { 'meaning:山': { last: 9 }, 'recall:川': { last: 1 } }, history: [{ at: 2 }] });
+  assert.deepEqual(r.facts, { 'meaning:山': [2], 'recall:川': [2] });
+  assert.deepEqual(r.history.map(h => h.at), [1, 2]);
+});

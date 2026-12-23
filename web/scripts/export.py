@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-KEYS = {"math-trainer.v1", "math-trainer.tables.v1", "kana-trainer.v1"}
+KEYS = {"math-trainer.v1", "math-trainer.tables.v1", "kana-trainer.v1", "kanji-trainer.v1"}
 WEBKIT = Path.home() / "Library/WebKit/local.lobby/WebsiteData"
 
 
