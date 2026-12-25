@@ -19,6 +19,8 @@ export async function serve(port) {
       return res.end();
     }
     requests.push(`${req.method} ${url.pathname}`);
+    // As migration 0014 does on the real site, where fra already exists when it runs.
+    await env.DB.prepare("UPDATE users SET keeper = 1 WHERE username = 'fra' AND hash <> '' AND keeper = 0").run();
     const chunks = [];
     for await (const c of req) chunks.push(c);
     const headers = new Headers(Object.entries(req.headers));

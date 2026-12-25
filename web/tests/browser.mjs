@@ -483,6 +483,20 @@ try {
   await q.run(`location.hash = 'group'`); await q.until(`document.querySelector('#board button')?.textContent === 'infinite sake'`);
   step('bingo: the group checks one board, and your own is separate');
 
+  // /more/: three taps on your name open it, for those its keeper lets in.
+  await env.DB.prepare("UPDATE users SET keeper = 1, owner = 1 WHERE username = 'bob'").run();
+  const taps = `for (let i = 0; i < 3; i++) document.getElementById('name').click()`, extra = `!!document.querySelector('script[src="/more/home.js"]')`;
+  await q.go('/', `document.getElementById('username').textContent`); assert.equal(await q.run(extra), false); await q.run(taps); await q.run(`new Promise(r => setTimeout(r, 300))`); assert.equal(await q.run('location.pathname'), '/');
+  await p.go('/', `document.querySelector('#people [data-extra]')`);
+  await p.run(`document.getElementById('others').open = true; [...document.querySelectorAll('#people li')].find(l => l.textContent.startsWith('amy')).querySelector('[data-extra]').click()`); await p.until(`/amy[^]*Remove extra/.test(document.getElementById('people').textContent)`); await p.shot('more-people', 1200, 1200);
+  await q.go('/', extra); await q.until(`location.pathname === '/more/' || (() => { ${taps}; return false; })()`); await q.until(`!document.getElementById('edit').hidden`);
+  const since = hours => q.run(`fetch('/api/more', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Since we landed', start: Date.now() - ${hours} * 3600000 - 60000 }) }).then(() => 1)`), drunk = `document.querySelector('#person svg').getAttribute('aria-label')`;
+  await since(77.5); await q.go('/more/', `document.querySelectorAll('#beers img').length === 77`); assert.equal(await q.run(`document.getElementById('time').textContent`), '3 days and 5 hours'); assert.match(await q.run(drunk), /passed out/); await q.shot('more', 1200, 900);
+  await q.run(`document.querySelector('[data-mode=day]').click()`); await q.until(`document.querySelectorAll('#beers img').length === 4`); assert.match(await q.run(drunk), /cheerful/); await q.shot('more-day', 1200, 900); await q.shot('more-phone', 375, 800);
+  await q.run(`document.getElementById('edit').click(); document.getElementById('new-title').value = 'New'; document.getElementById('now').click(); document.getElementById('editor-form').requestSubmit()`); await q.until(`document.getElementById('title').textContent === 'New' && document.getElementById('time').textContent === '0 days and 0 hours'`); assert.match(await q.run(drunk), /sober/);
+  await env.DB.prepare('DELETE FROM more_people').run(); await env.DB.prepare("UPDATE users SET keeper = 0, owner = 0 WHERE username = 'bob'").run();
+  step('/more/: only for people let in, and it counts in beers');
+
   // Requests are limited, so a second visit asks only for the page and its data, and practice does not send every answer.
   const r = await device(); await r.go('/dev/sign-in?user=bob'); await r.go('/notebook/', `document.querySelectorAll('#list button').length`); await r.go('/');
   requests.length = 0; await r.go('/notebook/', `document.querySelectorAll('#list button').length`);

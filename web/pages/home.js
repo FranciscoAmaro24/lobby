@@ -29,6 +29,7 @@
     $('face-link').hidden = !face;
     $('welcome').hidden = Boolean(face);
     if (face) $('face').src = picture(me.face);
+    if (me.extra && !document.querySelector(`script[src="${me.extra}"]`)) document.body.append(Object.assign(document.createElement('script'), { src: me.extra }));
     if (me.owner) await loadPeople();
   }
   load().catch(e => tell('status', `Your account could not be reached (${e.message}). Reload to try again.`, true));
@@ -43,6 +44,7 @@
     if (r.status !== 200) throw new Error(r.data.error || `error ${r.status}`);
     $('people').replaceChildren(...r.data.people.map(p => {
       const li = document.createElement('li'), img = document.createElement('img'), name = document.createElement('span'), b = document.createElement('button');
+      li.dataset.id = p.id;
       img.alt = ''; img.width = img.height = 96; img.src = picture(p.face || { name: p.username });
       name.textContent = p.username;
       b.type = 'button'; b.className = 'link'; b.textContent = 'Reset link'; b.setAttribute('aria-label', `Make a password reset link for ${p.username}`);
