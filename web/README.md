@@ -1,6 +1,6 @@
 # The lobby on the web
 
-https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Kanji, Notebook, Faces, Photos, Bingo and Drinks, with an account for each person.
+https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Kanji, Notebook, Faces, Watashiwa, Dead Cert, Photos, Bingo and Drinks, with an account for each person.
 It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`, a private R2 bucket for
 photos, `kiko-lobby-photos`, and a Durable Object (`src/room.js`) that knows who has the notebook open. The apps are taken from the
 folders beside this one when the site is built, so a change to an app reaches the site at the next deploy.
