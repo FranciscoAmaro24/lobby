@@ -335,6 +335,37 @@ test('the bingo: everyone checks the group\'s, owners change it, and each person
   assert.deepEqual([(await get(b)).boxes[3]].map(x => [x.checked, x.by]), [[true, null]]);
 });
 
+test('/more/: for those let in; for anyone else it is like any address that does not exist', async () => {
+  const env = environment(), fra = await member(env, 'fra', { owner: 1 }), boss = await member(env, 'boss', { owner: 1 }), a = await member(env, 'amy'), open = client(env);
+  await open('POST', '/api/join', { username: 'open', code: await invite(env) });
+  await env.DB.prepare("UPDATE users SET keeper = 1 WHERE username IN ('fra', 'open')").run();
+  const idOf = async c => (await c('GET', '/api/me')).data.id, amy = await idOf(a), same = r => [r.status, r.text, JSON.stringify([...r.headers])];
+  const files = ['/more/', '/more', '/more/index.html', '/more/more.js', '/more/home.js', '/more/person.js', '/more/more.css', '/MORE/', '/%6dore/', '/%256dore/', '//more/', '/more%2Findex.html', '/more/more.js?v=1'];
+  const hidden = async c => {
+    for (const p of files) assert.deepEqual(same(await c('GET', p)), same(await c('GET', '/made-up/')), p);
+    for (const [m, p, d] of [['GET', ''], ['PUT', '', { title: 'x', start: 1 }], ['DELETE', ''], ['GET', '/people'], ['PUT', `/${amy}`, { allowed: true }]]) assert.deepEqual(same(await c(m, `/api/more${p}`, d)), same(await c(m, '/api/made-up', d)), m + p);
+    assert.ok(!('extra' in (await c('GET', '/api/me')).data));
+  };
+  // Not even another owner, or a keeper anyone can sign in as.
+  for (const c of [a, boss, open]) await hidden(c);
+  const out = await client(env)('GET', '/more/'); assert.equal(out.status, 302);
+  for (const p of ['/', '/home.js', '/index.html']) assert.ok(!(await a('GET', p)).text.includes('/more/'), p);
+  // The keeper lets people in, and out again at once.
+  assert.equal((await fra('GET', '/more/')).status, 200); assert.equal((await fra('GET', '/more/more.js?v=1')).headers.get('Cache-Control'), 'no-store');
+  assert.equal((await fra('PUT', `/api/more/${await idOf(open)}`, { allowed: true })).status, 400);
+  assert.equal((await fra('PUT', `/api/more/${amy}`, { allowed: 1 })).status, 400); assert.equal((await fra('PUT', '/api/more/nobody', { allowed: true })).status, 404);
+  assert.equal((await fra('PUT', `/api/more/${amy}`, { allowed: true })).status, 200);
+  assert.deepEqual((await fra('GET', '/api/more/people')).data.people.filter(p => p.allowed), [{ id: amy, password: true, allowed: true }]);
+  assert.equal((await a('GET', '/more/')).status, 200); assert.equal((await a('GET', '/api/me')).data.extra, '/more/home.js');
+  // With access, but not the keeper: the counter, and not who else has it.
+  assert.deepEqual((await a('GET', '/api/more/people')).data, { people: null }); assert.equal((await a('PUT', `/api/more/${await idOf(boss)}`, { allowed: true })).status, 404);
+  assert.deepEqual((await a('GET', '/api/more')).data, { title: '', start: null });
+  assert.equal((await a('PUT', '/api/more', { title: ' Since Tokyo ', start: 1_700_000_000_000 })).status, 200);
+  assert.deepEqual((await fra('GET', '/api/more')).data, { title: 'Since Tokyo', start: 1_700_000_000_000 });
+  for (const bad of [{}, { title: 'x' }, { title: 'x', start: null }, { title: 'x', start: '1' }, { title: 'x', start: -1 }, { title: 'x', start: 1.5 }, { title: 'x', start: 5e12 }, { title: 'x'.repeat(61), start: 1 }, { title: 5, start: 1 }]) assert.equal((await a('PUT', '/api/more', bad)).status, 400, JSON.stringify(bad));
+  await fra('PUT', `/api/more/${amy}`, { allowed: false }); await hidden(a);
+});
+
 test('only files with a version in their address are kept by the browser', async () => {
   const env = environment(), a = await member(env, 'amy'), cache = async p => (await a('GET', p)).headers.get('Cache-Control');
   const page = (await a('GET', '/notebook/')).text, [src] = /\/lobby\.js\?v=[0-9a-f]{12}/.exec(page);

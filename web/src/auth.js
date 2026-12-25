@@ -71,7 +71,7 @@ const token = request => new RegExp(`(?:^|;\\s*)${COOKIE}=([0-9a-f]{64})(?:;|$)`
 export async function currentUser(request, db) {
   const t = token(request);
   if (!t) return null;
-  return db.prepare("SELECT u.id, u.username, u.owner, u.hash <> '' AS password FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?").bind(await digest(t), Date.now()).first();
+  return db.prepare("SELECT u.id, u.username, u.owner, u.hash <> '' AS password, u.keeper, u.hash <> '' AND (u.keeper OR EXISTS (SELECT 1 FROM more_people m WHERE m.user_id = u.id)) AS more FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ? AND s.expires > ?").bind(await digest(t), Date.now()).first();
 }
 async function begin(db, userId, data = {}) {
   const t = random(), now = Date.now();

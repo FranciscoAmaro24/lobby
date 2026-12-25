@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lobby</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/more/more.css">
+</head>
+<body>
+<main>
+  <p class="soft"><a href="/">Lobby</a></p>
+  <div id="top"><h1 id="title"></h1><button type="button" id="edit" hidden>Edit</button></div>
+  <p id="since" class="soft"></p>
+  <p id="problem" class="error" role="alert"></p>
+  <div id="counter" hidden>
+    <div id="person"></div>
+    <div id="drinks">
+      <p id="time"></p>
+      <p id="total" class="soft"></p>
+      <div id="modes" role="group" aria-label="One beer for each">
+        <button type="button" data-mode="hour">Beer per hour</button><button type="button" data-mode="day">Beer per day</button>
+      </div>
+    </div>
+    <div id="beers" role="img"></div>
+    <p id="rest" class="soft"></p>
+  </div>
+</main>
+<dialog id="editor" aria-label="Edit the counter">
+  <form id="editor-form">
+    <label>Title <input id="new-title" maxlength="60" autocomplete="off"></label>
+    <label>Count from <input id="new-start" type="datetime-local" min="1970-01-02T00:00" max="2099-12-31T00:00" required></label>
+    <div id="controls"><button class="primary">Save</button><button type="button" id="now">Now</button><button type="button" id="cancel">Cancel</button></div>
+  </form>
+</dialog>
+<script src="/more/person.js"></script>
+<script src="/more/more.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+#top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+#top h1 { min-width: 0; overflow-wrap: anywhere; }
+#problem:empty, #rest:empty, #since:empty { display: none; }
+#counter { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px 28px; align-items: center; margin-top: 20px; }
+#person svg { display: block; width: 100%; }
+#time { font-size: 26px; line-height: 1.25; margin: 0; }
+#total { margin: 4px 0 18px; }
+#modes { display: flex; }
+#modes button + button { border-left: 0; }
+#modes [aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+#beers, #rest { grid-column: 1 / -1; }
+#beers { display: flex; flex-wrap: wrap; gap: 6px; --beer: 72px; }
+#beers.many { --beer: 48px; gap: 4px; }
+#beers.lots { --beer: 32px; gap: 2px; }
+#beers img { display: block; width: var(--beer); height: var(--beer); }
+#editor { width: min(420px, calc(100vw - 32px)); border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 20px; }
+#editor::backdrop { background: rgb(0 0 0 / .5); }
+#editor form { margin: 0; max-width: none; }
+#controls { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 560px) {
+  #counter { grid-template-columns: minmax(0, 1fr); }
+  #person { max-width: 260px; width: 100%; margin: 0 auto; }
+  #beers { --beer: 56px; } #beers.many { --beer: 40px; } #beers.lots { --beer: 28px; }
+}
