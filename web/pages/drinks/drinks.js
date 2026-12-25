@@ -44,7 +44,8 @@
   }
   function leaders() {
     const sum = (had, worth) => data.kinds.reduce((n, k) => n + (had[k.id] || 0) * worth(k), 0);
-    const ranked = data.people.map(p => ({ ...p, had: p[period], score: Math.round(sum(p[period], k => k.points) * 100) / 100, drinks: sum(p[period], () => 1), now: sum(p.tonight, () => 1) }))
+    const ranked = data.people.map(p => ({ ...p, had: p[period], score: Math.round(sum(p[period], k => k.points) * 100) / 100, drinks: sum(p[period], () => 1), now: Math.round(sum(p.tonight, k => k.points) * 100) / 100 })) // tonight's points: how drunk the face looks
+     
       .filter(p => p.drinks).sort((a, b) => b.score - a.score || a.username.localeCompare(b.username));
     $('nobody').hidden = ranked.length > 0;
     $('leaders').hidden = !ranked.length;

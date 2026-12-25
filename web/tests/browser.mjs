@@ -503,7 +503,9 @@ try {
   await pour(p, 'One more: Beer', 5); await pour(p, 'One more: Shot', 3); await pour(p, 'One fewer: Shot'); await counted(p, '{"beer":5,"shot":2}');
   await q.go('/drinks/', `document.querySelectorAll('#leaders li').length === 1`); await q.run(`document.getElementById('edit').click(); document.querySelector('#mine .new button').click(); document.getElementById('kind-name').value = 'Lemon sour'; document.getElementById('kind-points').value = '2.5'; document.querySelector('[data-icon=lemonsour]').click()`); await q.shot('drinks-new', 1200, 900);
   await q.run(`document.getElementById('editor-form').requestSubmit(); document.getElementById('edit').click()`); await q.until(`document.querySelector('[aria-label="One more: Lemon sour"]')`); await pour(q, 'One more: Lemon sour', 3);
-  await q.until(`${ranking} === 'amy 7.5,bob 7'`); await q.go('/', `document.querySelector('a[href="/drinks/"]')`); await q.go('/drinks/#all', `${ranking} === 'amy 7.5,bob 7'`); await q.shot('drinks', 1200, 1100); await q.shot('drinks-phone', 375, 1000);
+  await q.until(`${ranking} === 'amy 7.5,bob 7'`); await q.go('/', `document.querySelector('a[href="/drinks/"]')`); await q.go('/drinks/#all', `${ranking} === 'amy 7.5,bob 7'`); 
+  // By points, not by drinks: three drinks of 2.5 points look like 7.5.
+  assert.deepEqual(await q.run(`[...document.querySelectorAll('#leaders .man svg')].map(s => s.getAttribute('aria-label'))`), ['drunk', 'drunk']); await q.shot('drinks', 1200, 1100); await q.shot('drinks-phone', 375, 1000);
   step('drinks: everyone counts their own, and the leaderboard adds the points');
 
   // Requests are limited, so a second visit asks only for the page and its data, and practice does not send every answer.
