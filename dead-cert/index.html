@@ -14,6 +14,7 @@
     <button type="button" data-go="races">Races</button>
     <button type="button" data-go="cemetery">Cemetery</button>
     <button type="button" id="sound"></button>
+    <button type="button" id="together"></button>
   </nav>
   <p id="purse" title="Pretend money: carrots cannot be bought or cashed in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 7h8l-4 16z" fill="#ee7a1d"/><path d="M12 7 8 1M12 7V1M12 7l4-6" stroke="#3f8a3a" stroke-width="2.4" fill="none"/></svg><b id="carrots"></b> carrots</p>
 </header>
@@ -24,6 +25,8 @@
     <p id="banner" hidden></p>
     <div id="service" hidden><p class="small">In memory of</p><p class="who"></p><p class="line" role="status"></p></div>
   </div>
+
+  <section id="table" hidden><p id="table-says" role="status">Finding the others</p><ul id="players"></ul></section>
 
   <section id="card">
     <div class="title"><h2 id="race-name"></h2><p id="going"></p></div>
@@ -57,6 +60,8 @@
 <script src="horses.js"></script>
 <script src="race.js"></script>
 <script src="season.js"></script>
+<script src="clock.js"></script>
+<script src="together.js"></script>
 <script src="words.js"></script>
 <script src="sound.js"></script>
 <script src="draw.js"></script>

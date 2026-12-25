@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { digest } from '../src/auth.js';
 import { Room } from '../src/room.js';
 import { Play } from '../src/play.js';
+import { Track } from '../src/track.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -62,8 +63,12 @@ globalThis.Response = class extends Response {
   constructor(body, init) { if (init?.status === 101) { super(null); this.webSocket = init.webSocket; } else super(body, init); }
 };
 function rooms(Kind = Room, env = {}) {
-  const open = new Set(), room = new Kind({ acceptWebSocket: s => { open.add(s); s.owner = api; }, getWebSockets: () => [...open] }, env);
-  const api = { getByName: () => ({ fetch: async r => room.fetch(r) }), say: (client, text) => room.webSocketMessage(client.server, text), leave: client => { open.delete(client.server); room.webSocketClose(client.server); } };
+  const open = new Set(), kept = new Map(); let alarm = null, begun = Promise.resolve();
+  // An object's own storage, and its one alarm.
+  const storage = { get: async k => structuredClone(kept.get(k)), put: async (k, v) => { kept.set(k, structuredClone(v)); }, deleteAlarm: async () => { clearTimeout(alarm); },
+    setAlarm: async at => { clearTimeout(alarm); alarm = setTimeout(() => room.alarm(), Math.max(0, at - Date.now())); alarm.unref(); } };
+  const room = new Kind({ acceptWebSocket: s => { open.add(s); s.owner = api; }, getWebSockets: () => [...open], storage, blockConcurrencyWhile: f => { begun = f(); } }, env);
+  const api = { getByName: () => ({ fetch: async r => { await begun; return room.fetch(r); } }), alarm: () => room.alarm(), say: (client, text) => room.webSocketMessage(client.server, text), leave: client => { open.delete(client.server); room.webSocketClose(client.server); } };
   return api;
 }
 /** Hears whatever the test puts in `says`, and keeps what it was given. */
@@ -72,7 +77,7 @@ const listener = () => ({ says: '', asked: [], replies: [], async run(model, inp
   if (input.messages) { const r = this.replies.shift(); if (r instanceof Error) throw r; return { response: r }; }
   if (this.says instanceof Error) throw this.says; return { text: this.says };
 } });
-export const environment = () => { const env = { AI: listener(), DB: database(), ASSETS: assets, PHOTOS: bucket(), ROOM: rooms() }; env.PLAY = rooms(Play, env); return env; };
+export const environment = () => { const env = { AI: listener(), DB: database(), ASSETS: assets, PHOTOS: bucket(), ROOM: rooms() }; env.PLAY = rooms(Play, env); env.TRACK = rooms(Track, env); return env; };
 /** Puts an invite in the database and returns its code. */
 export async function invite(env, { owner = 0, uses = 1, expires = Date.now() + 60_000 } = {}) {
   const code = randomBytes(32).toString('hex');

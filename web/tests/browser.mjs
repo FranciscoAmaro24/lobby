@@ -6,8 +6,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
+import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa | ads]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa | races | ads]: without the last word, everything.
 // rest is everything but the phone part; watashiwa is only Watashiwa's steps, which rest also runs.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -528,7 +529,7 @@ try {
 
 
   }
-  if (part !== 'phone' && part !== 'ads') {
+  if (part === 'all' || part === 'rest' || part === 'watashiwa') {
   await a.go('/dev/sign-in?user=amy');
   // Watashiwa: on the home page, with the 3D library, and in Japanese even when this device chose Turkish for Kana.
   await a.go('/'); assert.equal(await a.run(`!!document.querySelector('#apps a[href="/watashiwa/"]')`), true);
@@ -1030,6 +1031,38 @@ try {
     step('the ad: 30 seconds before the first app of the day, not skipped, and out of the way if it fails');
   }
   // Every page on a phone: nothing runs off the side, and everything to tap is large enough.
+  if (part === 'all' || part === 'races') {
+    // Dead Cert together, one on a computer and one on a phone: the same card, the same race, the same end.
+    const p = await device(), q = await device(), D = 'window.DeadCert'; let ahead = 0; Track.now = () => Date.now() + ahead;
+    await q.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
+    for (const [d, name] of [[p, 'ann'], [q, 'ben']]) { await d.on('Emulation.setFocusEmulationEnabled', { enabled: true }); await d.go(`/dev/sign-in?user=${name}`); await d.go('/dead-cert/', `document.querySelector('#runners button:not(:disabled)')`); }
+    const solo = await p.run(`${D}.save.carrots`);
+    for (const d of [p, q]) { await d.run(`window.__old = true; document.getElementById('together').click()`); await d.until(`!window.__old && document.querySelectorAll('#players li').length && document.querySelector('#runners button:not(:disabled)')`, 'the shared card'); }
+    await p.until(`document.querySelectorAll('#players li').length === 2`);
+    const names = `[...document.querySelectorAll('#runners h3')].map(h => h.textContent).join()`; assert.equal(await p.run(names), await q.run(names));
+    await p.run(`document.querySelector('[data-bet="0 win"]').click(); document.querySelector('[data-bet="1 place"]').click()`); await q.run(`document.querySelector('[data-bet="2 win"]').click()`);
+    await q.until(`document.querySelector('#runners').textContent.includes('On it: ann (Win)')`); await p.until(`document.querySelector('#runners').textContent.includes('On it: ben (Win)')`);
+    const picture = async (d, name) => { if (shots) writeFileSync(join(shots, `${name}.png`), Buffer.from((await d.on('Page.captureScreenshot')).data, 'base64')); };
+    await p.run(`document.getElementById('start').click()`); await q.until(`/Starts in \\d+ seconds, or when you are ready/.test(document.getElementById('table-says').textContent)`);
+    await q.run(`document.getElementById('table').scrollIntoView()`); await picture(p, 'races-card'); await picture(q, 'races-card-phone');
+    await q.run(`document.getElementById('start').click()`); await p.until(`${D}.steps > 40`); await q.until(`${D}.steps > 40`);
+    const [m, n] = await Promise.all([p.run(`${D}.steps`), q.run(`${D}.steps`)]); assert.ok(Math.abs(m - n) < 12, `${m} and ${n} steps`);
+    assert.equal(await p.run(`${D}.save.carrots`), 900); assert.equal(await p.run(`document.getElementById('carrots').textContent`), '900');
+    await p.run(`document.getElementById('cheer').click()`); await q.until(`${D}.house.cheers.length === 1`); await q.until(`/ann cheers for/.test(document.getElementById('log').textContent)`);
+    assert.match(await p.run(`document.getElementById('cheer').textContent`), /2 left$/); await picture(p, 'races-run'); await picture(q, 'races-run-phone');
+    // Coming back in the middle finds the race where the others are.
+    await q.go('/dead-cert/?again#together', `${D}?.steps > 60`); assert.ok(Math.abs(await p.run(`${D}.house.elapsed()`) - await q.run(`${D}.house.elapsed()`)) < 1);
+    const where = `(d => [d.steps, d.mode])(${D})`, [x, y] = await Promise.all([p.run(where), q.run(where)]); assert.ok(Math.abs(x[0] - y[0]) < 15, `${x} and ${y}`);
+    ahead += 200_000; await env.TRACK.alarm();
+    for (const d of [p, q]) await d.until(`${D}.mode === 'result' && !document.getElementById('result').hidden`, 'the results');
+    const end = `JSON.stringify([${D}.race.order, document.querySelector('#result h2').textContent, [...document.querySelectorAll('#result .columns > :last-child li')].map(l => l.textContent)])`;
+    assert.equal(await p.run(end), await q.run(end)); assert.match(await p.run(end), /ann/); await picture(p, 'races-result'); await picture(q, 'races-result-phone');
+    await p.run(`document.querySelector('#result .primary').click()`); await p.until(`document.getElementById('race-name').textContent === 'Race 2' && document.querySelector('#runners button:not(:disabled)')`);
+    // Your own races, and their carrots, are as you left them.
+    await p.run(`window.__old = true; document.getElementById('together').click()`); await p.until(`!window.__old && document.querySelector('#runners button:not(:disabled)')`); assert.equal(await p.run(`${D}.save.carrots`), solo); assert.equal(await p.run(`document.getElementById('race-name').textContent`), 'Race 1');
+    await q.until(`document.querySelectorAll('#players li').length === 1`); Track.now = () => Date.now();
+    step('Dead Cert together: one card, one race and one result on two screens, with cheers, and back in the middle');
+  }
   if (part === 'all' || part === 'phone') {
     const q = await device(), wait = ms => new Promise(r => setTimeout(r, ms));
     await q.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true }); await q.on('Emulation.setTouchEmulationEnabled', { enabled: true });
@@ -1061,6 +1094,8 @@ try {
     await q.run(`document.querySelector('#grammar [data-lesson=desu-masu]').click()`); await look('kana-grammar');
     await q.go('/math-trainer/', synced); await look('maths'); await tab('tables', 'maths-tables'); await tapOn('Practise'); await look('maths-tables-run'); await tapOn('End'); await tab('progress', 'maths-progress');
     await tab('setup', 'maths'); await q.run(`document.getElementById('config').requestSubmit()`); await look('maths-run'); await q.run(`document.querySelector('#choices button')?.click()`); await tapOn('End'); await look('maths-end');
+    await q.go('/dead-cert/', `document.querySelector('#runners button:not(:disabled)')`); await look('races');
+    await q.go('/dead-cert/?#together', `document.querySelector('#players li') && document.querySelector('#runners button:not(:disabled)')`); await look('races-together');
     await q.go('/faces/', `document.querySelector('.tiles, .swatches')`); await look('faces'); await q.run(`document.querySelectorAll('#tabs button')[1].click(); scrollTo(0, 400)`); // Hair: a tab long enough to scroll
     await look('faces-down');
     assert.equal(await q.run(`Math.round(document.querySelector('.stage').getBoundingClientRect().top)`), 0);

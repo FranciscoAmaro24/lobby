@@ -14,8 +14,8 @@
   "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "kiko-lobby-photos" }],
   // Listens to words said in Kana. On the free plan it stops at the daily allowance instead of costing money.
   "ai": { "binding": "AI" },
-  // Who is in the notebook right now. The free plan has only the SQLite kind.
-  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "PLAY", "class_name": "Play" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Play"] }],
+  // Who is in the notebook right now, who is walking in Watashiwa, and Dead Cert's shared racecourse. The free plan has only the SQLite kind.
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "PLAY", "class_name": "Play" }, { "name": "TRACK", "class_name": "Track" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Play"] }, { "tag": "v3", "new_sqlite_classes": ["Track"] }],
   "observability": { "enabled": true }
 }

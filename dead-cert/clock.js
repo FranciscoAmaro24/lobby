@@ -1,0 +1,46 @@
+/* What the page and the site have to agree on for a race run together: when each step of it happens, funerals included,
+   whose horse a cheer is for, and what is written down after. No DOM, and no clock of its own. */
+(root => {
+  'use strict';
+  const inNode = typeof module !== 'undefined' && module.exports;
+  const { random, mix, pick, fill } = inNode ? require('./horses.js') : root.Horses, Race = inNode ? require('./race.js') : root.Race;
+
+  /** In seconds: from the bugle to the start, a funeral, and from the end of one to running again. */
+  const GATE = 1.7, FUNERAL = 10.9, AGAIN = 1.1, FADE = 1.12, SOON = 6;
+  const LAST = { piano: 2, ufo: 2.6, meteor: 1.9, lightning: 1.9, hole: 1.8 }, dying = how => LAST[how] || 1.6;
+
+  /** A race for many: how often each person may cheer is counted by the site, not here. */
+  const create = (horses, graves, seed) => Object.assign(Race.create(horses, graves, seed), { cheers: Infinity });
+  /** The whole race ahead of time. stops: [{ step, long }], the funerals. refused: cheers for a horse that was not running. */
+  function plan(horses, graves, seed, cheers = []) {
+    const race = create(horses, graves, seed), deaths = [], stops = [], refused = [];
+    let step = 0;
+    for (; !race.over; step++) {
+      for (const c of cheers) if (c.step === step && !Race.cheer(race, c.i)) refused.push(c);
+      const dead = Race.step(race).filter(e => e.type === 'death');
+      if (dead.length) { deaths.push(...dead); stops.push({ step: step + 1, long: dead.reduce((sum, d) => sum + dying(d.how) * FADE + FUNERAL, AGAIN) }); }
+    }
+    return { order: race.order, deaths, stops, steps: step, refused, seconds: GATE + step * Race.STEP + stops.reduce((sum, s) => sum + s.long, 0) };
+  }
+  /** How many steps have been run after so many seconds. */
+  function stepAt(planned, seconds) {
+    let t = seconds - GATE;
+    for (const s of planned.stops) {
+      if (t < s.step * Race.STEP) break;
+      t = Math.max(s.step * Race.STEP, t - s.long);
+    }
+    return Math.max(0, Math.min(planned.steps, Math.floor(t / Race.STEP + 1e-6)));
+  }
+  /** The horse someone shouts for: the one they have most on to do well, or -1. */
+  function favourite(bets) { const good = bets.filter(b => b.kind !== 'funeral').sort((a, b) => b.stake - a.stake); return good.length ? good[0].i : -1; }
+  /** What the winner explodes into. */
+  const into = (words, seed) => pick(random(mix(seed, 404)), Object.keys(words.into));
+  /** What the stone says: the same words on the track, in the cemetery and in the results. */
+  function epitaph(words, fallen, seed, h, how) {
+    const used = fallen.slice(-8).map(f => f.words), all = words.epitaphs(how), fresh = all.filter(e => !used.includes(fill(e, h))), options = fresh.length ? fresh : all;
+    return fill(options[mix(seed, h.number) % options.length], h);
+  }
+  const api = { GATE, FUNERAL, AGAIN, FADE, SOON, dying, create, plan, stepAt, favourite, into, epitaph };
+  if (inNode) module.exports = api;
+  else root.Clock = api;
+})(typeof window !== 'undefined' ? window : globalThis);
