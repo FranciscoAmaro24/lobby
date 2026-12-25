@@ -12,6 +12,7 @@ import { speech } from './speech.js';
 import { talk } from './talk.js';
 export { Room } from './room.js';
 export { Play } from './play.js';
+export { Track } from './track.js';
 import { look } from './play.js';
 
 const MAX_VALUE = 1_500_000, MAX_FACE = 20_000, MAX_NAME = 30; // D1 holds at most 2 MB in a row
@@ -104,6 +105,12 @@ async function play(request, url, env, user) {
   const player = encodeURIComponent(JSON.stringify({ name: user.username, id: user.id, ...look(row?.value) }));
   return env.PLAY.getByName('watashiwa').fetch(new Request('https://play/join', { headers: { Upgrade: 'websocket', 'X-Player': player } }));
 }
+/** Dead Cert together (track.js). */
+function track(request, url, env, user) {
+  if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new Problem(426, 'this address is for live connections');
+  if (request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
+  return env.TRACK.getByName('dead-cert').fetch(new Request('https://track/join', { headers: { Upgrade: 'websocket', 'X-Player': encodeURIComponent(JSON.stringify({ name: user.username, id: user.id })) } }));
+}
 /** The leaderboard of duels between players: most wins first. */
 async function duels(db) {
   const { results } = await db.prepare(`SELECT u.username, (SELECT count(*) FROM duels WHERE winner_id = u.id) AS wins, (SELECT count(*) FROM duels WHERE loser_id = u.id) AS losses
@@ -173,6 +180,7 @@ async function api(request, url, env, ctx) {
     case 'POST links': return auth.makeLink(db, user, await body(request));
     case 'GET room': return room(request, url, env, user);
     case 'GET play': return play(request, url, env, user);
+    case 'GET track': return track(request, url, env, user);
     case 'GET duels': return duels(db);
     case 'GET larp': return larp(db, user);
     case 'GET people': return auth.people(db, user);
@@ -184,6 +192,7 @@ async function api(request, url, env, ctx) {
     // An open notebook of theirs would otherwise stay connected.
     await env.ROOM.getByName('notebook').fetch(new Request('https://room/leave', { method: 'POST', body: username })).catch(e => console.error(e));
     await env.PLAY.getByName('watashiwa').fetch(new Request('https://play/leave', { method: 'POST', body: username })).catch(e => console.error(e));
+    await env.TRACK.getByName('dead-cert').fetch(new Request('https://track/leave', { method: 'POST', body: username })).catch(e => console.error(e));
     return reply({ deleted: username });
   }
   if (area === 'users') return faces(request, db, user, id);

@@ -2,14 +2,16 @@
    All text goes in through textContent, never innerHTML. */
 (function () {
   'use strict';
-  const { mix, random, pick, fill, QUIRK } = window.Horses, Race = window.Race, Season = window.Season, W = window.Words, Sound = window.Sound;
+  const { pick, fill, QUIRK } = window.Horses, Race = window.Race, Season = window.Season, Clock = window.Clock, W = window.Words, Sound = window.Sound;
   const KEY = 'dead-cert.v1', $ = id => document.getElementById(id), KIND = { win: 'Win', place: 'Top 2', funeral: 'Funeral' };
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   const count = n => n.toLocaleString('en-GB'), carrots = n => `${count(n)} ${n === 1 ? 'carrot' : 'carrots'}`, times = p => `${p.toFixed(2).replace(/0$/, '')}×`;
   const cloth = h => { const s = el('span', { className: 'cloth', textContent: h.number }); s.style.background = h.cloth.back; s.style.color = h.cloth.ink; return s; };
 
-  const save = Season.load(localStorage.getItem(KEY), crypto.getRandomValues(new Uint32Array(1))[0]);
-  const keep = () => { save.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(save)); };
+  let save = Season.load(localStorage.getItem(KEY), crypto.getRandomValues(new Uint32Array(1))[0]);
+  // Together, everyone is at one racecourse, which the site keeps: `save` is then a copy of that, with your carrots there.
+  const alone = save, shared = location.hash === '#together'; let house = null, own = 0;
+  const keep = () => { const save = alone; save.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(save)); };
   const scene = window.Scene.create($('course'));
 
   let now = null;         // the race on the card: { seed, horses, graves, prices, into }
@@ -18,16 +20,18 @@
   let race = null, steps = 0, owed = 0, waiting = [], died = [], view = null, wait = 0, said = 0, shout = 0, talk = 0, books = null;
 
   // ---------- the race card ----------
-  const INTO = Object.keys(W.into), intoOf = seed => pick(random(mix(seed, 404)), INTO);
+  const intoOf = seed => Clock.into(W, seed);
   function show(name) { for (const id of ['card', 'live', 'result']) $(id).hidden = id !== name; }
   function newRace() {
-    now = { ...Season.next(save), prices: null };
+    if (shared) take();
+    now = { ...Season.next(save), prices: shared ? house.card.prices : null };
     now.into = intoOf(now.seed);
-    bets = []; race = null; mode = 'card';
+    bets = shared ? [...(house.me?.bets || [])] : []; race = null; mode = 'card';
     view = { race: null, mine: -1, stops: {}, dim: 0 };
     scene.set(now.horses, now.graves, now.seed % 3);
     $('banner').hidden = $('service').hidden = true;
     show('card'); drawCard(); drawSlip(); drawPurse();
+    if (shared) return drawTable();
     // The prices take half a second of racing in the head, a little at a time.
     const mine = now, maker = Race.bookmaker(now.horses, now.graves, now.seed);
     (function more() {
@@ -49,6 +53,8 @@
       const q = QUIRK.get(h.quirk), picture = el('canvas', { width: 184, height: 160 }), stones = now.graves.filter(g => g.lane === i).length;
       picture.setAttribute('aria-hidden', 'true'); window.Scene.portrait(picture, h);
       const about = el('p', {}, el('b', { textContent: q.label }), `. ${h.parent ? `Child of ${h.parent}, who died here.` : q.text}`);
+      const on = shared ? house.players.flatMap(p => p.bets.filter(b => b.i === i && p.id !== house.you).map(b => `${p.name} (${KIND[b.kind]})`)) : [];
+      if (on.length) about.append(el('span', { className: 'others', textContent: `On it: ${on.join(', ')}` }));
       if (stones) about.append(` ${stones === 1 ? 'A gravestone' : `${stones} gravestones`} in this lane.`);
       const pips = v => { const dd = el('dd'); dd.setAttribute('aria-label', `${v} out of 5`); for (let k = 1; k <= 5; k++) dd.append(el('i', { className: k <= v ? 'on' : '' })); return dd; };
       const prices = el('div', { className: 'prices' }, ...Race.KINDS.map(kind => {
@@ -73,6 +79,7 @@
       else if (n > left()) slipError = left() ? `You have ${carrots(left())} left for this race.` : 'You have no carrots left for this race.';
       else bets.push({ i, kind, stake: n, pays: now.prices[i][kind] });
     }
+    if (shared) house.send({ bets: bets.map(b => ({ i: b.i, kind: b.kind, stake: b.stake })) });
     drawCard(); drawSlip(); drawPurse();
     document.querySelector(`[data-bet="${i} ${kind}"]`)?.focus({ preventScroll: true });
   }
@@ -81,14 +88,15 @@
     $('slip-says').textContent = slipError || (bets.length ? `${bets.length} ${bets.length === 1 ? 'bet' : 'bets'}, ${carrots(slipTotal())}.${grim ? ' The family can see your slip.' : ''}` : broke ? 'You are out of carrots.' : 'No bets yet.');
     $('beg').hidden = !broke; $('beg').textContent = `Look behind the stables for ${Season.GIFT}`;
     $('start').textContent = bets.length ? 'Start the race' : 'Just watch';
-    $('start').disabled = !now.prices;
+    if (shared) $('start').textContent = house.me?.ready ? 'Wait, not ready' : bets.length ? 'Ready' : 'Ready, just watching';
+    $('start').disabled = !now.prices || (shared && house.lost);
   }
   for (const b of document.querySelectorAll('[data-stake]')) b.addEventListener('click', () => { $('stake').value = b.dataset.stake === 'all' ? Math.max(1, left()) : b.dataset.stake; });
-  $('beg').addEventListener('click', () => { if (Season.beg(save)) { keep(); drawPurse(); drawSlip(); Sound.wake(); Sound.play('coins'); } });
+  $('beg').addEventListener('click', () => { if (shared) { house.send({ beg: true }); Sound.wake(); Sound.play('coins'); } else if (Season.beg(save)) { keep(); drawPurse(); drawSlip(); Sound.wake(); Sound.play('coins'); } });
 
   // ---------- the race ----------
   /** The horse you shout for: the one you have most on to do well. */
-  const favourite = () => { const good = bets.filter(b => b.kind !== 'funeral').sort((a, b) => b.stake - a.stake); return good.length ? good[0].i : -1; };
+  const favourite = () => Clock.favourite(bets);
   function log(text, grim) { $('log').prepend(el('li', { textContent: text, className: grim ? 'grim' : '' })); while ($('log').children.length > 7) $('log').lastChild.remove(); said = 0; }
   const tell = (options, i, more, grim) => log(fill(typeof options === 'string' ? options : W.one(options), now.horses[i], more), grim);
   const shoutFrom = (i, options, seconds) => scene.say(i, fill(W.one(options), now.horses[i]).toUpperCase(), seconds);
@@ -97,27 +105,34 @@
   $('start').addEventListener('click', () => {
     if (mode !== 'card' || !now.prices) return;
     Sound.wake();
+    if (shared) return house.send({ ready: !house.me?.ready });
     Season.begin(save, bets); keep();
-    race = Race.create(now.horses, now.graves, now.seed); steps = owed = 0; waiting = []; died = []; shout = 0; talk = 0; books = null;
+    begin(Race.create(now.horses, now.graves, now.seed));
+  });
+  function begin(fresh) {
+    race = fresh; steps = owed = 0; waiting = []; died = []; shout = 0; talk = 0; books = null;
     view = { race, mine: favourite(), stops: {}, dim: 0, frozen: false };
-    mode = 'gate'; wait = 1.7; drawPurse();
+    mode = 'gate'; wait = Clock.GATE; drawPurse();
     $('log').replaceChildren(); show('live'); drawControls();
     $('my-bets').replaceChildren(...bets.map(b => el('li', { textContent: `${carrots(b.stake)} on ${now.horses[b.i].name}: ${KIND[b.kind]} at ${times(b.pays)}` })));
     banner('To the start'); Sound.play('bugle');
     $('stage').scrollIntoView({ block: 'start' });
     if (view.mine >= 0) $('cheer').focus({ preventScroll: true });
-  });
+  }
+  /** How many cheers you have left in this race. */
+  const cheersLeft = () => (shared ? Race.CHEERS - Math.max(asked, house.cheers.filter(c => c.by === house.you).length) : race.cheers);
   function drawControls() {
     const service = mode === 'funeral' || mode === 'death', r = race.runners[view.mine];
-    $('cheer').hidden = service || view.mine < 0; $('flower').hidden = $('rush').hidden = !service;
+    $('cheer').hidden = service || view.mine < 0; $('flower').hidden = !service; $('rush').hidden = !service || shared; // together, nobody hurries a funeral for the others
     $('flower').disabled = $('rush').disabled = mode !== 'funeral' || view.funeral?.rushed;
     if (view.mine < 0) { $('cheer-note').textContent = bets.length ? 'You only bet on funerals, so nobody wants you to cheer.' : 'You have nothing on this race. Enjoy the hats.'; $('cheer-note').hidden = service; return; }
-    const { name } = now.horses[view.mine], can = r.state === 'running' && race.cheers > 0 && !race.over;
-    $('cheer').disabled = !can || mode !== 'race'; $('cheer').replaceChildren(`Cheer for ${name} `, el('small', { textContent: `${race.cheers} left` }));
+    const { name } = now.horses[view.mine], can = r.state === 'running' && cheersLeft() > 0 && !race.over;
+    $('cheer').disabled = !can || mode !== 'race'; $('cheer').replaceChildren(`Cheer for ${name} `, el('small', { textContent: `${cheersLeft()} left` }));
     $('cheer-note').hidden = service;
     $('cheer-note').textContent = r.state === 'dead' ? `${name} can't hear you any more.` : r.state === 'exploded' ? `${name} is everywhere now.` : 'A cheer makes a horse faster, and careless at the next fence.';
   }
   $('cheer').addEventListener('click', () => {
+    if (shared) { if (mode === 'race' && cheersLeft() > 0) { asked = Race.CHEERS - cheersLeft() + 1; house.send({ cheer: true }); drawControls(); } return; }
     if (mode !== 'race' || !Race.cheer(race, view.mine)) return;
     save.pending.cheers.push({ step: steps, i: view.mine }); keep();
     scene.mood(view.mine, { burst: 2.6 }); shoutFrom(view.mine, W.cheer.loud, 2); Sound.play('horn'); drawControls();
@@ -149,7 +164,7 @@
   let hoof = 0;
   function run(dt) {
     owed += dt;
-    while (owed >= Race.STEP && !race.over && !waiting.length) { owed -= Race.STEP; steps++; Race.step(race).forEach(heard); }
+    while (owed >= Race.STEP && !race.over && !waiting.length) { owed -= Race.STEP; if (shared) cheersNow(); steps++; Race.step(race).forEach(heard); }
     if (waiting.length) return startDeath(waiting.shift());
     families(dt);
     if ((hoof -= dt) < 0) { hoof = 0.075 + Math.random() * 0.03; Sound.play('hoof'); }
@@ -158,20 +173,20 @@
     Sound.crowd(race.order.length ? 0.9 : 0.35 + 0.4 * Math.min(1, race.runners.reduce((m, r) => Math.max(m, r.x), 0) / Race.LENGTH));
     drawCheer();
     if (race.over) {
-      books = Season.end(save, now.horses, race.order, died, { into: now.into, epitaph }); keep();
+      if (!shared) { books = Season.end(save, now.horses, race.order, died, { into: now.into, epitaph }); keep(); }
       mode = 'after'; wait = 2.4; drawControls();
     }
   }
   let cheerWas = '';
-  function drawCheer() { const s = `${race.cheers} ${race.runners[view.mine]?.state} ${mode}`; if (s !== cheerWas) { cheerWas = s; drawControls(); } }
+  function drawCheer() { const s = `${cheersLeft()} ${race.runners[view.mine]?.state} ${mode}`; if (s !== cheerWas) { cheerWas = s; drawControls(); } }
   /** The same words on the stone, in the cemetery and in the results. */
-  const epitaph = (h, how) => { const used = save.fallen.slice(-8).map(f => f.words), all = W.epitaphs(how), fresh = all.filter(e => !used.includes(fill(e, h))), options = fresh.length ? fresh : all; return fill(options[mix(now.seed, h.number) % options.length], h); };
+  const epitaph = (h, how) => Clock.epitaph(W, save.fallen, now.seed, h, how);
 
   // ---------- funerals ----------
-  const LAST = { piano: 2, ufo: 2.6, meteor: 1.9, lightning: 1.9, hole: 1.8 }, HEARD = { piano: 'piano', lightning: 'zap', meteor: 'crash', ufo: 'ufo', hole: 'fall' };
+  const HEARD = { piano: 'piano', lightning: 'zap', meteor: 'crash', ufo: 'ufo', hole: 'fall' };
   function startDeath(e) {
     died.push(e); mode = 'death';
-    view.death = { i: e.i, how: e.how, spot: Season.plot(e.x), k: 0, last: LAST[e.how] || 1.6 };
+    view.death = { i: e.i, how: e.how, spot: Season.plot(e.x), k: 0, last: Clock.dying(e.how) };
     view.frozen = true; view.focus = view.death.spot;
     tell(W.death[e.how], e.i, {}, true); banner('The race has stopped'); Sound.crowd(0); Sound.play('gasp'); Sound.play(HEARD[e.how] || 'crash'); if (e.how !== 'ufo') Sound.play('neigh');
     scene.dust(e.x, e.i); drawControls();
@@ -181,7 +196,7 @@
   function startFuneral() {
     const { i, how, spot } = view.death, h = now.horses[i], speaker = h.family[0], other = now.horses[(i + 1) % 6].number, against = bets.some(b => b.i === i && b.kind === 'funeral'), on = bets.some(b => b.i === i && b.kind !== 'funeral');
     const lines = [fill(W.one(W.priest), h, { other }), `${fill(W.one(W.eulogy[speaker.role]), h)} (${speaker.role})`, against ? W.betAgainst : on ? fill(W.betOn, h) : fill(W.acts[how] || W.one(W.second), h)];
-    view.funeral = { i, how, spot, t: 0, bury: 7.4, leave: 9.2, end: 10.9, corpse: how !== 'ufo' && how !== 'hole', flowers: [], lines, line: -1, rushed: false };
+    view.funeral = { i, how, spot, t: 0, bury: 7.4, leave: 9.2, end: Clock.FUNERAL, corpse: how !== 'ufo' && how !== 'hole', flowers: [], lines, line: -1, rushed: false };
     view.death = null; view.away = i; mode = 'funeral'; banner('');
     const s = $('service'); s.className = i % 6 >= 3 ? 'left' : 'right'; s.hidden = false; s.querySelector('.who').textContent = h.name; s.querySelector('.line').textContent = '';
     Sound.play('march'); drawControls();
@@ -199,12 +214,13 @@
     scene.bury({ name: h.name, lane: f.i, x: f.spot }); scene.mood(f.i, { dead: true });
     view.stops[f.i] = f.spot; view.funeral = null; view.away = undefined; view.focus = undefined; view.dim = 0;
     if (waiting.length) { const e = waiting.shift(); return startDeath(e); }
-    mode = 'gate'; wait = 1.1; banner(f.rushed ? 'Off again' : 'Thank you all for coming'); tell(f.rushed ? W.rushed : W.again, f.i); drawControls();
+    mode = 'gate'; wait = Clock.AGAIN; banner(f.rushed ? 'Off again' : 'Thank you all for coming'); tell(f.rushed ? W.rushed : W.again, f.i); drawControls();
   }
-  $('flower').addEventListener('click', () => {
+  $('flower').addEventListener('click', () => { if (shared && mode === 'funeral') house.send({ flower: true }); throwFlower(); });
+  function throwFlower() {
     const f = view?.funeral; if (!f || f.flowers.length > 40) return;
     f.flowers.push({ dx: (Math.random() - 0.5) * 110, y: 60 + Math.random() * 60, colour: pick(Math.random, ['#d3222a', '#f6f4ec', '#c4457a', '#f4c61e', '#8a52c9']) }); Sound.play('flower');
-  });
+  }
   $('rush').addEventListener('click', () => {
     const f = view?.funeral; if (!f || f.rushed) return;
     f.rushed = true; f.t = Math.max(f.t, 1.9); f.bury = Math.min(f.bury, f.t); f.leave = Math.min(f.leave, f.bury + 1.3); f.end = f.leave + 1.7;
@@ -212,8 +228,9 @@
   });
 
   // ---------- who gets what ----------
-  function showResult({ horses, order, deaths, settled, back, staked, away, into }) {
-    mode = 'result'; banner(''); Sound.crowd(0); drawPurse();
+  function showResult({ horses, order, deaths, settled, back, staked, away, into, everyone }) {
+    if (shared) take();
+    mode = 'result'; banner(''); Sound.crowd(0); drawPurse(); if (shared) drawTable();
     const net = back - staked, winner = horses[order[0]];
     const money = el('p', { className: 'money' });
     if (!staked) money.textContent = 'You had nothing on it.';
@@ -224,6 +241,7 @@
     const columns = el('div', { className: 'columns' });
     if (settled.length) columns.append(el('div', {}, el('h3', { textContent: 'Your bets' }), el('ul', {}, ...settled.map(b => { const li = row(horses[b.i], `${horses[b.i].name}, ${KIND[b.kind]} at ${times(b.pays)}`, b.back ? `+${count(b.back)}` : `−${count(b.stake)}`); li.lastChild.className = b.back ? 'up' : 'down'; return li; }))));
     columns.append(el('div', {}, el('h3', { textContent: 'Finish' }), el('ol', {}, ...order.map((i, k) => row(horses[i], horses[i].name, k ? ['', '2nd', '3rd', '4th', '5th', '6th'][k] : '1st, exploded')), ...deaths.map(d => row(horses[d.i], horses[d.i].name, `killed by ${W.how[d.how]}`)))));
+    if (everyone?.length) columns.append(el('div', {}, el('h3', { textContent: 'Everyone' }), el('ol', {}, ...everyone.map(b => { const n = b.back - b.staked, li = el('li', {}, el('span', { textContent: b.name }), el('span', { textContent: n > 0 ? `+${count(n)}` : n < 0 ? `−${count(-n)}` : '0' })); li.lastChild.className = n < 0 ? 'down' : 'up'; return li; }))));
     const heirs = deaths.length ? el('p', { textContent: deaths.length === 1 ? `${horses[deaths[0].i].name}'s gravestone stays on the track, and a relative wants revenge.` : `${deaths.length} new gravestones stay on the track, and their relatives want revenge.` }) : '';
     $('result').replaceChildren(...(away ? [el('p', { textContent: 'You left during the race, so it finished without you.' })] : []), el('h2', { textContent: `${winner.name} won, and is now ${W.into[into]}` }), money, next, columns, heirs);
     show('result'); if (net > 0) Sound.play('coins');
@@ -246,7 +264,68 @@
   }
   for (const b of document.querySelectorAll('nav [data-go]')) b.addEventListener('click', () => go(b.dataset.go));
   const drawSound = () => { $('sound').textContent = save.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(save.sound)); Sound.set(save.sound); };
-  $('sound').addEventListener('click', () => { save.sound = !save.sound; keep(); drawSound(); });
+  $('sound').addEventListener('click', () => { save.sound = !save.sound; alone.sound = save.sound; keep(); drawSound(); });
+
+  // ---------- together ----------
+  let seen = ''; // the others' bets, as last drawn
+  let asked = 0; // cheers asked for, some perhaps still on their way
+  /** The shared racecourse as it is now, with your carrots there. */
+  function take() { const me = house.me; save = { ...house.card.season, carrots: me?.carrots ?? 0, best: me?.best ?? 0, begged: me?.begged ?? 0, pending: null, sound: alone.sound }; }
+  /** The race everyone is in, from its start; keepUp() runs to where the others are. */
+  function enter() {
+    newRace(); asked = own = 0;
+    begin(Clock.create(now.horses, now.graves, now.seed)); drawTable();
+  }
+  function cheersNow() {
+    for (const c of house.cheers) {
+      if (c.step !== steps || !Race.cheer(race, c.i)) continue;
+      const mine = c.by === house.you;
+      scene.mood(c.i, { burst: 2.6 }); shoutFrom(c.i, W.cheer.loud, 2); Sound.play('horn'); if (!mine) log(`${c.name} cheers for ${now.horses[c.i].name}.`);
+    }
+  }
+  /** Runs on to where the race is for everyone, quickly and silently if this page was away. */
+  function keepUp(dt) {
+    if (!['gate', 'race', 'death', 'funeral'].includes(mode)) return tick(dt);
+    let left = house.elapsed() - own; const away = left > 1;
+    if (away) Sound.set(false);
+    while (left > 0.001 && mode !== 'after') { const d = Math.min(0.05, left); tick(d); own += d; left -= d; }
+    if (away) { Sound.set(save.sound); banner(''); }
+  }
+  function drawTable() {
+    const { players, card, closes, lost } = house, waitingFor = players.filter(p => p.here && !p.ready).map(p => (p.id === house.you ? 'you' : p.name)), secs = closes === null ? 0 : Math.max(0, Math.ceil((closes - performance.now()) / 1000));
+    const text = lost ? 'The connection was lost. Trying again.' : closes === null ? 'The race starts when everyone here is ready, or 30 seconds after the first.' : `Starts in ${secs} seconds, or when ${waitingFor.join(' and ')} ${waitingFor.length === 1 && waitingFor[0] !== 'you' ? 'is' : 'are'} ready.`;
+    $('table').hidden = Boolean(card.running) && !lost; // during a race the cheer button matters more
+    if ($('table-says').textContent !== text) $('table-says').textContent = text;
+    $('players').replaceChildren(...players.map(p => el('li', { className: p.id === house.you ? 'you' : '' }, el('b', { textContent: p.name }), ` ${carrots(p.carrots)}`,
+      el('span', { textContent: [p.bets.length ? `${p.bets.length} ${p.bets.length === 1 ? 'bet' : 'bets'}` : '', card.running ? '' : p.ready ? 'ready' : '', p.here ? '' : 'gone'].filter(Boolean).join(', ') }))));
+  }
+  function join() {
+    $('table').hidden = false; show('table');
+    house = window.Together.connect((what, m) => {
+      const racing = ['gate', 'race', 'death', 'funeral', 'after'].includes(mode) && race;
+      if (what === 'off') enter();
+      else if (what === 'over' && racing && m.seed === now.seed) {
+        const mine = m.books[house.you] || { settled: [], back: 0, staked: 0 };
+        books = { ...mine, order: m.order, deaths: m.deaths, everyone: Object.values(m.books).sort((a, b) => b.back - b.staked - a.back + a.staked) };
+      } else if (what === 'card') {
+        if (m.running) { if (!racing || Season.next(m.season).seed !== now.seed) enter(); }
+        else if (!(racing && books) && mode !== 'result') newRace();
+      } else if (what === 'cheer' && racing && m.step < steps) {
+        // It came too late for this page, which has run past it: the race is run again to here, with it.
+        const again = Clock.create(now.horses, now.graves, now.seed);
+        for (let n = 0; n < steps; n++) { for (const c of house.cheers) if (c.step === n) Race.cheer(again, c.i); Race.step(again); }
+        race = view.race = again;
+      } else if (what === 'flower') throwFlower();
+      if (what === 'players' && mode === 'card' && now) {
+        const theirs = JSON.stringify(house.players.map(p => p.id !== house.you && p.bets)), at = document.activeElement?.dataset?.bet;
+        take(); drawSlip(); drawPurse();
+        if (theirs !== seen) { seen = theirs; drawCard(); if (at) document.querySelector(`[data-bet="${at}"]`)?.focus({ preventScroll: true }); }
+      }
+      if (what === 'lost' && mode === 'card' && now) drawSlip();
+      if (house.card) drawTable();
+    });
+    setInterval(() => { if (house.card && house.closes !== null) drawTable(); }, 500);
+  }
 
   // ---------- time ----------
   let last = performance.now(), idle = 1;
@@ -254,24 +333,28 @@
   function tick(dt) {
     if (mode === 'gate') { if ((wait -= dt) <= 0) { mode = 'race'; view.frozen = false; view.focus = undefined; if (!steps) { log(W.one(W.off)); banner('They\'re off!'); setTimeout(() => { if (steps && mode === 'race' && !race.order.length) banner(''); }, 1200); } else banner(''); drawControls(); } }
     else if (mode === 'race') run(dt);
-    else if (mode === 'death') { view.death.k += dt / view.death.last; if (view.death.k > 1.12) startFuneral(); }
+    else if (mode === 'death') { view.death.k += dt / view.death.last; if (view.death.k > Clock.FADE) startFuneral(); }
     else if (mode === 'funeral') funeral(dt);
-    else if (mode === 'after') { if ((wait -= dt) <= 0) showResult({ horses: now.horses, order: race.order, deaths: died, into: now.into, ...books }); }
+    else if (mode === 'after') { if ((wait -= dt) <= 0 && books) showResult({ horses: now.horses, order: race.order, deaths: died, into: now.into, ...books }); }
     else if (mode === 'card' && (idle -= dt) < 0) { idle = 1.6 + Math.random() * 1.6; shoutFrom(Math.floor(Math.random() * 6), W.warm, 1.8); }
   }
   function frame(at) {
     // Looking at the cemetery, or at another tab, stops the race: nobody misses a funeral.
     const dt = Math.min(0.05, Math.max(0, (at - last) / 1000)); last = at;
-    if (!$('races').hidden) { tick(dt); scene.frame(dt, view); }
+    if (!$('races').hidden && now) { if (shared) keepUp(dt); else tick(dt); scene.frame(dt, view); }
     requestAnimationFrame(frame);
   }
 
+  $('together').textContent = shared ? 'Race alone' : 'Race together';
+  $('together').addEventListener('click', () => { location.hash = shared ? '' : 'together'; });
+  addEventListener('hashchange', () => { if ((location.hash === '#together') !== shared) location.reload(); });
   drawSound(); go('races');
-  if (save.pending) {
+  if (shared) join();
+  else if (save.pending) {
     const old = Season.next(save), r = Season.finishPending(save), into = intoOf(old.seed); now = old;
     const sums = Season.end(save, r.horses, r.order, r.deaths, { into, epitaph }); keep();
     newRace(); showResult({ horses: r.horses, order: r.order, deaths: r.deaths, into, away: true, ...sums });
   } else newRace();
   requestAnimationFrame(frame);
-  window.DeadCert = { save, scene, tick, get mode() { return mode; }, get race() { return race; }, get now() { return now; }, get view() { return view; } };
+  window.DeadCert = { get save() { return save; }, get house() { return house; }, get steps() { return steps; }, scene, tick, get mode() { return mode; }, get race() { return race; }, get now() { return now; }, get view() { return view; } };
 })();

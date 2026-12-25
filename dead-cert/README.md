@@ -15,15 +15,27 @@ on the website only (kiko-lobby.dev/dead-cert/), and works on a phone. Carrots c
 - **It adds up:** gravestones stay on the track (the last eight), in their lane, as something more to jump. The child of a dead
   horse runs in the next race, for revenge. The cemetery lists everyone.
 
+## Together
+
+"Race together" (`#together`) is one racecourse for everyone in the lobby. All see the same card and each other's bets. The race starts
+when everyone there is ready, or 30 seconds after the first; a cheer or a flower is seen by all, and a funeral cannot be hurried.
+It has its own carrots, 1,000 to start with, its own graves and its own cemetery; your own races stay as they were.
+
+The site keeps it in `web/src/track.js`: carrots, bets, prices, and when each race started. It does not send the race. The same horses, seed
+and cheers always give the same one, so every page runs it, and so does the site, to pay out. `clock.js` is what they have to agree on, such as how
+long a funeral takes. A page that was away runs on quickly to where the others are. **A change to `race.js`, `horses.js` or `clock.js` reaches pages
+only when they are reloaded, so an open page may show another race than the one paid out until then.**
+
 ## Files
 
 - `horses.js`: names, quirks, families and random numbers from a seed. To add a quirk, add it to `QUIRKS`, and its looks to `draw.js`.
 - `race.js`: the race, one thirtieth of a second at a time, and the prices, which come from running the race 600 times with other luck.
 - `season.js`: what is saved (`dead-cert.v1`) and what follows from it: the next field, graves, heirs, payouts.
 - `words.js`: everything anyone says. `draw.js` draws one thing, `scene.js` the whole course, `sound.js` makes every sound.
+- `clock.js`: when things happen in a race run together. `together.js`: the connection to the others.
 - `app.js`: the page.
 
-The first four have no DOM and are tested with `node --test`. The same horses, graves, seed and cheers always give the same race. So a race left half way is
+`horses.js`, `race.js`, `season.js`, `words.js` and `clock.js` have no DOM and are tested with `node --test`. The same horses, graves, seed and cheers always give the same race. So a race left half way is
 finished from its seed on the next visit, and reloading does not get a stake back. Two devices that disagree keep the later copy whole.
 Looking at the cemetery or another tab stops the race, so nobody misses a funeral.
 
