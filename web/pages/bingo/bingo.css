@@ -1,0 +1,25 @@
+#boards { display: flex; gap: 20px; margin: 12px 0; }
+#boards [aria-current] { color: var(--ink); }
+#open { margin-top: 4px; }
+#bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; margin: 16px 0 12px; }
+#bar p { margin: 0; }
+#problem:empty { display: none; }
+/* The flag: a red middle on white, in the light and the dark theme alike. */
+#board { --red: #bc002d; --black: #191919; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); container-type: inline-size; border: solid var(--black); border-width: 1px 0 0 1px; background: var(--black); }
+#board button { position: relative; isolation: isolate; aspect-ratio: 1; min-width: 0; padding: 2px 3%; text-wrap: balance; border: solid var(--black); border-width: 0 1px 1px 0; background: #fff; color: var(--black); line-height: 1.15; overflow-wrap: anywhere; hyphens: auto; font-size: max(10px, calc(var(--size) * 1cqw)); }
+#board .sun { background: var(--red); color: #fff; }
+#board button:focus-visible { outline: 3px solid currentColor; outline-offset: -6px; }
+/* A checked box gets a stamp behind its words. */
+#board [aria-pressed="true"]::before { content: ""; position: absolute; z-index: -1; inset: 3%; border-radius: 50%; background: #f4b6c3; border: 2px solid var(--red); }
+#board .sun[aria-pressed="true"]::before { background: #6d001a; border-color: #fff; }
+#board.editing button { cursor: text; }
+#board.editing button::after { content: ""; position: absolute; inset: 4px; border: 1px dashed currentColor; pointer-events: none; }
+h2 { font-size: 16px; font-weight: 500; margin: 24px 0 6px; }
+#who { margin: 0; padding: 0; list-style: none; }
+#who li { overflow-wrap: anywhere; }
+#who span { color: var(--soft); }
+#editor { width: min(420px, calc(100vw - 32px)); border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 20px; }
+#editor::backdrop { background: rgb(0 0 0 / .5); }
+#editor form { margin: 0; max-width: none; }
+#controls { display: flex; gap: 8px; }
+@media (max-width: 560px) { #board { margin: 0 -8px; } }

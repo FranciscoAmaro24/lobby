@@ -471,6 +471,41 @@ try {
   await p.go('/', `document.getElementById('username').textContent`); await p.shot('home-photos');
   step('photos: add, look, caption and delete, and others only look');
 
+  // The bingo: a check on the group's board reaches the others, and your own board is yours to change.
+  await p.go('/bingo/', `document.querySelectorAll('#board button').length === 25`); assert.equal(await p.run(`document.getElementById('edit').hidden`), true);
+  await p.run(`for (const i of [0, 6, 12, 18, 24]) document.querySelectorAll('#board button')[i].click()`); await p.until(`document.getElementById('who').textContent.includes('bob') && !document.getElementById('who').textContent.includes('you')`);
+  assert.match(await p.run(`document.getElementById('count').textContent`), /^5 of 25 checked. Bingo! 1 line$/); await p.shot('bingo', 1200, 1100); await p.shot('bingo-phone', 390, 800);
+  await q.go('/bingo/', `document.querySelectorAll('#board [aria-pressed=true]').length === 5`);
+  await q.run(`location.hash = 'mine'`); await q.until(`document.querySelectorAll('#board [aria-pressed=false]').length === 25 && !document.getElementById('edit').hidden`);
+  await q.run(`document.getElementById('edit').click(); document.querySelector('#board button').click(); document.getElementById('text').value = 'climb Fuji'; document.getElementById('editor-form').requestSubmit(); document.getElementById('edit').click(); document.querySelector('#board button').click()`);
+  await q.until(`fetch('/api/bingo/mine').then(r => r.json()).then(d => d.boxes[0].text === 'climb Fuji' && d.boxes[0].checked)`);
+  await q.go('/'); await q.go('/bingo/#mine', `document.querySelector('#board button')?.textContent === 'climb Fuji'`); await q.shot('bingo-mine', 1200, 1100);
+  await q.run(`location.hash = 'group'`); await q.until(`document.querySelector('#board button')?.textContent === 'infinite sake'`);
+  step('bingo: the group checks one board, and your own is separate');
+
+  // /more/: three taps on your name open it, for those its keeper lets in.
+  await env.DB.prepare("UPDATE users SET keeper = 1, owner = 1 WHERE username = 'bob'").run();
+  const taps = `for (let i = 0; i < 3; i++) document.getElementById('name').click()`, extra = `!!document.querySelector('script[src="/more/home.js"]')`;
+  await q.go('/', `document.getElementById('username').textContent`); assert.equal(await q.run(extra), false); await q.run(taps); await q.run(`new Promise(r => setTimeout(r, 300))`); assert.equal(await q.run('location.pathname'), '/');
+  await p.go('/', `document.querySelector('#people [data-extra]')`);
+  await p.run(`document.getElementById('others').open = true; [...document.querySelectorAll('#people li')].find(l => l.textContent.startsWith('amy')).querySelector('[data-extra]').click()`); await p.until(`/amy[^]*Remove extra/.test(document.getElementById('people').textContent)`); await p.shot('more-people', 1200, 1200);
+  await q.go('/', extra); await q.until(`location.pathname === '/more/' || (() => { ${taps}; return false; })()`); await q.until(`!document.getElementById('edit').hidden`);
+  const since = hours => q.run(`fetch('/api/more', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: 'Since we landed', start: Date.now() - ${hours} * 3600000 - 60000 }) }).then(() => 1)`), drunk = `document.querySelector('#person svg').getAttribute('aria-label')`;
+  await since(77.5); await q.go('/more/', `document.querySelectorAll('#beers img').length === 77`); assert.equal(await q.run(`document.getElementById('time').textContent`), '3 days and 5 hours'); assert.match(await q.run(drunk), /passed out/); await q.shot('more', 1200, 900);
+  await q.run(`document.querySelector('[data-mode=day]').click()`); await q.until(`document.querySelectorAll('#beers img').length === 4`); assert.match(await q.run(drunk), /cheerful/); await q.shot('more-day', 1200, 900); await q.shot('more-phone', 375, 800);
+  await q.run(`document.getElementById('edit').click(); document.getElementById('new-title').value = 'New'; document.getElementById('now').click(); document.getElementById('editor-form').requestSubmit()`); await q.until(`document.getElementById('title').textContent === 'New' && document.getElementById('time').textContent === '0 days and 0 hours'`); assert.match(await q.run(drunk), /sober/);
+  await env.DB.prepare('DELETE FROM more_people').run(); await env.DB.prepare("UPDATE users SET keeper = 0, owner = 0 WHERE username = 'bob'").run();
+  step('/more/: only for people let in, and it counts in beers');
+
+  // The drinks: counted by each person, seen by all, and anyone makes a new kind.
+  const pour = (c, label, times = 1) => c.run(`for (let i = 0; i < ${times}; i++) document.querySelector('[aria-label="${label}"]').click()`), ranking = `[...document.querySelectorAll('#leaders li')].map(l => l.querySelector('.who').textContent + ' ' + parseFloat(l.querySelector('.score').textContent)).join()`, counted = (c, all) => c.until(`fetch('/api/drinks').then(r => r.json()).then(d => JSON.stringify(d.people.find(p => p.mine).all) === '${all}')`);
+  await p.go('/drinks/', `document.querySelectorAll('#mine li').length === 4 && !document.getElementById('nobody').hidden`);
+  await pour(p, 'One more: Beer', 5); await pour(p, 'One more: Shot', 3); await pour(p, 'One fewer: Shot'); await counted(p, '{"beer":5,"shot":2}');
+  await q.go('/drinks/', `document.querySelectorAll('#leaders li').length === 1`); await q.run(`document.getElementById('edit').click(); document.querySelector('#mine .new button').click(); document.getElementById('kind-name').value = 'Lemon sour'; document.getElementById('kind-points').value = '2.5'; document.querySelector('[data-icon=lemonsour]').click()`); await q.shot('drinks-new', 1200, 900);
+  await q.run(`document.getElementById('editor-form').requestSubmit(); document.getElementById('edit').click()`); await q.until(`document.querySelector('[aria-label="One more: Lemon sour"]')`); await pour(q, 'One more: Lemon sour', 3);
+  await q.until(`${ranking} === 'amy 7.5,bob 7'`); await q.go('/', `document.querySelector('a[href="/drinks/"]')`); await q.go('/drinks/#all', `${ranking} === 'amy 7.5,bob 7'`); await q.shot('drinks', 1200, 1100); await q.shot('drinks-phone', 375, 1000);
+  step('drinks: everyone counts their own, and the leaderboard adds the points');
+
   // Requests are limited, so a second visit asks only for the page and its data, and practice does not send every answer.
   const r = await device(); await r.go('/dev/sign-in?user=bob'); await r.go('/notebook/', `document.querySelectorAll('#list button').length`); await r.go('/');
   requests.length = 0; await r.go('/notebook/', `document.querySelectorAll('#list button').length`);
@@ -980,7 +1015,7 @@ try {
     assert.equal(await q.run(`Math.round(document.querySelector('.stage').getBoundingClientRect().top)`), 0);
     for (const t of await q.run(`[...document.querySelectorAll('#tabs button')].map((_, i) => i)`)) { await q.run(`document.querySelectorAll('#tabs button')[${t}].click()`); await look(`faces-${t}`); }
     await q.run('window.onbeforeunload = null');
-    await q.go('/photos/'); await look('photos'); await q.go('/larp/', `document.querySelector('#board tbody tr')`); await look('larp');
+    await q.go('/photos/'); await look('photos'); await q.go('/bingo/', `document.querySelector('#board button')`); await look('bingo'); await q.run(`location.hash = 'mine'`); await q.until(`!document.getElementById('edit').hidden`); await q.run(`document.getElementById('edit').click(); document.querySelector('#board button').click()`); await look('bingo-edit'); await q.go('/drinks/', `document.querySelector('#mine li')`); await look('drinks'); await q.run(`document.getElementById('edit').click(); document.querySelector('#mine .change').click()`); await look('drinks-edit'); await q.go('/larp/', `document.querySelector('#board tbody tr')`); await look('larp');
 
     // The notebook shows the list or a note, and the phone's way back leads to the list.
     const panes = () => q.run(`['list', 'editor'].filter(id => document.getElementById(id).checkVisibility()).join()`);

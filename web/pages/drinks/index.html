@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drinks</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/drinks/drinks.css">
+</head>
+<body>
+<main>
+  <p class="soft"><a href="/">Lobby</a></p>
+  <h1>Drinks</h1>
+  <nav id="periods" aria-label="Which drinks">
+    <a href="#tonight">Tonight</a>
+    <a href="#all">All time</a>
+  </nav>
+  <p id="problem" class="error" role="alert"></p>
+  <section>
+    <div class="head"><h2>Your drinks</h2><button type="button" id="edit">Edit drinks</button></div>
+    <p id="about" class="soft"></p>
+    <ul id="mine"></ul>
+  </section>
+  <section>
+    <h2>Leaderboard</h2>
+    <p id="nobody" class="soft" hidden>Nobody has had a drink yet.</p>
+    <ol id="leaders"></ol>
+  </section>
+</main>
+<dialog id="editor" aria-labelledby="editor-title">
+  <form id="editor-form">
+    <h2 id="editor-title"></h2>
+    <label>Name <input id="kind-name" maxlength="30" required autocomplete="off"></label>
+    <label>Points for each <input id="kind-points" type="number" inputmode="decimal" min="0" max="100" step="any" required></label>
+    <fieldset><legend>Icon</legend><div id="icons"></div></fieldset>
+    <div id="controls"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button><button type="button" id="remove">Remove drink</button></div>
+  </form>
+</dialog>
+<script src="/drinks/person.js"></script>
+<script src="/faces/face.js"></script>
+<script src="/drinks/drunk.js"></script>
+<script src="/drinks/icons.js"></script>
+<script src="/drinks/drinks.js"></script>
+</body>
+</html>

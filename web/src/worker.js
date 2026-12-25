@@ -1,9 +1,12 @@
 /** The lobby on the web: checks who is signed in, then serves the pages and each person's own data. */
 import * as auth from './auth.js';
 import { KEYS } from './apps.js';
+import { bingo } from './bingo.js';
+import { drinks } from './drinks.js';
 import { HEADERS, Problem, reply } from './http.js';
 import { images } from './images.js';
 import { extraOf, larp, scoreOf } from './larp.js';
+import { leadsToMore, more } from './more.js';
 import { photos } from './photos.js';
 import { speech } from './speech.js';
 import { talk } from './talk.js';
@@ -164,7 +167,7 @@ async function api(request, url, env, ctx) {
   const user = await auth.currentUser(request, db);
   if (!user) throw new Problem(401, 'You are not signed in.');
   switch (route) {
-    case 'GET me': return reply({ id: user.id, username: user.username, owner: Boolean(user.owner), password: Boolean(user.password), face: await faceOf(db, user) });
+    case 'GET me': return reply({ id: user.id, username: user.username, owner: Boolean(user.owner), password: Boolean(user.password), face: await faceOf(db, user), ...(user.more ? { extra: '/more/home.js' } : {}) });
     case 'POST password': return auth.changePassword(request, db, user, await body(request));
     case 'POST username': return auth.rename(request, db, user, await body(request));
     case 'POST links': return auth.makeLink(db, user, await body(request));
@@ -187,6 +190,9 @@ async function api(request, url, env, ctx) {
   if (area === 'progress' && id !== null) return progress(request, db, user, id);
   if (area === 'images') return images(request, db, user, id);
   if (area === 'photos') return photos(request, db, env.PHOTOS, user, id);
+  if (area === 'more') return more(request, db, user, id);
+  if (area === 'drinks') return drinks(request, db, user, id);
+  if (area === 'bingo') return bingo(request, db, user, id);
   if (area === 'speech') return speech(request, env.AI, id);
   if (area === 'notes') return notes(request, db, user, id, data => tell(env, ctx, data));
   throw new Problem(404, 'not found');
@@ -199,16 +205,19 @@ export default {
     try {
       if (isApi) return await api(request, url, env, ctx);
       if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'not allowed');
-      if (!PUBLIC.has(url.pathname) && !await auth.currentUser(request, env.DB)) {
+      const open = PUBLIC.has(url.pathname), user = open ? null : await auth.currentUser(request, env.DB);
+      if (!open && !user) {
         const next = url.pathname === '/' ? '' : `?next=${encodeURIComponent(url.pathname)}`;
         return new Response(null, { status: 302, headers: { ...HEADERS, Location: `/login/${next}`, 'Cache-Control': 'no-store' } });
       }
-      const asset = await env.ASSETS.fetch(request);
+      const more = leadsToMore(url.pathname);
+      const asset = await env.ASSETS.fetch(more && !user?.more ? new Request(new URL('/nothing', url), request) : request);
       const out = new Response(asset.body, asset);
       for (const [k, v] of Object.entries(HEADERS)) out.headers.set(k, v);
       // An address with ?v= changes with the file (build.mjs), so the browser need not ask again. A week, not forever, in case
       // one was fetched in the middle of a deploy.
-      out.headers.set('Cache-Control', asset.ok && url.searchParams.has('v') ? 'private, max-age=604800, immutable' : 'private, no-cache');
+      if (more && asset.ok) out.headers.set('Cache-Control', 'no-store'); // access can be taken away
+      else out.headers.set('Cache-Control', asset.ok && url.searchParams.has('v') ? 'private, max-age=604800, immutable' : 'private, no-cache');
       return out;
     } catch (e) {
       if (e instanceof Problem) return refuse(e.status, e.message);

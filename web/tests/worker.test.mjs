@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { digest, network } from '../src/auth.js';
+import { nightOf } from '../src/drinks.js';
 import { environment, invite } from './local.mjs';
 
 const SITE = 'https://kiko-lobby.dev';
@@ -298,6 +299,106 @@ test('the photo showcase', async () => {
   const second = await add(a); assert.equal(env.PHOTOS.files.size, 4);
   assert.equal((await a('DELETE', `/api/photos/${id}`)).status, 200); assert.equal((await boss('DELETE', `/api/photos/${second}`)).status, 200);
   assert.equal(env.PHOTOS.files.size, 0); assert.deepEqual((await a('GET', '/api/photos')).data.photos, []);
+});
+
+test('the bingo: everyone checks the group\'s, owners change it, and each person has their own', async () => {
+  const env = environment(), boss = await member(env, 'boss', { owner: 1 }), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const get = async (who, at = '') => (await who('GET', `/api/bingo${at}`)).data, put = (who, data, at = '') => who('PUT', `/api/bingo${at}`, data);
+  let board = await get(a);
+  assert.equal(board.boxes.length, 25); assert.deepEqual(board.boxes[12], { text: 'We lose a soldier', checked: false, by: null });
+  assert.equal(board.editable, false); assert.equal((await get(boss)).editable, true);
+  // A check is for everyone, and stays with whoever made it first; anyone can take it away.
+  assert.equal((await put(a, { place: 12, checked: true })).status, 200); await put(b, { place: 12, checked: true });
+  assert.deepEqual((await get(b)).boxes[12], { text: 'We lose a soldier', checked: true, by: 'amy' });
+  // Only owners change the text, which keeps the check.
+  assert.equal((await put(a, { place: 12, text: 'mine now' })).status, 403);
+  assert.equal((await put(boss, { place: 12, text: ' Lost one ' })).status, 200);
+  assert.deepEqual((await get(a)).boxes[12], { text: 'Lost one', checked: true, by: 'amy' });
+  // Your own starts as an unchecked copy, and nothing done to either board reaches the other.
+  board = await get(a, '/mine');
+  assert.equal(board.editable, true); assert.equal(board.boxes.length, 25); assert.deepEqual(board.boxes[12], { text: 'Lost one', checked: false, by: null });
+  assert.equal((await put(a, { place: 0, text: 'secret plan' }, '/mine')).status, 200); await put(a, { place: 0, checked: true }, '/mine');
+  await put(boss, { place: 1, text: 'later change' });
+  assert.deepEqual((await get(a, '/mine')).boxes.slice(0, 2), [{ text: 'secret plan', checked: true, by: null }, { text: 'police encounter', checked: false, by: null }]);
+  for (const who of [b, boss]) for (const at of ['', '/mine']) assert.ok(!JSON.stringify(await get(who, at)).includes('secret plan'));
+  const { id } = (await a('GET', '/api/me')).data;
+  for (const at of [`/${id}`, '/amy', '/mine/x']) assert.equal((await b('GET', `/api/bingo${at}`)).status, 404);
+  await put(b, { place: 12, checked: false }); assert.deepEqual((await get(a)).boxes[12], { text: 'Lost one', checked: false, by: null });
+  for (const bad of [{}, { place: 25, checked: true }, { place: -1, checked: true }, { place: 1.5, checked: true }, { place: '1', checked: true }, { place: 1 }, { place: 1, checked: 1 }, { place: 1, checked: true, text: 'x' }, { place: 1, text: ' ' }, { place: 1, text: 5 }, { place: 1, text: 'x'.repeat(61) }])
+    for (const at of ['', '/mine']) assert.equal((await put(boss, bad, at)).status, 400, JSON.stringify(bad));
+  assert.equal((await boss('DELETE', '/api/bingo')).status, 405);
+  for (const at of ['', '/mine']) assert.equal((await client(env)('GET', `/api/bingo${at}`)).status, 401);
+  assert.equal((await client(env)('GET', '/bingo/')).status, 302); assert.equal((await a('GET', '/bingo/')).status, 200);
+  assert.equal((await a('PUT', '/api/bingo', { place: 1, checked: true }, { Origin: 'https://evil.example' })).status, 403);
+  // Someone deleted takes their own board with them; what they checked for the group stays, without a name.
+  await put(a, { place: 3, checked: true }); assert.equal((await boss('DELETE', `/api/people/${id}`)).status, 200);
+  assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM own_bingo WHERE user_id = ?').bind(id).first()).n, 0);
+  assert.deepEqual([(await get(b)).boxes[3]].map(x => [x.checked, x.by]), [[true, null]]);
+});
+
+test('/more/: for those let in; for anyone else it is like any address that does not exist', async () => {
+  const env = environment(), fra = await member(env, 'fra', { owner: 1 }), boss = await member(env, 'boss', { owner: 1 }), a = await member(env, 'amy'), open = client(env);
+  await open('POST', '/api/join', { username: 'open', code: await invite(env) });
+  await env.DB.prepare("UPDATE users SET keeper = 1 WHERE username IN ('fra', 'open')").run();
+  const idOf = async c => (await c('GET', '/api/me')).data.id, amy = await idOf(a), same = r => [r.status, r.text, JSON.stringify([...r.headers])];
+  const files = ['/more/', '/more', '/more/index.html', '/more/more.js', '/more/home.js', '/more/more.css', '/MORE/', '/%6dore/', '/%256dore/', '//more/', '/more%2Findex.html', '/more/more.js?v=1'];
+  const hidden = async c => {
+    for (const p of files) assert.deepEqual(same(await c('GET', p)), same(await c('GET', '/made-up/')), p);
+    for (const [m, p, d] of [['GET', ''], ['PUT', '', { title: 'x', start: 1 }], ['DELETE', ''], ['GET', '/people'], ['PUT', `/${amy}`, { allowed: true }]]) assert.deepEqual(same(await c(m, `/api/more${p}`, d)), same(await c(m, '/api/made-up', d)), m + p);
+    assert.ok(!('extra' in (await c('GET', '/api/me')).data));
+  };
+  // Not even another owner, or a keeper anyone can sign in as.
+  for (const c of [a, boss, open]) await hidden(c);
+  const out = await client(env)('GET', '/more/'); assert.equal(out.status, 302);
+  for (const p of ['/', '/home.js', '/index.html', '/drinks/', '/drinks/person.js']) assert.ok(!(await a('GET', p)).text.includes('/more/'), p);
+  // The keeper lets people in, and out again at once.
+  assert.equal((await fra('GET', '/more/')).status, 200); assert.equal((await fra('GET', '/more/more.js?v=1')).headers.get('Cache-Control'), 'no-store');
+  assert.equal((await fra('PUT', `/api/more/${await idOf(open)}`, { allowed: true })).status, 400);
+  assert.equal((await fra('PUT', `/api/more/${amy}`, { allowed: 1 })).status, 400); assert.equal((await fra('PUT', '/api/more/nobody', { allowed: true })).status, 404);
+  assert.equal((await fra('PUT', `/api/more/${amy}`, { allowed: true })).status, 200);
+  assert.deepEqual((await fra('GET', '/api/more/people')).data.people.filter(p => p.allowed), [{ id: amy, password: true, allowed: true }]);
+  assert.equal((await a('GET', '/more/')).status, 200); assert.equal((await a('GET', '/api/me')).data.extra, '/more/home.js');
+  // With access, but not the keeper: the counter, and not who else has it.
+  assert.deepEqual((await a('GET', '/api/more/people')).data, { people: null }); assert.equal((await a('PUT', `/api/more/${await idOf(boss)}`, { allowed: true })).status, 404);
+  assert.deepEqual((await a('GET', '/api/more')).data, { title: '', start: null });
+  assert.equal((await a('PUT', '/api/more', { title: ' Since Tokyo ', start: 1_700_000_000_000 })).status, 200);
+  assert.deepEqual((await fra('GET', '/api/more')).data, { title: 'Since Tokyo', start: 1_700_000_000_000 });
+  for (const bad of [{}, { title: 'x' }, { title: 'x', start: null }, { title: 'x', start: '1' }, { title: 'x', start: -1 }, { title: 'x', start: 1.5 }, { title: 'x', start: 5e12 }, { title: 'x'.repeat(61), start: 1 }, { title: 5, start: 1 }]) assert.equal((await a('PUT', '/api/more', bad)).status, 400, JSON.stringify(bad));
+  await fra('PUT', `/api/more/${amy}`, { allowed: false }); await hidden(a);
+});
+
+test('drinks: everyone counts their own, and the kinds and points are for everyone', async () => {
+  const env = environment(), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const get = async c => (await c('GET', '/api/drinks')).data, of = (d, name) => d.people.find(p => p.username === name), drink = (c, kind, change = 1, tonight = true) => c('POST', '/api/drinks', { kind, change, tonight });
+  // A night in Japan goes from noon to noon: 03:00 UTC.
+  assert.equal(nightOf(Date.UTC(2026, 11, 25, 2, 59)) + 1, nightOf(Date.UTC(2026, 11, 25, 3))); assert.equal(nightOf(Date.UTC(2026, 11, 25, 14, 59)), nightOf(Date.UTC(2026, 11, 25, 15)));
+  let d = await get(a);
+  assert.deepEqual(d.kinds.map(k => [k.id, k.points]), [['beer', 1], ['sake', 1], ['shot', 1], ['cocktail', 1]]); assert.deepEqual(d.people, [{ username: 'amy', mine: true, face: null, tonight: {}, all: {} }]);
+  const { id } = (await a('GET', '/api/me')).data, face = { name: 'Amy', color: 3 }; assert.equal((await a('PUT', `/api/users/${id}`, { face })).status, 200);
+  await Promise.all([1, 2, 3].map(() => drink(a, 'beer'))); await drink(b, 'sake');
+  d = await get(b); assert.deepEqual(of(d, 'amy'), { username: 'amy', mine: false, face, tonight: { beer: 3 }, all: { beer: 3 } }); assert.deepEqual(of(d, 'bob').tonight, { sake: 1 });
+  // Taking one off never goes below none, nor touches anyone else's.
+  await drink(b, 'sake', -1); await drink(b, 'sake', -1); await drink(b, 'beer', -1); await drink(a, 'beer', -1);
+  d = await get(b); assert.deepEqual([of(d, 'amy').all, of(d, 'bob').all], [{ beer: 2 }, {}]);
+  // An earlier night counts for all time only, and only the all-time tab takes from it.
+  await env.DB.prepare('UPDATE drinks SET night = night - 1').run(); await drink(a, 'beer');
+  d = await get(a); assert.deepEqual([of(d, 'amy').tonight, of(d, 'amy').all], [{ beer: 1 }, { beer: 3 }]);
+  await drink(a, 'beer', -1); await drink(a, 'beer', -1); assert.deepEqual(of(await get(a), 'amy').all, { beer: 2 });
+  await drink(a, 'beer', -1, false); assert.deepEqual(of(await get(a), 'amy').all, { beer: 1 });
+  // Anyone changes the kinds.
+  assert.equal((await b('PUT', '/api/drinks/beer', { name: 'Draft beer', icon: 'pint', points: 1.5 })).status, 200);
+  assert.deepEqual((await get(a)).kinds[0], { id: 'beer', name: 'Draft beer', icon: 'pint', points: 1.5, removed: false });
+  d = (await b('POST', '/api/drinks/kinds', { name: ' Umeshu ', icon: 'umeshu', points: 2 })).data; const made = d.kinds.at(-1); assert.equal(made.name, 'Umeshu');
+  for (const [m, p] of [['POST', 'kinds'], ['PUT', 'beer']]) assert.equal((await a(m, `/api/drinks/${p}`, { name: 'UMESHU', icon: 'beer', points: 1 })).status, 409);
+  // A removed kind still counts, cannot be added, and comes back by its name.
+  await drink(a, made.id); d = (await b('DELETE', `/api/drinks/${made.id}`)).data; assert.equal(d.kinds.at(-1).removed, true); assert.equal(of(d, 'amy').all[made.id], 1);
+  assert.equal((await drink(a, made.id)).status, 404); assert.equal((await a('PUT', `/api/drinks/${made.id}`, { name: 'x', icon: 'beer', points: 1 })).status, 404);
+  d = (await a('POST', '/api/drinks/kinds', { name: 'umeshu', icon: 'umeshu', points: 3 })).data; assert.deepEqual(d.kinds.at(-1), { id: made.id, name: 'umeshu', icon: 'umeshu', points: 3, removed: false });
+  for (const bad of [{ name: '', icon: 'beer', points: 1 }, { name: 'x'.repeat(31), icon: 'beer', points: 1 }, { name: 'x', icon: '<b>', points: 1 }, { name: 'x', icon: 'beer', points: -1 }, { name: 'x', icon: 'beer', points: 101 }, { name: 'x', icon: 'beer', points: '1' }, { name: 'x', icon: 'beer' }])
+    for (const [m, p] of [['POST', 'kinds'], ['PUT', 'beer']]) assert.equal((await a(m, `/api/drinks/${p}`, bad)).status, 400, JSON.stringify(bad));
+  for (const bad of [{ change: 1, tonight: true }, { kind: 'beer', change: 5, tonight: true }, { kind: 'beer', change: 1 }]) assert.equal((await a('POST', '/api/drinks', bad)).status, 400);
+  assert.equal((await drink(a, 'nope')).status, 404); assert.equal((await client(env)('GET', '/api/drinks')).status, 401);
+  await drink(a, 'shot'); await env.DB.prepare("UPDATE drinks SET count = 99 WHERE kind = 'shot'").run(); assert.equal((await drink(a, 'shot')).status, 400);
 });
 
 test('only files with a version in their address are kept by the browser', async () => {

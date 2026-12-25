@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bingo</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/bingo/bingo.css">
+</head>
+<body>
+<main>
+  <p class="soft"><a href="/">Lobby</a></p>
+  <h1>Bingo</h1>
+  <nav id="boards" aria-label="Which bingo">
+    <a href="#group">Group bingo</a>
+    <a href="#mine">My bingo</a>
+  </nav>
+  <p id="about" class="soft"></p>
+  <p id="open" class="soft" hidden>You have no password, so anyone can choose your name and see this. <a href="/">Set one on the home page</a></p>
+  <div id="bar"><p id="count" role="status"></p><button type="button" id="edit" hidden>Edit boxes</button></div>
+  <p id="problem" class="error" role="alert"></p>
+  <div id="board" role="group" aria-label="Bingo boxes"></div>
+  <section id="done" hidden>
+    <h2>Checked by</h2>
+    <ul id="who"></ul>
+  </section>
+</main>
+<dialog id="editor" aria-labelledby="editor-label">
+  <form id="editor-form">
+    <label id="editor-label">What this box says <input id="text" maxlength="60" required autocomplete="off"></label>
+    <div id="controls"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></div>
+  </form>
+</dialog>
+<script src="/bingo/bingo.js"></script>
+</body>
+</html>

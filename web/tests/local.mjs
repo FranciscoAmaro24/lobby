@@ -10,15 +10,25 @@ import { Play } from '../src/play.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
+/** D1 binds ?1, ?2… by number, but node's SQLite takes them for names and will not bind them by position.
+ *  So each becomes a plain ?, with its value repeated where it is used. A bare ? takes the number after the largest so far, as in SQLite. */
+function numbered(sql, args) {
+  if (!/\?\d/.test(sql)) return [sql, args];
+  const out = [];
+  let top = 0;
+  const text = sql.replace(/\?(\d*)/g, (_, n) => { const i = n ? Number(n) : top + 1; top = Math.max(top, i); out.push(args[i - 1]); return '?'; });
+  return [text, out];
+}
+
 export function database() {
   const db = new DatabaseSync(':memory:');
   for (const f of readdirSync(join(root, 'migrations')).sort()) db.exec(readFileSync(join(root, 'migrations', f), 'utf8'));
-  const statement = (sql, args = []) => ({
+  const statement = (sql, given = []) => { const [text, args] = numbered(sql, given); return {
     bind: (...a) => statement(sql, a),
-    first: async () => { const r = db.prepare(sql).get(...args); return r ? { ...r } : null; },
-    all: async () => ({ results: db.prepare(sql).all(...args).map(r => ({ ...r })) }),
-    run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...args).changes) } }),
-  });
+    first: async () => { const r = db.prepare(text).get(...args); return r ? { ...r } : null; },
+    all: async () => ({ results: db.prepare(text).all(...args).map(r => ({ ...r })) }),
+    run: async () => ({ meta: { changes: Number(db.prepare(text).run(...args).changes) } }),
+  }; };
   return {
     prepare: sql => statement(sql),
     async batch(list) { db.exec('BEGIN'); try { const out = []; for (const s of list) out.push(await s.run()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
