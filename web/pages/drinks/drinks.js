@@ -1,7 +1,7 @@
 /* Drinks: count your own, and the leaderboard. #all in the address shows all time. */
 (function () {
   'use strict';
-  const $ = id => document.getElementById(id), { draw, stageOf } = window.Drinks, icons = window.DrinkIcons;
+  const $ = id => document.getElementById(id), { stageOf } = window.Drinks, icons = window.DrinkIcons;
   let data = null, period = 'tonight', editing = false, kind = null, icon = 'beer', pending = 0, queue = Promise.resolve(), at = 0;
 
   function el(tag, props = {}, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
@@ -51,7 +51,7 @@
     $('leaders').replaceChildren(...ranked.map(p => {
       const rank = 1 + ranked.filter(o => o.score > p.score).length; // the same points, the same place
       const had = el('div', { className: 'had' }, ...data.kinds.filter(k => p.had[k.id]).map(k => { const s = picture(k.icon); s.title = k.name; s.append(el('span', { textContent: `${p.had[k.id]}` })); s.setAttribute('role', 'img'); s.setAttribute('aria-label', `${k.name}: ${p.had[k.id]}`); return s; }));
-      return el('li', { className: p.mine ? 'me' : '' }, el('span', { textContent: rank }), el('div', { className: 'man', innerHTML: draw(stageOf(p.now)) }),
+      return el('li', { className: p.mine ? 'me' : '' }, el('span', { textContent: rank }), el('div', { className: 'man', innerHTML: window.Drunk.svg(p.face || { name: p.username }, stageOf(p.now)) }),
         el('div', {}, el('span', { className: 'who', textContent: p.username }), had), el('div', { className: 'score' }, number(p.score), el('small', { textContent: p.score === 1 ? 'point' : 'points' })));
     }));
   }

@@ -10,9 +10,9 @@ async function board(db, user, night) {
   const [kinds, rows, users] = await Promise.all([
     db.prepare('SELECT id, name, icon, points, removed FROM drink_kinds ORDER BY created_at, id').all(),
     db.prepare('SELECT user_id, kind, sum(count) AS total, sum(CASE WHEN night = ? THEN count ELSE 0 END) AS tonight FROM drinks GROUP BY user_id, kind').bind(night).all(),
-    db.prepare('SELECT id, username FROM users WHERE id = ? OR id IN (SELECT user_id FROM drinks) ORDER BY username').bind(user.id).all(),
+    db.prepare('SELECT u.id, u.username, f.face FROM users u LEFT JOIN faces f ON f.user_id = u.id WHERE u.id = ? OR u.id IN (SELECT user_id FROM drinks) ORDER BY u.username').bind(user.id).all(),
   ]);
-  const people = new Map(users.results.map(u => [u.id, { username: u.username, mine: u.id === user.id, tonight: {}, all: {} }]));
+  const people = new Map(users.results.map(u => [u.id, { username: u.username, mine: u.id === user.id, face: u.face && JSON.parse(u.face), tonight: {}, all: {} }]));
   for (const r of rows.results) {
     const p = people.get(r.user_id);
     if (!p) continue; // joined in between

@@ -373,9 +373,10 @@ test('drinks: everyone counts their own, and the kinds and points are for everyo
   // A night in Japan goes from noon to noon: 03:00 UTC.
   assert.equal(nightOf(Date.UTC(2026, 11, 25, 2, 59)) + 1, nightOf(Date.UTC(2026, 11, 25, 3))); assert.equal(nightOf(Date.UTC(2026, 11, 25, 14, 59)), nightOf(Date.UTC(2026, 11, 25, 15)));
   let d = await get(a);
-  assert.deepEqual(d.kinds.map(k => [k.id, k.points]), [['beer', 1], ['sake', 1], ['shot', 1], ['cocktail', 1]]); assert.deepEqual(d.people, [{ username: 'amy', mine: true, tonight: {}, all: {} }]);
+  assert.deepEqual(d.kinds.map(k => [k.id, k.points]), [['beer', 1], ['sake', 1], ['shot', 1], ['cocktail', 1]]); assert.deepEqual(d.people, [{ username: 'amy', mine: true, face: null, tonight: {}, all: {} }]);
+  const { id } = (await a('GET', '/api/me')).data, face = { name: 'Amy', color: 3 }; assert.equal((await a('PUT', `/api/users/${id}`, { face })).status, 200);
   await Promise.all([1, 2, 3].map(() => drink(a, 'beer'))); await drink(b, 'sake');
-  d = await get(b); assert.deepEqual(of(d, 'amy'), { username: 'amy', mine: false, tonight: { beer: 3 }, all: { beer: 3 } }); assert.deepEqual(of(d, 'bob').tonight, { sake: 1 });
+  d = await get(b); assert.deepEqual(of(d, 'amy'), { username: 'amy', mine: false, face, tonight: { beer: 3 }, all: { beer: 3 } }); assert.deepEqual(of(d, 'bob').tonight, { sake: 1 });
   // Taking one off never goes below none, nor touches anyone else's.
   await drink(b, 'sake', -1); await drink(b, 'sake', -1); await drink(b, 'beer', -1); await drink(a, 'beer', -1);
   d = await get(b); assert.deepEqual([of(d, 'amy').all, of(d, 'bob').all], [{ beer: 2 }, {}]);

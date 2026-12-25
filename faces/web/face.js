@@ -345,8 +345,9 @@
   }
 
   /** The whole face as a tree, on a 200 by 200 square. leave: parts not to draw ('eyes', 'mouth', 'glasses'), for a face that
-   * shows them some other way, as Watashiwa's 3D heads do. */
-  function draw(input, { leave = [] } = {}) {
+   * shows them some other way, as Watashiwa's 3D heads do. change: shapes to draw in a part's place, around 0 0: mouth, eyes
+   * ([left, right], not mirrored) and cheeks (the same for both). The web's drinks page uses it. */
+  function draw(input, { leave = [], change = {} } = {}) {
     const a = sanitize(input), skip = new Set(leave);
     const s = SHAPES[a.face.shape], skin = colorOf(SKIN, a.face.skin), hair = colorOf(HAIR_COLORS, a.hair.color);
     const fav = colorOf(FAVOURITE, a.color);
@@ -369,12 +370,13 @@
       ellipse(100 - s.rx, 106, 4, 7, darker(skin, 0.1)), ellipse(100 + s.rx, 106, 4, 7, darker(skin, 0.1)),
       path(headPath(s), { fill: skin }),
       ...(a.extras.blush ? [ellipse(100 - gap / 2 - 6, cheekY, 10, 6, '#ef6f7f', { opacity: 0.35 }), ellipse(100 + gap / 2 + 6, cheekY, 10, 6, '#ef6f7f', { opacity: 0.35 })] : []),
+      ...(change.cheeks ? pair(gap / 2 + 6, cheekY, 0, 1, change.cheeks) : []),
       ...(a.extras.freckles ? [-1, 1].flatMap(side => [[-6, -2], [0, 2], [6, -1]].map(([dx, dy]) => circle(100 + side * (gap / 2 + 2 + dx), cheekY + dy, 1.4, darker(skin, 0.35)))) : []),
       ...(a.extras.mole ? [circle(100 + 3 * a.extras.moleX, 130 + 3 * a.extras.moleY, 2.2, darker(skin, 0.55))] : []),
       ...beard(a.extras.beard, hair, s, mouthY),
       g({ transform: `translate(100 ${noseY}) scale(${scaleOf(a.nose.size)})` }, ...noseShape(a.nose.style, skin)),
-      ...(skip.has('mouth') ? [] : [g({ transform: `translate(100 ${mouthY}) scale(${scaleOf(a.mouth.size)})` }, ...mouthShape(a.mouth.style, colorOf(LIP_COLORS, a.mouth.color)))]),
-      ...(skip.has('eyes') ? [] : pair(gap / 2, eyeY, 5 * a.eyes.tilt, scaleOf(a.eyes.size), eyeShape(a.eyes.style, colorOf(EYE_COLORS, a.eyes.color), darker(skin, 0.06)))),
+      ...(skip.has('mouth') ? [] : [g({ transform: `translate(100 ${mouthY}) scale(${scaleOf(a.mouth.size)})` }, ...change.mouth || mouthShape(a.mouth.style, colorOf(LIP_COLORS, a.mouth.color)))]),
+      ...(skip.has('eyes') ? [] : change.eyes ? change.eyes.map((kids, i) => g({ transform: `translate(${100 + (i ? gap : -gap) / 2} ${eyeY}) scale(${scaleOf(a.eyes.size)})` }, ...kids)) : pair(gap / 2, eyeY, 5 * a.eyes.tilt, scaleOf(a.eyes.size), eyeShape(a.eyes.style, colorOf(EYE_COLORS, a.eyes.color), darker(skin, 0.06)))),
       ...pair(browGap / 2, browY, 5 * a.brows.tilt, scaleOf(a.brows.size), browShape(a.brows.style, colorOf(HAIR_COLORS, a.brows.color))),
       hairGroup(hairFront),
       ...(skip.has('glasses') ? [] : glasses(a.extras.glasses, colorOf(GLASS_COLORS, a.extras.glassesColor), gap, eyeY, a.eyes.size)),
