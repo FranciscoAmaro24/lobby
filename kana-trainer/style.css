@@ -35,7 +35,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover { border-color: var(--ink); }
 button.primary kbd { color: inherit; opacity: .75; }
 button.link { border: 0; padding: 0; color: var(--accent); }
-nav { display: flex; gap: 20px; }
+nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
 nav button { border: 0; border-bottom: 2px solid transparent; padding: 4px 0; color: var(--soft); }
 nav button[aria-current] { color: var(--ink); border-color: var(--accent); }
 kbd { font: inherit; font-size: 13px; color: var(--soft); margin-left: 6px; }

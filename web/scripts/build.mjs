@@ -1,9 +1,10 @@
 /** Puts the site in dist/: the pages here, plus each app with lobby.js in charge of starting its scripts. */
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join } from 'node:path';
 import { buildSync } from 'esbuild';
+import { ads, SCRIPTS } from '../src/ads.js';
 import { APPS, KEYS } from '../src/apps.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist');
@@ -21,6 +22,11 @@ const items = APPS.map(a => `    <li><a href="/${a.id}/"><svg class="icon" viewB
 const home = join(dist, 'index.html');
 writeFileSync(home, replaceOnce(readFileSync(home, 'utf8'), '<!--APPS-->', items, 'index.html'));
 
+// The ads shown before an app opens, served from /friends/, since ad blockers stop anything from /ads/: the player, the animated ones, and the videos.
+const adsFrom = join(root, '../ads');
+cpSync(adsFrom, join(dist, 'friends'), { recursive: true, filter: p => !/^\.|\.md$/.test(basename(p)) });
+const ADS = ads(existsSync(join(adsFrom, 'videos')) ? readdirSync(join(adsFrom, 'videos')).map(name => ({ name, size: statSync(join(adsFrom, 'videos', name)).size })) : []);
+
 for (const app of APPS) {
   const out = join(dist, app.id);
   // Only what the page loads: no tests, servers or READMEs.
@@ -29,8 +35,8 @@ for (const app of APPS) {
   const scripts = [];
   let html = readFileSync(file, 'utf8').replace(/<script src="([^"]+)"><\/script>\n?/g, (_, src) => { scripts.push(src); return ''; });
   if (!scripts.length || /<script/i.test(html)) throw new Error(`${app.id}: its scripts could not be read`);
-  html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="/lobby.css">\n</head>', app.id);
-  html = replaceOnce(html, '</body>', `<script src="/merge.js"></script>\n<script src="/lobby.js" data-keys="${app.keys.join(' ')}" data-all="${KEYS.join(' ')}" data-larp="${app.score ? app.id : ''}" data-scripts="${scripts.join(' ')}"></script>\n</body>`, app.id);
+  html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="/lobby.css">\n<link rel="stylesheet" href="/friends/style.css">\n</head>', app.id);
+  html = replaceOnce(html, '</body>', `<script src="/merge.js"></script>\n<script src="/friends/player.js" data-list="${ADS.join(' ')}" data-scripts="${SCRIPTS.join(' ')}"></script>\n<script src="/lobby.js" data-keys="${app.keys.join(' ')}" data-all="${KEYS.join(' ')}" data-larp="${app.score ? app.id : ''}" data-scripts="${scripts.join(' ')}"></script>\n</body>`, app.id);
   writeFileSync(file, html);
 }
 // The site's icon, in the tab and on a phone's home screen. The apps' own pages have none.

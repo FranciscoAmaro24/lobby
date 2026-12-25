@@ -1,0 +1,24 @@
+/* The ad before an app opens (player.js). */
+html.spot-on { overflow: hidden; }
+/* The app has not started, and its bare page can be wider than a phone, which would stretch the ad too. */
+html.spot-on body > :not(#spot) { display: none !important; }
+#spot { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); background: #101014; color: #fff; font: 16px/1.4 system-ui, sans-serif; }
+#spot p { margin: 0; }
+#spot .spot-left { font-size: 15px; color: #c9c9d0; font-variant-numeric: tabular-nums; }
+#spot .spot-stage { position: relative; --shape: 16 / 9; width: min(960px, 100%, calc((100vh - 170px) * var(--shape))); width: min(960px, 100%, calc((100dvh - 170px) * var(--shape))); aspect-ratio: var(--shape); background: #000; }
+#spot canvas, #spot video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#spot canvas { image-rendering: pixelated; }
+#spot .spot-over { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 3% 4%; text-align: center; pointer-events: none; container-type: size; }
+#spot .spot-title { font-size: min(11cqh, 10cqw); font-weight: 800; line-height: 1.1; color: #fff; text-shadow: 3px 3px 0 #b3202a; }
+#spot .spot-small { font-size: clamp(12px, 4.4cqmin, 22px); background: rgba(0, 0, 0, 0.72); padding: 2px 10px; white-space: pre-wrap; }
+#spot .spot-small:empty { visibility: hidden; }
+#spot .spot-caption { min-height: 3em; max-width: 44em; font-size: 19px; text-align: center; }
+#spot-watch { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); font: inherit; font-size: 18px; padding: 12px 22px; min-height: 48px; border: 2px solid #fff; border-radius: 0; background: #101014; color: #fff; cursor: pointer; white-space: nowrap; }
+#spot-watch:disabled { color: #c9c9d0; cursor: default; }
+/* A phone held upright gets a taller picture; one on its side gives the words less room, and the picture more. */
+@media (max-aspect-ratio: 1/1) { #spot .spot-stage { --shape: 4 / 5; } }
+@media (max-height: 480px) {
+  #spot { gap: 4px; padding-block: 6px; }
+  #spot .spot-stage { width: min(100%, calc((100vh - 84px) * var(--shape))); width: min(100%, calc((100dvh - 84px) * var(--shape))); }
+  #spot .spot-caption { font-size: 15px; min-height: 1.4em; }
+}

@@ -10,6 +10,7 @@ A Mac launcher for my side projects, and the small apps written for it.
 | `kanji-trainer/` | The kanji of JLPT N5 and N4: meaning, reading, recall and listen |
 | `notebook/` | Notes, saved as Markdown files |
 | `faces/` | Avatar maker for the lobby's users |
+| `ads/` | The 30-second ads before the first app of the day on the website |
 | `dead-cert/` | Horse racing with pretend money: the winner explodes, and the dead get a funeral on the spot. On the website only |
 | `web/` | The website, kiko-lobby.dev: these apps with accounts, on Cloudflare |
 

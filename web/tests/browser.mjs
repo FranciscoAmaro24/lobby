@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 
-// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa | ads]: without the last word, everything.
 // rest is everything but the phone part; watashiwa is only Watashiwa's steps, which rest also runs.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -36,12 +36,14 @@ try {
   };
   const cdp = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
 
-  async function device() {
+  async function device({ ads = false } = {}) {
     const { browserContextId } = await cdp('Target.createBrowserContext');
     const { targetId } = await cdp('Target.createTarget', { url: 'about:blank', browserContextId, width: 1200, height: 800 });
     const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
     const on = (m, p) => cdp(m, p, sessionId);
     for (const d of ['Page', 'Runtime', 'Log', 'Network', 'DOM']) await on(`${d}.enable`);
+    // Everyone here has seen today's ad, but for the step about the ads.
+    if (!ads) await on('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('lobby.ad', JSON.stringify({ day: new Date().toDateString() })); } catch {}` });
     const run = async code => {
       const r = await on('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
@@ -526,7 +528,7 @@ try {
 
 
   }
-  if (part !== 'phone') {
+  if (part !== 'phone' && part !== 'ads') {
   await a.go('/dev/sign-in?user=amy');
   // Watashiwa: on the home page, with the 3D library, and in Japanese even when this device chose Turkish for Kana.
   await a.go('/'); assert.equal(await a.run(`!!document.querySelector('#apps a[href="/watashiwa/"]')`), true);
@@ -979,6 +981,53 @@ try {
     await a.run(`localStorage.removeItem('watashiwa.v1')`);
   }
   step('Watashiwa together: players see each other, race when they meet, and a leaderboard keeps the results');
+  }
+  if (part === 'all' || part === 'ads') {
+    // The ad before the first app of the day: 30 seconds that Escape, a hidden page and the app behind cannot shorten.
+    const v = await device({ ads: true }), other = await device(); const wait = ms => new Promise(r => setTimeout(r, ms));
+    await other.go('/dev/sign-in?user=bob'); await v.go('/dev/sign-in?user=amy');
+    // Meanwhile on a phone, upright and then on its side: all of it fits, and nothing scrolls.
+    const phone = (async () => {
+      const p = await device({ ads: true }), turned = (width, height) => { size = [width, height]; return p.on('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }); };
+      let size; await turned(375, 667); await p.on('Emulation.setTouchEmulationEnabled', { enabled: true }); await p.on('Emulation.setFocusEmulationEnabled', { enabled: true });
+      await p.go('/dev/sign-in?user=cat'); await p.go('/kana-trainer/', `document.getElementById('spot-watch')?.disabled === false`);
+      const [x, y] = await p.run(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('spot-watch').getBoundingClientRect())`);
+      await p.on('Input.synthesizeTapGesture', { x, y, gestureSourceType: 'touch' }); await p.until(`!document.getElementById('spot-watch')`, 'the tap starts it');
+      const from = Date.now(), at = async (s, name) => {
+        await wait(Math.max(0, s * 1000 - (Date.now() - from)));
+        assert.deepEqual(await p.run(`[...document.querySelectorAll('#spot p, #spot .spot-stage')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > ${size[0]} + 1 || r.top < -1 || r.bottom > ${size[1]} + 1); }).map(e => e.className)`), [], `${name}: off the screen`);
+        if (shots) writeFileSync(join(shots, `${name}.png`), Buffer.from((await p.on('Page.captureScreenshot')).data, 'base64'));
+      };
+      await at(2, 'ad-phone-1'); await at(6.5, 'ad-phone-2'); await at(10.5, 'ad-phone-3'); await at(15, 'ad-phone-4');
+      await turned(667, 375); await at(17.5, 'ad-phone-side-1'); await at(22, 'ad-phone-side-2'); await turned(375, 667); await at(24, 'ad-phone-5'); await at(28, 'ad-phone-6');
+      await p.until(`!document.getElementById('spot') && document.querySelector('main:not([hidden])')`, 'the app opens on the phone');
+    })(); phone.catch(() => {});
+    await v.on('Emulation.setFocusEmulationEnabled', { enabled: true }); // a tab behind another draws no frames
+    await v.go('/kana-trainer/', `document.getElementById('spot-watch')?.disabled === false`); await v.shot('ad-start');
+    assert.equal(await v.run(`!!window.KanaApp || !!document.querySelector('main:not([hidden])')`), false, 'the app waits');
+    const from = Date.now(); await v.run(`document.getElementById('spot-watch').click()`);
+    const at = async (s, name) => { await wait(Math.max(0, s * 1000 - (Date.now() - from))); await v.shot(name); };
+    await at(2, 'ad-1'); await at(3.4, 'ad-2'); assert.match(await v.run(`document.querySelector('#spot .spot-left').textContent`), /^Ad: 2\d seconds left$/);
+    for (const type of ['keyDown', 'keyUp']) await v.on('Input.dispatchKeyEvent', { type, key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    assert.equal(await v.run(`document.querySelectorAll('#spot button').length`), 0, 'nothing to skip it with');
+    assert.equal(await v.run(`[...document.body.children].every(e => e.id === 'spot' || e.inert || e.tagName === 'SCRIPT')`), true, 'the page behind cannot be used');
+    await at(7, 'ad-3'); await at(10.5, 'ad-4'); await at(13.9, 'ad-5'); await at(17.1, 'ad-6'); 
+    // Hidden, the time stands still.
+    const left = () => v.run(`Number(/\\d+/.exec(document.querySelector('#spot .spot-left').textContent)[0])`);
+    await v.run(`Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange'))`); await wait(100);
+    const was = await left(); await wait(2500); assert.equal(await left(), was, 'no time passes while it is hidden');
+    await v.run(`delete document.hidden; document.dispatchEvent(new Event('visibilitychange'))`);
+    await at(25.5, 'ad-7'); assert.match(await v.run(`document.getElementById('spot').textContent`), /bob, real customer/); await at(30.9, 'ad-8');
+    assert.ok(await v.run(`!!document.getElementById('spot')`), 'still on');
+    await v.until(`!document.getElementById('spot') && document.querySelector('main:not([hidden])')`, 'the app opens after the ad');
+    const took = (Date.now() - from) / 1000; assert.ok(took > 32, `it took ${took} s`);
+    await v.go('/faces/', `document.querySelector('#lobby-bar, .lobby-bar')`); await wait(300); assert.equal(await v.run(`!!document.getElementById('spot')`), false, 'once a day');
+    // An ad that cannot be loaded does not keep anyone from the app; nor is it counted as seen.
+    await v.run(`localStorage.removeItem('lobby.ad')`); await v.on('Network.setBlockedURLs', { urls: ['*doomdipper*'] });
+    await v.go('/kana-trainer/', `document.querySelector('main:not([hidden])')`); assert.equal(await v.run(`!!document.getElementById('spot') || !!localStorage.getItem('lobby.ad')`), false);
+    await v.on('Network.setBlockedURLs', { urls: [] });
+    await phone;
+    step('the ad: 30 seconds before the first app of the day, not skipped, and out of the way if it fails');
   }
   // Every page on a phone: nothing runs off the side, and everything to tap is large enough.
   if (part === 'all' || part === 'phone') {
