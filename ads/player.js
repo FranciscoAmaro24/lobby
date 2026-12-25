@@ -1,0 +1,125 @@
+/* Nothing the browser sees is called an ad: ad blockers would hide it, and with it the button that opens the app.
+   The ads: one, for 30 seconds, before the first app opened each day on a device. It cannot be skipped, and the time only
+   runs while it can be seen. If anything about it fails, the app opens as if there were none.
+   An ad is a name from data-ads: videos/<file>, or an animated one that has put itself in window.LobbyAdScenes[name] as
+   { SECONDS, lines(star), create(canvas, star) -> { draw(t), sounds, close() } }. */
+(root => {
+  const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000;
+  const MADE_UP = { username: 'Chad', face: null };
+
+  /** The ad to show now, or null: one a day, each in turn. seen is what was kept: { day, last }. */
+  function next(list, seen, today) {
+    let s = null; try { s = JSON.parse(seen); } catch { /* nothing kept */ }
+    if (!list.length || s?.day === today) return null;
+    return list[(list.indexOf(s?.last) + 1) % list.length];
+  }
+  /** Who is in it: anyone in the lobby but the person watching. */
+  function star(people, rng = Math.random) {
+    const others = Array.isArray(people) ? people.filter(p => p && !p.me && p.username) : [];
+    return others[Math.floor(rng() * others.length)] || MADE_UP;
+  }
+  if (typeof module !== 'undefined' && module.exports) { module.exports = { next, star }; return; }
+
+  const { list: ads = '', scripts = '' } = document.currentScript.dataset;
+  const LIST = ads.split(' ').filter(Boolean), SCRIPTS = scripts.split(' ').filter(Boolean);
+  const el = (tag, props = {}, ...children) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) if (k in e) e[k] = v; else e.setAttribute(k, v); e.append(...children); return e; };
+  const load = src => new Promise((ok, no) => document.body.append(el('script', { src, async: false, onload: ok, onerror: () => no(new Error(src)) })));
+
+  /** An animated ad, spoken by the browser's own voices and captioned. */
+  async function scene(name, stage, caption) {
+    const [people] = await Promise.all([fetch('/api/larp').then(r => (r.ok ? r.json() : {})).then(d => d.people).catch(() => null), Promise.all(SCRIPTS.map(load))]);
+    const who = star(people), ad = root.LobbyAdScenes[name], canvas = el('canvas', { width: 480, height: 270 }), over = el('div', { className: 'spot-over' });
+    stage.append(canvas, over);
+    const play = await ad.create(canvas, over, who), lines = ad.lines(who.username), synth = root.speechSynthesis;
+    let t = 0, said = -1, sound = 0, audio = null;
+    const beep = ([, from, to, long, kind = 'square']) => {
+      if (!audio) return;
+      const o = audio.createOscillator(), g = audio.createGain(), now = audio.currentTime;
+      o.type = kind; o.frequency.setValueAtTime(from, now); o.frequency.linearRampToValueAtTime(to, now + long);
+      g.gain.setValueAtTime(0.05, now); g.gain.linearRampToValueAtTime(0, now + long); o.connect(g).connect(audio.destination); o.start(); o.stop(now + long);
+    };
+    const speak = l => {
+      if (!synth || !root.SpeechSynthesisUtterance) return;
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(l.say || l.text), voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
+      u.lang = 'en'; u.voice = (l.star ? voices[1] : voices.find(v => v.default) || voices[0]) || null; u.pitch = l.star ? 0.6 : 1.1; u.rate = 1.12;
+      synth.speak(u);
+    };
+    return {
+      seconds: ad.SECONDS,
+      /** Called in the tap itself: an iPhone lets a page speak and sound only from then on. */
+      start() {
+        try { audio = new AudioContext(); audio.resume(); } catch { /* silent */ }
+        if (synth && root.SpeechSynthesisUtterance) synth.speak(new SpeechSynthesisUtterance(''));
+      },
+      /** dt seconds later. Returns the time in the ad. */
+      step(dt) {
+        t += dt;
+        const i = lines.findLastIndex(l => t >= l.at);
+        if (i > said) { said = i; speak(lines[i]); }
+        caption.textContent = i >= 0 && t < lines[i].to ? lines[i].text : '';
+        for (; sound < ad.SOUNDS.length && t >= ad.SOUNDS[sound][0]; sound++) beep(ad.SOUNDS[sound]);
+        play.draw(t);
+        return t;
+      },
+      hold(on) { if (on) { synth?.pause(); audio?.suspend(); } else { synth?.resume(); audio?.resume(); } },
+      close() { synth?.resume(); synth?.cancel(); audio?.close(); play.close(); },
+    };
+  }
+  /** A video, fetched whole first, so it neither stops to load nor needs a server that sends it in parts. */
+  async function video(name, stage) {
+    const r = await fetch(`/friends/${name}`); if (!r.ok) throw new Error(String(r.status));
+    const url = URL.createObjectURL(await r.blob()), v = el('video', { src: url, playsInline: true, disablePictureInPicture: true, preload: 'auto' });
+    await new Promise((ok, no) => { v.onloadedmetadata = ok; /* an iPhone loads no more than this before the tap */ v.onerror = () => no(new Error('the video cannot be played here')); });
+    stage.append(v); if (v.videoWidth) stage.style.setProperty('--shape', String(v.videoWidth / v.videoHeight)); // tall videos stay tall
+    let failed = null; const play = () => v.play().catch(e => { failed = e; });
+    return {
+      seconds: Math.min(MOST, v.duration || MOST),
+      start: play,
+      step() { if (failed || v.error) throw failed || v.error; return v.ended ? Infinity : v.currentTime; },
+      hold(on) { if (on) v.pause(); else { failed = null; play(); } },
+      close() { v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); },
+    };
+  }
+
+  /** Shows today's ad, if there is one still to see. Resolves when the app may open. */
+  async function show() {
+    const today = new Date().toDateString(), name = next(LIST, localStorage.getItem(SEEN), today);
+    if (!name) return;
+    const left = el('p', { className: 'spot-left' }, 'A word from our friends'), stage = el('div', { className: 'spot-stage' }), caption = el('p', { className: 'spot-caption' });
+    const watch = el('button', { type: 'button', id: 'spot-watch', disabled: true }, 'Loading the ad');
+    const box = el('section', { id: 'spot', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ad' }, left, stage, caption);
+    stage.append(watch);
+    const behind = [...document.body.children].filter(e => !e.inert); for (const e of behind) e.inert = true;
+    document.body.append(box); document.documentElement.classList.add('spot-on');
+    let ad = null, frame = 0, onHide = null, late = false;
+    try {
+      const making = name.startsWith('videos/') ? video(name, stage) : scene(name, stage, caption);
+      making.then(a => { if (late) a.close(); }, () => {});
+      ad = await Promise.race([making, new Promise((_, no) => setTimeout(() => { late = !ad; no(new Error('too slow')); }, PATIENCE))]);
+      watch.disabled = false; watch.textContent = 'Watch the ad'; watch.focus();
+      await new Promise(ok => { watch.onclick = () => { ad.start(); ok(); }; }); // browsers want a click before any sound
+      watch.remove();
+      onHide = () => ad.hold(document.hidden); document.addEventListener('visibilitychange', onHide);
+      await new Promise((ok, no) => {
+        let last = performance.now();
+        const tick = now => {
+          try {
+            const dt = Math.min(0.25, Math.max(0, now - last) / 1000); last = now; // time away does not count
+            const t = document.hidden ? 0 : ad.step(dt);
+            if (t >= ad.seconds) return ok();
+            if (!document.hidden) left.textContent = `Ad: ${Math.ceil(ad.seconds - t)} seconds left`;
+            frame = requestAnimationFrame(tick);
+          } catch (e) { no(e); }
+        };
+        frame = requestAnimationFrame(tick);
+      });
+      localStorage.setItem(SEEN, JSON.stringify({ day: today, last: name }));
+    } catch (e) { console.warn('The ad was left out:', e?.message); } finally {
+      cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', onHide);
+      try { ad?.close(); } catch { /* gone already */ }
+      box.remove(); for (const e of behind) e.inert = false; document.documentElement.classList.remove('spot-on');
+    }
+  }
+  root.LobbyAds = { show };
+})(typeof window !== 'undefined' ? window : globalThis);
