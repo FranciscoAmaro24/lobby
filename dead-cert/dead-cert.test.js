@@ -1,0 +1,116 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Horses = require('./horses.js'), Race = require('./race.js'), Season = require('./season.js'), Words = require('./words.js');
+
+const field = seed => Horses.field(seed), races = (n, graves = []) => Array.from({ length: n }, (_, s) => ({ horses: field(s), ...Race.run(field(s), graves, s) }));
+
+test('a field is six different horses with a family of four each, the same for the same seed', () => {
+  for (let s = 0; s < 200; s++) {
+    const f = field(s);
+    assert.equal(f.length, 6); assert.equal(new Set(f.map(h => h.name)).size, 6);
+    assert.deepEqual(f.map(h => h.number), [1, 2, 3, 4, 5, 6]);
+    for (const h of f) { assert.equal(h.family.length, 4); assert.ok(h.speed >= 1 && h.speed <= 5 && h.footing >= 1 && h.footing <= 5); }
+  }
+  assert.deepEqual(field(7), field(7)); assert.notDeepEqual(field(7), field(8));
+});
+test('names still run out gracefully, when everyone has been used', () => {
+  assert.equal(new Set(Horses.field(1, { used: Horses.NAMES }).map(h => h.name)).size, 6);
+});
+test('every race ends: each horse finishes once or dies once, at most three die, and the winner explodes', () => {
+  for (const { order, deaths, race } of races(500)) {
+    assert.deepEqual([...order, ...deaths.map(d => d.i)].sort(), [0, 1, 2, 3, 4, 5]);
+    assert.ok(deaths.length <= Race.MOST_DEATHS); assert.equal(race.runners[order[0]].state, 'exploded');
+    assert.equal(race.runners.filter(r => r.state === 'exploded').length, 1); assert.ok(race.t < 100);
+  }
+});
+test('most races have a funeral, but not all', () => {
+  const share = races(600).filter(r => r.deaths.length).length / 600;
+  assert.ok(share > 0.5 && share < 0.78, String(share));
+});
+test('the dead do not die again', () => {
+  let ghosts = 0;
+  for (const { horses, deaths } of races(500)) { const i = horses.findIndex(h => h.quirk === 'ghost'); if (i < 0) continue; ghosts++; assert.ok(!deaths.some(d => d.i === i)); }
+  assert.ok(ghosts > 50);
+  const s = [...Array(100).keys()].find(n => field(n).some(h => h.quirk === 'ghost')), f = field(s);
+  assert.equal(Race.prices(f, [], s, 20)[f.findIndex(h => h.quirk === 'ghost')].funeral, null);
+});
+test('a race can be run again exactly, cheers included, and a cheer changes it', () => {
+  const cheers = [{ step: 150, i: 2 }, { step: 400, i: 2 }], a = Race.run(field(3), [], 3, cheers), b = Race.run(field(3), [], 3, cheers), c = Race.run(field(3), [], 3);
+  assert.deepEqual([a.order, a.deaths, a.race.t], [b.order, b.deaths, b.race.t]);
+  assert.notEqual(a.race.t, c.race.t);
+});
+test('only three cheers, and none for the dead', () => {
+  const race = Race.create(field(1), [], 1); Race.step(race);
+  race.runners[4].state = 'dead'; assert.equal(Race.cheer(race, 4), false); assert.equal(Race.cheer(race, -1), false);
+  for (let k = 0; k < Race.CHEERS; k++) assert.equal(Race.cheer(race, 0), true);
+  assert.equal(Race.cheer(race, 0), false);
+});
+test('a gravestone is one more thing to fall over, in its own lane', () => {
+  const graves = [60, 90, 160, 190, 270, 300, 390, 420].map(x => ({ lane: 0, x }));
+  const deaths = list => list.filter(r => r.deaths.some(d => d.i === 0)).length;
+  const clean = races(600), stones = races(600, graves);
+  assert.ok(deaths(stones) > deaths(clean) * 1.4, `${deaths(stones)} against ${deaths(clean)}`);
+  assert.ok(stones.some(r => r.deaths.some(d => d.how === 'stone')));
+  assert.ok(stones.every(r => r.deaths.every(d => d.how !== 'stone' || d.i === 0)));
+});
+test('prices follow the chances, and the bookmaker keeps a little', () => {
+  const p = Race.prices(field(5), [], 5, 400), sum = p.reduce((s, x) => s + 1 / x.win, 0);
+  assert.ok(sum > 1.05 && sum < 1.25, String(sum));
+  for (const x of p) { assert.ok(x.win >= x.place); assert.ok(x.place >= 1.05); }
+  const maker = Race.bookmaker(field(5), [], 5, 400); while (!maker.done) maker.more(7);
+  assert.deepEqual(maker.prices(), p, 'a little at a time gives the same');
+});
+test('bets: win, top 2 and funeral', () => {
+  const bets = [{ i: 0, kind: 'win' }, { i: 1, kind: 'win' }, { i: 1, kind: 'place' }, { i: 2, kind: 'place' }, { i: 3, kind: 'funeral' }, { i: 0, kind: 'funeral' }].map(b => ({ ...b, stake: 10, pays: 2.55 }));
+  assert.deepEqual(Race.settle(bets, [0, 1, 2], [{ i: 3 }]).map(b => b.back), [25, 0, 25, 0, 25, 0]);
+});
+
+const facts = { into: 'ducks', epitaph: () => 'Neigh more.' };
+test('a race is paid for first, and what it won comes at the end', () => {
+  const s = Season.blank(9), { horses } = Season.next(s);
+  Season.begin(s, [{ i: 2, kind: 'win', stake: 100, pays: 4 }, { i: 1, kind: 'funeral', stake: 50, pays: 6 }]);
+  assert.equal(s.carrots, 850);
+  const r = Season.end(s, horses, [2, 0, 3, 4, 5], [{ i: 1, how: 'fence', x: 225 }], facts);
+  assert.deepEqual([r.staked, r.back, s.carrots, s.best, s.races, s.pending], [150, 700, 1550, 1550, 1, null]);
+  assert.throws(() => Season.begin(s, [{ i: 0, kind: 'win', stake: 1551, pays: 2 }])); assert.equal(s.carrots, 1550);
+});
+test('the dead leave a gravestone, clear of the fences, and a child who runs next', () => {
+  const s = Season.blank(9), { horses } = Season.next(s);
+  Season.begin(s, []); Season.end(s, horses, [2, 0, 3, 4, 5], [{ i: 1, how: 'fence', x: 225 }], facts);
+  assert.equal(s.graves[0].lane, 1); for (const f of Race.FENCES) assert.ok(Math.abs(s.graves[0].x - f) >= 13);
+  const child = Season.next(s).horses.find(h => h.parent); assert.equal(child.parent, horses[1].name); assert.equal(child.quirk, 'revenge'); assert.equal(child.name, `${horses[1].name} Junior`);
+  assert.equal(s.hall[0].name, horses[2].name);
+});
+test('names go on down the family', () => {
+  let n = 'Gerald'; const line = [n]; for (let k = 0; k < 4; k++) line.push(n = Horses.heirName(n));
+  assert.deepEqual(line, ['Gerald', 'Gerald Junior', 'Gerald III', 'Gerald IV', 'Gerald V']);
+  assert.equal(Horses.heirName('Gerald X'), 'Gerald the Last');
+});
+test('a long season stays in order: graves and memory are limited, and a saved copy reads back the same', () => {
+  const s = Season.blank(4);
+  for (let k = 0; k < 150; k++) { const n = Season.next(s); Season.begin(s, []); const r = Season.finishPending(s); assert.equal(n.horses[0].name, r.horses[0].name); Season.end(s, r.horses, r.order, r.deaths, facts); }
+  assert.equal(s.races, 150); assert.equal(s.graves.length, Season.MOST_GRAVES); assert.ok(s.fallen.length <= 60 && s.hall.length <= 60 && s.heirs.length <= 6);
+  for (const a of s.graves) for (const b of s.graves) if (a !== b && a.lane === b.lane) assert.ok(Math.abs(a.x - b.x) >= 13);
+  assert.deepEqual(Season.load(JSON.stringify(s), 1), s);
+});
+test('a race left half way ends as it would have, with the cheers already given', () => {
+  const s = Season.blank(12), n = Season.next(s); Season.begin(s, [{ i: 0, kind: 'win', stake: 10, pays: 3 }]); s.pending.cheers.push({ step: 200, i: 0 });
+  const again = Season.load(JSON.stringify(s), 1), r = Season.finishPending(again), e = Race.run(n.horses, n.graves, n.seed, [{ step: 200, i: 0 }]);
+  assert.deepEqual([r.order, r.deaths], [e.order, e.deaths]);
+});
+test('odd saved copies are cleaned, not believed', () => {
+  assert.deepEqual(Season.load('nonsense', 5), Season.blank(5)); assert.deepEqual(Season.load('[1]', 5), Season.blank(5));
+  const s = Season.load(JSON.stringify({ carrots: -5, seed: 'x', graves: [{ lane: 9, x: 1, name: 'A' }, { lane: 1, x: 50, name: 'B' }], heirs: [{ name: 'C', parent: 'D', coat: ['red', 'blue'] }], pending: { bets: [{ i: 0, kind: 'win', stake: 5, pays: 1e9 }], cheers: 3 } }), 5);
+  assert.equal(s.carrots, 1000); assert.equal(s.seed, 5); assert.equal(s.graves.length, 1); assert.equal(s.heirs.length, 0); assert.deepEqual(s.pending, { bets: [], cheers: [] });
+});
+test('out of carrots, there are some behind the stables; otherwise not', () => {
+  const s = Season.blank(1); assert.equal(Season.beg(s), false); s.carrots = 3; assert.equal(Season.beg(s), true); assert.equal(s.carrots, 203);
+});
+test('every line can be filled in, for every way to go and every mood', () => {
+  const h = field(1)[0], all = [], walk = v => (typeof v === 'string' ? all.push(v) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : null); walk(Words);
+  assert.ok(all.length > 120); for (const t of all) assert.doesNotMatch(Horses.fill(t, h, { other: 2, place: 3 }), /[{}]|undefined/);
+  assert.equal(Horses.fill('{He} fell, {name}. {his}', { name: 'Kevin', sex: 'f' }), 'She fell, Kevin. her');
+  for (const how of ['fence', 'stone', ...Race.ACTS]) { assert.ok(Words.death[how]); assert.ok(Words.how[how]); assert.ok(Words.epitaphs(how).length > 5); }
+  for (const m of [...Object.keys(Race.MOODS), 'rocket']) assert.ok(Words.mood[m].length);
+  for (const into of Object.keys(Words.into)) assert.ok(Words.explode[into]);
+});

@@ -34,3 +34,8 @@ test("Kana's Words sessions from both devices are kept; its settings come from t
   assert.deepEqual(r.reading, { script: 'k', count: 5, runs: [{ at: 1 }, { at: 2 }, { at: 3 }], seen: ['a', 'b', 'c'] });
   assert.equal(merge('kana-trainer.v1', { facts: {} }, { facts: {} }).reading, undefined);
 });
+
+test('Dead Cert keeps the later copy whole: carrots cannot be joined', () => {
+  const older = { carrots: 5000, races: 3, updated: 10 }, newer = { carrots: 20, races: 4, updated: 20 };
+  assert.deepEqual(merge('dead-cert.v1', older, newer), newer); assert.deepEqual(merge('dead-cert.v1', newer, older), newer);
+});

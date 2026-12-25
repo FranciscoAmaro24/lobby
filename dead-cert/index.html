@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dead Cert</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Dead Cert</h1>
+  <nav>
+    <button type="button" data-go="races">Races</button>
+    <button type="button" data-go="cemetery">Cemetery</button>
+    <button type="button" id="sound"></button>
+  </nav>
+  <p id="purse" title="Pretend money: carrots cannot be bought or cashed in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 7h8l-4 16z" fill="#ee7a1d"/><path d="M12 7 8 1M12 7V1M12 7l4-6" stroke="#3f8a3a" stroke-width="2.4" fill="none"/></svg><b id="carrots"></b> carrots</p>
+</header>
+
+<main id="races">
+  <div id="stage">
+    <canvas id="course" role="img" aria-label="The racecourse. What happens is told in words below."></canvas>
+    <p id="banner" hidden></p>
+    <div id="service" hidden><p class="small">In memory of</p><p class="who"></p><p class="line" role="status"></p></div>
+  </div>
+
+  <section id="card">
+    <div class="title"><h2 id="race-name"></h2><p id="going"></p></div>
+    <ol id="runners"></ol>
+    <div id="slip">
+      <div class="stake"><label for="stake">Carrots per bet</label><input id="stake" type="number" inputmode="numeric" min="1" step="1" value="50">
+        <span class="chips"><button type="button" data-stake="10">10</button><button type="button" data-stake="50">50</button><button type="button" data-stake="250">250</button><button type="button" data-stake="all">All of it</button></span></div>
+      <p id="slip-says" role="status"></p>
+      <button type="button" id="beg" hidden></button>
+      <button type="button" id="start" class="primary"></button>
+    </div>
+    <p class="rules">Tap a price to bet, and again to take it back. The stake comes back times the price: <b>Win</b> if it finishes first, <b>Top 2</b> if it finishes first or second, <b>Funeral</b> if it dies on the way. Carrots are pretend money; they cannot be bought or cashed in.</p>
+  </section>
+
+  <section id="live" hidden>
+    <div id="controls">
+      <button type="button" id="cheer" class="primary"></button>
+      <button type="button" id="flower" hidden>Throw a flower</button>
+      <button type="button" id="rush" hidden>Get on with it</button>
+      <p id="cheer-note"></p>
+      <ul id="my-bets"></ul>
+    </div>
+    <ol id="log" role="log" aria-label="Commentary"></ol>
+  </section>
+
+  <section id="result" hidden></section>
+</main>
+
+<main id="cemetery" hidden></main>
+
+<script src="horses.js"></script>
+<script src="race.js"></script>
+<script src="season.js"></script>
+<script src="words.js"></script>
+<script src="sound.js"></script>
+<script src="draw.js"></script>
+<script src="scene.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

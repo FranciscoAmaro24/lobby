@@ -31,7 +31,7 @@ jobs:
         working-directory: web
       - run: node scripts/build.mjs && node --test
         working-directory: web
-      - run: node --test kana-trainer/*.test.js kanji-trainer/*.test.js notebook/*.test.js math-trainer/*.test.js faces/*.test.js watashiwa/*.test.js
+      - run: node --test kana-trainer/*.test.js kanji-trainer/*.test.js notebook/*.test.js math-trainer/*.test.js faces/*.test.js watashiwa/*.test.js dead-cert/*.test.js
       - run: python -m unittest
         working-directory: notebook
       - run: python -m unittest

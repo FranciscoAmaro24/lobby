@@ -41,6 +41,8 @@
     const later = (b.updated || 0) > (a.updated || 0) ? b : a;
     return { ...a, ...later, beaten: most(a.beaten, b.beaten), ...(a.items || b.items ? { items: most(a.items, b.items) } : {}) };
   };
+  // Dead Cert: carrots won on one device cannot be added to those lost on another, so the later copy is the one that counts.
+  MERGE['dead-cert.v1'] = (a, b) => ((b.updated || 0) > (a.updated || 0) ? b : a);
   // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), and Kanji keep the same shape.
   MERGE['kana-trainer.tr.v1'] = MERGE['kana-trainer.v1'];
   MERGE['kanji-trainer.v1'] = MERGE['kana-trainer.v1'];
