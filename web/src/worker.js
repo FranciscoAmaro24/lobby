@@ -1,6 +1,7 @@
 /** The lobby on the web: checks who is signed in, then serves the pages and each person's own data. */
 import * as auth from './auth.js';
 import { KEYS } from './apps.js';
+import { bingo } from './bingo.js';
 import { HEADERS, Problem, reply } from './http.js';
 import { images } from './images.js';
 import { extraOf, larp, scoreOf } from './larp.js';
@@ -187,6 +188,7 @@ async function api(request, url, env, ctx) {
   if (area === 'progress' && id !== null) return progress(request, db, user, id);
   if (area === 'images') return images(request, db, user, id);
   if (area === 'photos') return photos(request, db, env.PHOTOS, user, id);
+  if (area === 'bingo') return bingo(request, db, user, id);
   if (area === 'speech') return speech(request, env.AI, id);
   if (area === 'notes') return notes(request, db, user, id, data => tell(env, ctx, data));
   throw new Problem(404, 'not found');

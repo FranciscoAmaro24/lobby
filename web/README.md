@@ -1,6 +1,6 @@
 # The lobby on the web
 
-https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Kanji, Notebook, Faces and Photos, with an account for each person.
+https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Kanji, Notebook, Faces, Photos and Bingo, with an account for each person.
 It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`, a private R2 bucket for
 photos, `kiko-lobby-photos`, and a Durable Object (`src/room.js`) that knows who has the notebook open. The apps are taken from the
 folders beside this one when the site is built, so a change to an app reaches the site at the next deploy.
@@ -43,6 +43,8 @@ password on the home page.
 | `progress` | One JSON value per trainer store, with a version number |
 | `notes` | The notebook, shared: everyone can read, change and delete every note. Deleted ones are only marked (`deleted_at`), so they can be recovered by hand |
 | `images` | Images in notes, up to 1 MB each. They stay when a note is deleted |
+| `bingo` | The group's 25 boxes, whether each is checked, and by whom |
+| `own_bingo` | Each person's own 25 boxes. Deleted with their account |
 | `photos` | Who added each photo, its caption and size. The files are in R2. Deleting a photo removes it for good |
 
 The trainers still save in the browser first. `pages/lobby.js` copies that to the account, and `pages/merge.js` joins the
@@ -55,6 +57,12 @@ Change the tables with a new file in `migrations/`, then `npx wrangler d1 migrat
 `/photos/` is one wall for everyone. The browser makes each photo smaller (2400 pixels at most), which also removes the
 place it was taken. Uploads stop at 8 GB in total, below the 10 GB that R2 stores for free. Apple has no supported way for
 a website to read an iCloud library, so photos are chosen by hand; on an iPhone the picker shows the iCloud library.
+
+## Bingo
+
+`/bingo/` has the group's board, which everyone signed in sees and checks together, and "My bingo", which only its owner can read
+or change. Owners of the lobby change what the group's boxes say; a changed box stays checked. Someone's own board is copied from the group's the
+first time they open it, and is separate after that. An open page asks for the board again when it is returned to, not on a timer.
 
 ## Staying inside the free plan
 
