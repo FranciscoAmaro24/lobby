@@ -300,6 +300,41 @@ test('the photo showcase', async () => {
   assert.equal(env.PHOTOS.files.size, 0); assert.deepEqual((await a('GET', '/api/photos')).data.photos, []);
 });
 
+test('the bingo: everyone checks the group\'s, owners change it, and each person has their own', async () => {
+  const env = environment(), boss = await member(env, 'boss', { owner: 1 }), a = await member(env, 'amy'), b = await member(env, 'bob');
+  const get = async (who, at = '') => (await who('GET', `/api/bingo${at}`)).data, put = (who, data, at = '') => who('PUT', `/api/bingo${at}`, data);
+  let board = await get(a);
+  assert.equal(board.boxes.length, 25); assert.deepEqual(board.boxes[12], { text: 'We lose a soldier', checked: false, by: null });
+  assert.equal(board.editable, false); assert.equal((await get(boss)).editable, true);
+  // A check is for everyone, and stays with whoever made it first; anyone can take it away.
+  assert.equal((await put(a, { place: 12, checked: true })).status, 200); await put(b, { place: 12, checked: true });
+  assert.deepEqual((await get(b)).boxes[12], { text: 'We lose a soldier', checked: true, by: 'amy' });
+  // Only owners change the text, which keeps the check.
+  assert.equal((await put(a, { place: 12, text: 'mine now' })).status, 403);
+  assert.equal((await put(boss, { place: 12, text: ' Lost one ' })).status, 200);
+  assert.deepEqual((await get(a)).boxes[12], { text: 'Lost one', checked: true, by: 'amy' });
+  // Your own starts as an unchecked copy, and nothing done to either board reaches the other.
+  board = await get(a, '/mine');
+  assert.equal(board.editable, true); assert.equal(board.boxes.length, 25); assert.deepEqual(board.boxes[12], { text: 'Lost one', checked: false, by: null });
+  assert.equal((await put(a, { place: 0, text: 'secret plan' }, '/mine')).status, 200); await put(a, { place: 0, checked: true }, '/mine');
+  await put(boss, { place: 1, text: 'later change' });
+  assert.deepEqual((await get(a, '/mine')).boxes.slice(0, 2), [{ text: 'secret plan', checked: true, by: null }, { text: 'police encounter', checked: false, by: null }]);
+  for (const who of [b, boss]) for (const at of ['', '/mine']) assert.ok(!JSON.stringify(await get(who, at)).includes('secret plan'));
+  const { id } = (await a('GET', '/api/me')).data;
+  for (const at of [`/${id}`, '/amy', '/mine/x']) assert.equal((await b('GET', `/api/bingo${at}`)).status, 404);
+  await put(b, { place: 12, checked: false }); assert.deepEqual((await get(a)).boxes[12], { text: 'Lost one', checked: false, by: null });
+  for (const bad of [{}, { place: 25, checked: true }, { place: -1, checked: true }, { place: 1.5, checked: true }, { place: '1', checked: true }, { place: 1 }, { place: 1, checked: 1 }, { place: 1, checked: true, text: 'x' }, { place: 1, text: ' ' }, { place: 1, text: 5 }, { place: 1, text: 'x'.repeat(61) }])
+    for (const at of ['', '/mine']) assert.equal((await put(boss, bad, at)).status, 400, JSON.stringify(bad));
+  assert.equal((await boss('DELETE', '/api/bingo')).status, 405);
+  for (const at of ['', '/mine']) assert.equal((await client(env)('GET', `/api/bingo${at}`)).status, 401);
+  assert.equal((await client(env)('GET', '/bingo/')).status, 302); assert.equal((await a('GET', '/bingo/')).status, 200);
+  assert.equal((await a('PUT', '/api/bingo', { place: 1, checked: true }, { Origin: 'https://evil.example' })).status, 403);
+  // Someone deleted takes their own board with them; what they checked for the group stays, without a name.
+  await put(a, { place: 3, checked: true }); assert.equal((await boss('DELETE', `/api/people/${id}`)).status, 200);
+  assert.equal((await env.DB.prepare('SELECT count(*) AS n FROM own_bingo WHERE user_id = ?').bind(id).first()).n, 0);
+  assert.deepEqual([(await get(b)).boxes[3]].map(x => [x.checked, x.by]), [[true, null]]);
+});
+
 test('only files with a version in their address are kept by the browser', async () => {
   const env = environment(), a = await member(env, 'amy'), cache = async p => (await a('GET', p)).headers.get('Cache-Control');
   const page = (await a('GET', '/notebook/')).text, [src] = /\/lobby\.js\?v=[0-9a-f]{12}/.exec(page);

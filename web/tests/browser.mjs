@@ -471,6 +471,18 @@ try {
   await p.go('/', `document.getElementById('username').textContent`); await p.shot('home-photos');
   step('photos: add, look, caption and delete, and others only look');
 
+  // The bingo: a check on the group's board reaches the others, and your own board is yours to change.
+  await p.go('/bingo/', `document.querySelectorAll('#board button').length === 25`); assert.equal(await p.run(`document.getElementById('edit').hidden`), true);
+  await p.run(`for (const i of [0, 6, 12, 18, 24]) document.querySelectorAll('#board button')[i].click()`); await p.until(`document.getElementById('who').textContent.includes('bob') && !document.getElementById('who').textContent.includes('you')`);
+  assert.match(await p.run(`document.getElementById('count').textContent`), /^5 of 25 checked. Bingo! 1 line$/); await p.shot('bingo', 1200, 1100); await p.shot('bingo-phone', 390, 800);
+  await q.go('/bingo/', `document.querySelectorAll('#board [aria-pressed=true]').length === 5`);
+  await q.run(`location.hash = 'mine'`); await q.until(`document.querySelectorAll('#board [aria-pressed=false]').length === 25 && !document.getElementById('edit').hidden`);
+  await q.run(`document.getElementById('edit').click(); document.querySelector('#board button').click(); document.getElementById('text').value = 'climb Fuji'; document.getElementById('editor-form').requestSubmit(); document.getElementById('edit').click(); document.querySelector('#board button').click()`);
+  await q.until(`fetch('/api/bingo/mine').then(r => r.json()).then(d => d.boxes[0].text === 'climb Fuji' && d.boxes[0].checked)`);
+  await q.go('/'); await q.go('/bingo/#mine', `document.querySelector('#board button')?.textContent === 'climb Fuji'`); await q.shot('bingo-mine', 1200, 1100);
+  await q.run(`location.hash = 'group'`); await q.until(`document.querySelector('#board button')?.textContent === 'infinite sake'`);
+  step('bingo: the group checks one board, and your own is separate');
+
   // Requests are limited, so a second visit asks only for the page and its data, and practice does not send every answer.
   const r = await device(); await r.go('/dev/sign-in?user=bob'); await r.go('/notebook/', `document.querySelectorAll('#list button').length`); await r.go('/');
   requests.length = 0; await r.go('/notebook/', `document.querySelectorAll('#list button').length`);
@@ -980,7 +992,7 @@ try {
     assert.equal(await q.run(`Math.round(document.querySelector('.stage').getBoundingClientRect().top)`), 0);
     for (const t of await q.run(`[...document.querySelectorAll('#tabs button')].map((_, i) => i)`)) { await q.run(`document.querySelectorAll('#tabs button')[${t}].click()`); await look(`faces-${t}`); }
     await q.run('window.onbeforeunload = null');
-    await q.go('/photos/'); await look('photos'); await q.go('/larp/', `document.querySelector('#board tbody tr')`); await look('larp');
+    await q.go('/photos/'); await look('photos'); await q.go('/bingo/', `document.querySelector('#board button')`); await look('bingo'); await q.run(`location.hash = 'mine'`); await q.until(`!document.getElementById('edit').hidden`); await q.run(`document.getElementById('edit').click(); document.querySelector('#board button').click()`); await look('bingo-edit'); await q.go('/larp/', `document.querySelector('#board tbody tr')`); await look('larp');
 
     // The notebook shows the list or a note, and the phone's way back leads to the list.
     const panes = () => q.run(`['list', 'editor'].filter(id => document.getElementById(id).checkVisibility()).join()`);
