@@ -69,8 +69,8 @@ first time they open it, and is separate after that. An open page asks for the b
 ## Drinks
 
 At `/drinks/` everyone counts their own drinks and sees the leaderboard, for tonight (noon to noon in Japan) or all time. Everyone can
-change the kinds of drinks and their points; points are worked out when asked for, so a change counts for earlier drinks too. Each person's office
-worker gets drunker with the number of drinks they had tonight, and passes out after 12. The icons are in `pages/drinks/icons.js`.
+change the kinds of drinks and their points; points are worked out when asked for, so a change counts for earlier drinks too. Each person's face
+gets drunker (`pages/drinks/drunk.js`) with the number of drinks they had tonight, and passes out after 12. The icons are in `pages/drinks/icons.js`.
 
 ## Staying inside the free plan
 
