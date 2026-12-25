@@ -150,7 +150,9 @@
       if (unsent) later(k, 0);
     }));
   }
-  function start() {
+  /** The app's own scripts, once the day's ad, if there is one, is over (ads/player.js). */
+  async function start() {
+    try { await window.LobbyAds?.show(); } catch { /* the app matters more */ }
     for (const src of (scripts || '').split(' ').filter(Boolean)) {
       const s = document.createElement('script');
       s.src = src; s.async = false; // keeps their order

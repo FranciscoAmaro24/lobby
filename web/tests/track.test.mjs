@@ -36,7 +36,7 @@ test('a whole race: bets seen by all, both ready, cheers, the same result everyw
   assert.deepEqual(b.row('amy').bets[0], { i: 0, kind: 'win', stake: 300, pays: prices[0].win }, 'at the price here, not the one sent');
   for (const bad of [[{ i: 0, kind: 'win', stake: 1001 }], [{ i: 0, kind: 'win', stake: 600 }, { i: 1, kind: 'win', stake: 600 }], [{ i: 6, kind: 'win', stake: 1 }], [{ i: 0, kind: 'pays', stake: 1 }], [{ i: 0, kind: 'win', stake: -5 }], [{ i: 0, kind: 'win', stake: 1.5 }], [{ i: 0, kind: 'win', stake: 1 }, { i: 0, kind: 'win', stake: 1 }], [null]]) await a.say({ bets: bad });
   assert.equal(b.row('amy').bets.length, 2, 'bad slips change nothing');
-  await b.say({ bets: [{ i: 2, kind: 'funeral', stake: 50 }] });
+  await b.say({ bets: [{ i: prices.findIndex(x => x.funeral), kind: 'funeral', stake: 50 }] }); // a ghost has no price for it
   await a.say({ ready: true }); assert.equal(b.all('off').length, 0); assert.equal(b.all('closes').at(-1), 30_000); assert.equal(b.row('amy').ready, true);
   await b.say({ ready: true }); assert.equal(a.all('off').length, 1); assert.equal(a.row('amy').carrots, 600); assert.equal(a.row('bob').carrots, 950);
   await a.say({ bets: [] }); assert.equal(a.row('amy').carrots, 600, 'no taking it back');
