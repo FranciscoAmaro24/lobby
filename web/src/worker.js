@@ -2,6 +2,7 @@
 import * as auth from './auth.js';
 import { KEYS } from './apps.js';
 import { bingo } from './bingo.js';
+import { drinks } from './drinks.js';
 import { HEADERS, Problem, reply } from './http.js';
 import { images } from './images.js';
 import { extraOf, larp, scoreOf } from './larp.js';
@@ -190,6 +191,7 @@ async function api(request, url, env, ctx) {
   if (area === 'images') return images(request, db, user, id);
   if (area === 'photos') return photos(request, db, env.PHOTOS, user, id);
   if (area === 'more') return more(request, db, user, id);
+  if (area === 'drinks') return drinks(request, db, user, id);
   if (area === 'bingo') return bingo(request, db, user, id);
   if (area === 'speech') return speech(request, env.AI, id);
   if (area === 'notes') return notes(request, db, user, id, data => tell(env, ctx, data));

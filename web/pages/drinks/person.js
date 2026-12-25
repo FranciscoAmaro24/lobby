@@ -80,5 +80,5 @@
   const beer = level => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">${mug(level)}</svg>`)}`;
   /** Seven equal steps from 0 to 12 beers; more than 12 is passed out. */
   const stageOf = beers => (beers > 12 ? 7 : Math.min(6, Math.floor(Math.max(0, beers) / 12 * 7)));
-  window.Drinks = { draw, beer, stageOf };
+  window.Drinks = { draw, beer, mug, stageOf };
 })();

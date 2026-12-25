@@ -497,6 +497,15 @@ try {
   await env.DB.prepare('DELETE FROM more_people').run(); await env.DB.prepare("UPDATE users SET keeper = 0, owner = 0 WHERE username = 'bob'").run();
   step('/more/: only for people let in, and it counts in beers');
 
+  // The drinks: counted by each person, seen by all, and anyone makes a new kind.
+  const pour = (c, label, times = 1) => c.run(`for (let i = 0; i < ${times}; i++) document.querySelector('[aria-label="${label}"]').click()`), ranking = `[...document.querySelectorAll('#leaders li')].map(l => l.querySelector('.who').textContent + ' ' + parseFloat(l.querySelector('.score').textContent)).join()`, counted = (c, all) => c.until(`fetch('/api/drinks').then(r => r.json()).then(d => JSON.stringify(d.people.find(p => p.mine).all) === '${all}')`);
+  await p.go('/drinks/', `document.querySelectorAll('#mine li').length === 4 && !document.getElementById('nobody').hidden`);
+  await pour(p, 'One more: Beer', 5); await pour(p, 'One more: Shot', 3); await pour(p, 'One fewer: Shot'); await counted(p, '{"beer":5,"shot":2}');
+  await q.go('/drinks/', `document.querySelectorAll('#leaders li').length === 1`); await q.run(`document.getElementById('edit').click(); document.querySelector('#mine .new button').click(); document.getElementById('kind-name').value = 'Lemon sour'; document.getElementById('kind-points').value = '2.5'; document.querySelector('[data-icon=lemonsour]').click()`); await q.shot('drinks-new', 1200, 900);
+  await q.run(`document.getElementById('editor-form').requestSubmit(); document.getElementById('edit').click()`); await q.until(`document.querySelector('[aria-label="One more: Lemon sour"]')`); await pour(q, 'One more: Lemon sour', 3);
+  await q.until(`${ranking} === 'amy 7.5,bob 7'`); await q.go('/', `document.querySelector('a[href="/drinks/"]')`); await q.go('/drinks/#all', `${ranking} === 'amy 7.5,bob 7'`); await q.shot('drinks', 1200, 1100); await q.shot('drinks-phone', 375, 1000);
+  step('drinks: everyone counts their own, and the leaderboard adds the points');
+
   // Requests are limited, so a second visit asks only for the page and its data, and practice does not send every answer.
   const r = await device(); await r.go('/dev/sign-in?user=bob'); await r.go('/notebook/', `document.querySelectorAll('#list button').length`); await r.go('/');
   requests.length = 0; await r.go('/notebook/', `document.querySelectorAll('#list button').length`);
@@ -1006,7 +1015,7 @@ try {
     assert.equal(await q.run(`Math.round(document.querySelector('.stage').getBoundingClientRect().top)`), 0);
     for (const t of await q.run(`[...document.querySelectorAll('#tabs button')].map((_, i) => i)`)) { await q.run(`document.querySelectorAll('#tabs button')[${t}].click()`); await look(`faces-${t}`); }
     await q.run('window.onbeforeunload = null');
-    await q.go('/photos/'); await look('photos'); await q.go('/bingo/', `document.querySelector('#board button')`); await look('bingo'); await q.run(`location.hash = 'mine'`); await q.until(`!document.getElementById('edit').hidden`); await q.run(`document.getElementById('edit').click(); document.querySelector('#board button').click()`); await look('bingo-edit'); await q.go('/larp/', `document.querySelector('#board tbody tr')`); await look('larp');
+    await q.go('/photos/'); await look('photos'); await q.go('/bingo/', `document.querySelector('#board button')`); await look('bingo'); await q.run(`location.hash = 'mine'`); await q.until(`!document.getElementById('edit').hidden`); await q.run(`document.getElementById('edit').click(); document.querySelector('#board button').click()`); await look('bingo-edit'); await q.go('/drinks/', `document.querySelector('#mine li')`); await look('drinks'); await q.run(`document.getElementById('edit').click(); document.querySelector('#mine .change').click()`); await look('drinks-edit'); await q.go('/larp/', `document.querySelector('#board tbody tr')`); await look('larp');
 
     // The notebook shows the list or a note, and the phone's way back leads to the list.
     const panes = () => q.run(`['list', 'editor'].filter(id => document.getElementById(id).checkVisibility()).join()`);
