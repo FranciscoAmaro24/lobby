@@ -1,4 +1,5 @@
 .lobby-bar { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 24px 0; font-size: 14px; color: var(--soft); max-width: 1000px; margin: 0 auto; }
+.lobby-bar + .offline { max-width: 1000px; margin: 0 auto; padding: 4px 24px 0; font-size: 14px; color: var(--soft); } aside > .lobby-bar + .offline { padding: 4px 16px; }
 .lobby-bar a { color: var(--accent); }
 .lobby-bar a:last-child { margin-left: auto; }
 .lobby-bar a:first-child { margin-left: 0; }

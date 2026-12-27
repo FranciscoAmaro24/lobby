@@ -150,6 +150,21 @@
       if (unsent) later(k, 0);
     }));
   }
+  /** The app was opened without a connection, and there is one now. The app goes on with what it has, and the account's copy
+   *  is joined with it as it is sent. */
+  async function catchUp() {
+    const late = KEYS.filter(k => !state[k].ready);
+    if (!late.length) return;
+    try {
+      const got = await Promise.all(late.map(k => api('GET', `/api/progress/${k}`))), me = await api('GET', '/api/me');
+      if (me.status !== 200 || got.some(r => r.status !== 200)) return;
+      if (me.data.id !== store.getItem(OWNER)) return say('Reload the page: someone else has signed in.');
+      late.forEach((k, i) => { state[k].theirs = got[i].data.value; setBase(k, got[i].data.version); state[k].ready = true; if (store.getItem(DIRTY + k)) later(k, 0); });
+      say('');
+    } catch { /* not yet */ }
+  }
+  window.addEventListener('online', catchUp);
+  setInterval(() => { if (!document.hidden) catchUp(); }, 30_000);
   /** The app's own scripts, once the day's ad, if there is one, is over (ads/player.js). */
   async function start() {
     try { await window.LobbyAds?.show(); } catch { /* the app matters more */ }
@@ -161,5 +176,5 @@
   }
   if (!KEYS.length) return start();
   say('Loading');
-  fetchProgress().then(() => say(''), () => say('Your account could not be reached. Progress is saved on this device for now; reload to try again.')).then(() => { start(); showMeter(); });
+  fetchProgress().then(() => say(''), () => say('Your account could not be reached. Progress is saved on this device, and copied to your account when the connection is back.')).then(() => { start(); showMeter(); });
 })();

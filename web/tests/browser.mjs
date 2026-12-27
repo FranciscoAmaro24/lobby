@@ -8,7 +8,7 @@ import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa | races | ads]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa | races | ads | offline]: without the last word, everything.
 // rest is everything but the phone part; watashiwa is only Watashiwa's steps, which rest also runs.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -31,13 +31,15 @@ try {
     if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); return m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); }
     if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
     if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/409|status of (40[13]|429)|ERR_INTERNET_DISCONNECTED/.test(m.params.entry.text)
+      // Without a connection, /more/ says it needs one.
+      && !(/status of 503/.test(m.params.entry.text) && /\/more\/$/.test(m.params.entry.url))
       // The Talk step makes both models fail once, on purpose.
       && !(/status of 503/.test(m.params.entry.text) && /\/api\/talk$/.test(m.params.entry.url))) problems.push(`${m.params.entry.text} ${m.params.entry.url || ''}`);
     if (m.method === 'Page.javascriptDialogOpening') cdp('Page.handleJavaScriptDialog', { accept: true }, m.sessionId);
   };
   const cdp = (method, params = {}, sessionId) => new Promise((ok, no) => { waiting.set(++n, { ok, no }); ws.send(JSON.stringify({ id: n, method, params, sessionId })); });
 
-  async function device({ ads = false } = {}) {
+  async function device({ ads = false, keeps = false } = {}) {
     const { browserContextId } = await cdp('Target.createBrowserContext');
     const { targetId } = await cdp('Target.createTarget', { url: 'about:blank', browserContextId, width: 1200, height: 800 });
     const { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true });
@@ -45,6 +47,8 @@ try {
     for (const d of ['Page', 'Runtime', 'Log', 'Network', 'DOM']) await on(`${d}.enable`);
     // Everyone here has seen today's ad, but for the step about the ads.
     if (!ads) await on('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('lobby.ad', JSON.stringify({ day: new Date().toDateString() })); } catch {}` });
+    // Only the step about it keeps the site on the device; the others count requests, or change what is served.
+    if (!keeps) await on('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(navigator, 'serviceWorker', { value: undefined })` });
     const run = async code => {
       const r = await on('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description);
@@ -1031,6 +1035,33 @@ try {
     step('the ad: 30 seconds before the first app of the day, not skipped, and out of the way if it fails');
   }
   // Every page on a phone: nothing runs off the side, and everything to tap is large enough.
+  if (part === 'all' || part === 'offline') {
+    // Without a connection: the network is cut for the page and for the worker that keeps the site.
+    const p = await device({ keeps: true }), other = await device(); await other.go('/dev/sign-in?user=bob');
+    await p.go('/dev/sign-in?user=amy'); await p.go('/', `document.getElementById('offline-ready')`);
+    for (const path of ['/notebook/', '/bingo/', '/drinks/', '/larp/', '/photos/', '/faces/']) await p.go(path, `navigator.serviceWorker.controller`);
+    await p.go('/kana-trainer/', synced); const cut = on => { server.cut = on; return p.offline(on); }; await cut(true);
+    await p.go('/', `document.getElementById('username').textContent === 'amy' && /No connection/.test(document.querySelector('.offline').textContent)`); await p.shot('offline-home', 1200, 900);
+    const apps = await p.run(`[...document.querySelectorAll('#apps a')].map(a => a.getAttribute('href'))`); assert.ok(apps.length >= 10);
+    const ready = { '/watashiwa/': `!!window.Watashiwa?.world`, '/dead-cert/': `document.querySelector('#runners button:not(:disabled)')`, '/bingo/': `document.querySelectorAll('#board button').length === 25`, '/notebook/': `window.Notebook`, '/drinks/': `document.querySelector('#mine li')` };
+    for (const path of apps) await p.go(path, ready[path] || `document.querySelector('main:not([hidden]), .tiles, #people, #board')`);
+    await p.go('/more/', `/needs a connection/.test(document.body.textContent)`);
+    // Changes wait: practice, a note, a box and a drink.
+    await p.go('/math-trainer/', `document.querySelector('main:not([hidden])')`); await p.run(`localStorage.getItem('${MATHS}') || localStorage.setItem('${MATHS}', '{"sessions":[]}')`); await p.run(addSession(5));
+    await p.go('/notebook/', `window.Notebook`); await p.run(`document.getElementById('new').click()`); await p.until(`Notebook.current && !document.getElementById('editor').hidden`);
+    await p.run(`document.getElementById('editor').focus()`); await p.on('Input.insertText', { text: 'written on the plane' }); await p.run(`Notebook.save()`); await p.until(`/1 change kept/.test(document.querySelector('.offline').textContent)`); await p.shot('offline-notebook');
+    await p.go('/bingo/', ready['/bingo/']); const was = await p.run(`document.querySelectorAll('#board button')[7].getAttribute('aria-pressed')`); await p.run(`document.querySelectorAll('#board button')[7].click()`); await p.until(`/2 changes kept/.test(document.querySelector('.offline').textContent)`);
+    await p.go('/notebook/', `Notebook.notes.some(n => n.body.includes('on the plane'))`);
+    await cut(false); await p.run(`window.dispatchEvent(new Event('online'))`); await p.until(`document.querySelector('.offline').hidden`);
+    const notes = `fetch('/api/notes').then(r => r.json()).then(d => d.notes.filter(n => n.body.includes('on the plane')).length)`; assert.equal(await other.run(notes), 1);
+    assert.notEqual(await other.run(`fetch('/api/bingo').then(r => r.json()).then(d => String(d.boxes[7].checked))`), was);
+    await p.go('/math-trainer/', synced); await p.until(`fetch('/api/progress/${MATHS}').then(r => r.json()).then(d => d.value?.sessions?.length > 0)`);
+    // Signing out leaves nothing to read.
+    await p.go('/', `document.getElementById('username').textContent`); await p.run(`document.getElementById('sign-out').click()`); await p.until(`location.pathname === '/login/'`);
+    await p.go('/bingo/', `location.pathname === '/login/'`); // with a connection, the lobby still decides who may look
+    await cut(true); await p.go('/', `document.getElementById('status')?.textContent`); assert.equal(await p.run(`document.getElementById('username').textContent`), ''); await cut(false);
+    step('without a connection: every app opens, changes wait and arrive once, and signing out forgets');
+  }
   if (part === 'all' || part === 'races') {
     // Dead Cert together, one on a computer and one on a phone: the same card, the same race, the same end.
     const p = await device(), q = await device(), D = 'window.DeadCert'; let ahead = 0; Track.now = () => Date.now() + ahead;
@@ -1150,6 +1181,7 @@ try {
   step('no errors in the browser console');
 } finally {
   const gone = new Promise(r => chrome.once('exit', r));
-  chrome.kill(); await gone; server.closeAllConnections(); server.close();
+  chrome.kill(); const force = setTimeout(() => chrome.kill('SIGKILL'), 3000); await gone; clearTimeout(force); // it does not always listen
+  server.closeAllConnections(); server.close();
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

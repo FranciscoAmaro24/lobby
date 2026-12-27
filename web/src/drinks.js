@@ -2,7 +2,7 @@
  *  Points are worked out from the kinds as they are now, so a change counts for every drink so far. */
 import { Problem, reply } from './http.js';
 
-const HOUR = 3_600_000, MAX_NAME = 30, MAX_POINTS = 100, MAX_COUNT = 99, MAX_KINDS = 60;
+const HOUR = 3_600_000, MAX_NAME = 30, MAX_POINTS = 100, MAX_COUNT = 99, MAX_KINDS = 60, LATE = 14 * 24 * HOUR;
 /** Noon to noon in Japan (UTC+9), so a drink after midnight belongs to the evening before it. */
 export const nightOf = ms => Math.floor((ms - 3 * HOUR) / (24 * HOUR));
 
@@ -50,7 +50,12 @@ export async function drinks(request, db, user, id) {
   const read = async () => { const d = await request.json().catch(() => null); if (!d || typeof d !== 'object') throw new Problem(400, 'bad request'); return d; };
   const taken = () => { throw new Problem(409, 'there is already a drink with that name'); };
   if (id === null) {
-    if (method === 'POST') await count(db, user, night, await read());
+    if (method === 'POST') {
+      // One counted without a connection comes later (offline/outbox.js), and says when it was.
+      const drink = await read(), { at = Date.now() } = drink, ago = typeof at === 'number' ? Date.now() - at : NaN;
+      if (!(ago > -HOUR && ago < LATE)) throw new Problem(400, 'that was too long ago');
+      await count(db, user, nightOf(at), drink);
+    }
     else if (method !== 'GET') throw new Problem(405, 'not allowed');
   } else if (id === 'kinds') {
     if (method !== 'POST') throw new Problem(405, 'not allowed');
