@@ -72,6 +72,24 @@ At `/drinks/` everyone counts their own drinks and sees the leaderboard, for ton
 change the kinds of drinks and their points; points are worked out when asked for, so a change counts for earlier drinks too. Each person's face
 gets drunker (`pages/drinks/drunk.js`) with their points tonight, whatever the tab, and passes out above 12. The icons are in `pages/drinks/icons.js`.
 
+## Without a connection
+
+After one visit while signed in, the whole site opens without a connection, on a computer or a phone, at the same address. The home page says when
+it is ready ("Kept on this device"). `offline/sw.js` is a service worker: the build gives it a list of every page and file with a
+hash of each, so after a deploy a browser fetches only what changed. With a connection, pages still come from the site.
+
+- **Reading:** notes, bingo, drinks, the larp meter and photos show what was read last. The last 300 pictures looked at are kept.
+- **Changes that wait** (`offline/outbox.js`): notes, bingo boxes, drinks and your face. They are sent in order when there is a connection and one of
+  the lobby's pages is open. A drink counts for the evening it was had, up to two weeks later. If someone changed the same note meanwhile, theirs stays and yours becomes a
+  second note.
+- **Practice** is saved in the browser as always, and `pages/lobby.js` joins it with the account's copy.
+- **Needs a connection:** speaking and talking in Kana (the lobby's AI listens), playing together, adding photos, kinds of drinks, accounts, and `/more/`.
+
+Signing out removes what was kept of the account; changes not sent yet stay for when that person signs in again. An iPhone may clear a site
+not opened for a week, unless it is on the home screen. The home-screen app keeps its own copy, so open it once with a connection.
+
+To try it: `npm run dev`, open the page, stop the server, reload.
+
 ## Staying inside the free plan
 
 The limit that matters is 100,000 requests a day to the worker (D1: 5 million rows read and 100,000 written a day; R2: a million

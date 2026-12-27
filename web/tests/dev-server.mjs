@@ -8,6 +8,7 @@ import { environment, invite } from './local.mjs';
 export async function serve(port) {
   const requests = [], env = environment(), KEY = 'a'.repeat(64);
   const server = createServer(async (req, res) => {
+    if (server.cut) return req.socket.destroy(); // as if there were no connection
     const url = new URL(req.url, `http://${req.headers.host}`);
     const send = async (r, extra = {}) => { res.writeHead(r.status, { ...Object.fromEntries(r.headers), ...extra }); res.end(Buffer.from(await r.arrayBuffer())); };
     if (url.pathname === '/dev/sign-in') {

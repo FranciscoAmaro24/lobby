@@ -322,7 +322,7 @@
         if (theirs !== seen) { seen = theirs; drawCard(); if (at) document.querySelector(`[data-bet="${at}"]`)?.focus({ preventScroll: true }); }
       }
       if (what === 'lost' && mode === 'card' && now) drawSlip();
-      if (house.card) drawTable();
+      if (house.card) drawTable(); else if (what === 'lost') $('table-says').textContent = 'The others cannot be reached without a connection. Trying again; you can race alone meanwhile.';
     });
     setInterval(() => { if (house.card && house.closes !== null) drawTable(); }, 500);
   }

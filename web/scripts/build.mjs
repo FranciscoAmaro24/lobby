@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ads, SCRIPTS } from '../src/ads.js';
 import { APPS, KEYS } from '../src/apps.js';
@@ -40,7 +40,7 @@ for (const app of APPS) {
   writeFileSync(file, html);
 }
 // The site's icon, in the tab and on a phone's home screen. The apps' own pages have none.
-const NO_ICON = '<link rel="icon" href="data:,">', ICON = '<link rel="icon" type="image/png" href="/icon.png">\n<link rel="apple-touch-icon" href="/icon-large.png">';
+const NO_ICON = '<link rel="icon" href="data:,">', ICON = '<link rel="icon" type="image/png" href="/icon.png">\n<link rel="apple-touch-icon" href="/icon-large.png">\n<link rel="manifest" href="/manifest.webmanifest">';
 // Scripts, styles and icons get ?v=<hash of the file>, so browsers can keep them until they change (see worker.js).
 const stamp = (folder, ref) => {
   const file = ref.startsWith('/') ? join(dist, ref) : join(folder, ref);
@@ -48,8 +48,18 @@ const stamp = (folder, ref) => {
 };
 for (const name of readdirSync(dist, { recursive: true }).filter(n => n.endsWith('.html'))) {
   const file = join(dist, name), folder = dirname(file);
-  writeFileSync(file, replaceOnce(readFileSync(file, 'utf8'), NO_ICON, ICON, name)
+  const html = readFileSync(file, 'utf8'), kept = name.startsWith('login') ? html : replaceOnce(html, '</body>', '<script src="/offline.js"></script>\n</body>', name);
+  writeFileSync(file, replaceOnce(kept, NO_ICON, ICON, name)
     .replace(/\b(src|href)="([^":?]+\.(?:js|css|png))"/g, (_, attribute, ref) => `${attribute}="${stamp(folder, ref)}"`)
     .replace(/data-scripts="([^"]*)"/g, (_, list) => `data-scripts="${list.split(' ').filter(Boolean).map(ref => stamp(folder, ref)).join(' ')}"`));
 }
+// What the browser keeps to open the site without a connection (offline/sw.js): all of it but /more/, which can be taken away, and the videos.
+const files = {};
+for (const entry of readdirSync(dist, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || entry.name.startsWith('.')) continue;
+  const file = join(entry.parentPath, entry.name), path = `/${relative(dist, file).split(sep).join('/')}`;
+  if (/^\/(more|friends\/videos)\//.test(path)) continue;
+  files[path.replace(/(^|\/)index\.html$/, '$1')] = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+}
+writeFileSync(join(dist, 'sw.js'), `const FILES = ${JSON.stringify(files)};\n${['outbox.js', 'sw.js'].map(f => readFileSync(join(root, 'offline', f), 'utf8')).join('\n')}`);
 console.log(`Built ${APPS.length} apps in dist/`);
