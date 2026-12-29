@@ -43,6 +43,8 @@
   };
   // Dead Cert: carrots won on one device cannot be added to those lost on another, so the later copy is the one that counts.
   MERGE['dead-cert.v1'] = (a, b) => ((b.updated || 0) > (a.updated || 0) ? b : a);
+  // The prompting course: lessons done on either device are done.
+  MERGE['prompt-course.v1'] = (a, b) => ({ ...b, ...a, done: [...new Set([...list(b.done), ...list(a.done)])] });
   // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), and Kanji keep the same shape.
   MERGE['kana-trainer.tr.v1'] = MERGE['kana-trainer.v1'];
   MERGE['kanji-trainer.v1'] = MERGE['kana-trainer.v1'];

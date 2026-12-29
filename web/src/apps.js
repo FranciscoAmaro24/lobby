@@ -18,5 +18,7 @@ export const APPS = [
     icon: '<path d="M16 4 27 10v12l-11 6-11-6V10zM5 10l11 6 11-6M16 16v12"/>', keys: ['watashiwa.v1', 'kana-trainer.v1'] },
   { id: 'dead-cert', source: '../dead-cert', name: 'Dead Cert', summary: 'Bet pretend carrots on horses that explode',
     icon: '<path d="M8 27V17c0-6 4-10 9-11l2-3 2 4 6 8-3 4-6-3c-1 4 1 6 1 11z"/><path d="M19.5 10.5v1.5"/>', keys: ['dead-cert.v1'] },
+  { id: 'prompt-course', source: '../prompt-course', name: 'Megaprompt', summary: 'A course in prompting loudly, in six lessons',
+    icon: '<path d="M5 13v7h5l13 6V7l-13 6zM10 13v7M12 21l2 6h3l-2-5M26.5 13.5v6"/>', keys: ['prompt-course.v1'] },
 ];
 export const KEYS = [...new Set(APPS.flatMap(a => a.keys))]; // two apps may keep the same key (Watashiwa writes Kana's)
