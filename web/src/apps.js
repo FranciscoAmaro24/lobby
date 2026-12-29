@@ -1,5 +1,6 @@
 /** The apps on the site: the folder each comes from, the localStorage keys kept in the user's account, and what its
  *  larp meter counts, if it has one (the rule itself is in larp.js).
+ *  hidden: not on the home page.
  *  icon is what goes inside a 32 by 32 SVG drawn in lines (.icon in home.css). */
 export const APPS = [
   { id: 'math-trainer', source: '../math-trainer', name: 'Robaki Bobaki', summary: 'Timed mental arithmetic and times tables',
@@ -19,6 +20,6 @@ export const APPS = [
   { id: 'dead-cert', source: '../dead-cert', name: 'Dead Cert', summary: 'Bet pretend carrots on horses that explode',
     icon: '<path d="M8 27V17c0-6 4-10 9-11l2-3 2 4 6 8-3 4-6-3c-1 4 1 6 1 11z"/><path d="M19.5 10.5v1.5"/>', keys: ['dead-cert.v1'] },
   { id: 'prompt-course', source: '../prompt-course', name: 'Megaprompt', summary: 'A course in prompting loudly, in six lessons',
-    icon: '<path d="M5 13v7h5l13 6V7l-13 6zM10 13v7M12 21l2 6h3l-2-5M26.5 13.5v6"/>', keys: ['prompt-course.v1'] },
+    icon: '<path d="M5 13v7h5l13 6V7l-13 6zM10 13v7M12 21l2 6h3l-2-5M26.5 13.5v6"/>', keys: ['prompt-course.v1'], hidden: true },
 ];
 export const KEYS = [...new Set(APPS.flatMap(a => a.keys))]; // two apps may keep the same key (Watashiwa writes Kana's)

@@ -30,7 +30,7 @@ afterwards by adding `offer()`, as `prompting.js` does; "No thanks" opens the ap
 |---|---|
 | `doomdipper` | A machine for dips and doomscrolling |
 | `goldbarren` | The German Minecraft stream where nuggets are made from bars, which are made from nuggets |
-| `prompting` | How to prompt like xQc, then the course (`../prompt-course`), which is free. xQc is not shown, and it says so |
+| `prompting` | How to prompt like xQc, then the course (`../prompt-course`), which is free and has no other way in. xQc is not shown, and it says so |
 | `judo` | Why judo is the best sport. Kiko, found by username, throws the others and is never thrown |
 | `kanpai` | The benefits of beer in Japan, and how a sake glass changes your life. Says that it is from 20 there |
 

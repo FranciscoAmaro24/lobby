@@ -20,11 +20,9 @@
     swarm: ['agent 1: buttons', 'agent 2: sounds', 'agent 3: tests', 'agent 4: phones', 'each its own files'],
     check: ['watch my video', 'at 0:04 it jumps', '', 'now run the tests', 'and SHOW me'],
   };
-  /** Not offered to someone who has started it. */
-  function offer() {
-    try { if (JSON.parse(localStorage.getItem('prompt-course.v1'))?.done?.length) return null; } catch { /* nothing kept */ }
-    return { text: 'Megaprompt, the whole course: six lessons and a diploma. It is free: keep your carrots.', button: 'See the course', href: '/prompt-course/' };
-  }
+  /** The only way to the course: it is on no list, and its page lets in only who comes from here (prompt-course/app.js). */
+  const offer = () => ({ text: 'Megaprompt, the whole course: six lessons and a diploma. It is free, and this ad is the only way in.', button: 'See the course', href: '/prompt-course/',
+    chosen() { sessionStorage.setItem('prompt-course.pass', '1'); } });
 
   async function create(canvas, over, star) {
     const S = root.LobbyAdKit.stage(canvas, over), { T, scene, box, words, look, still } = S;

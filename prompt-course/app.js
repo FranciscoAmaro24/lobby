@@ -1,5 +1,7 @@
 (() => {
   'use strict';
+  // Only through its ad (ads/prompting.js), which leaves a pass for this tab. Without one, back to the lobby.
+  if (!sessionStorage.getItem('prompt-course.pass')) return location.replace('/');
   const { KEY, LESSONS, load } = window.Course;
   const $ = id => document.getElementById(id);
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
