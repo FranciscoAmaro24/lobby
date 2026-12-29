@@ -40,8 +40,9 @@ larp meter. It is a lobby app on the website only (kiko-lobby.dev/watashiwa/), m
 - **Rides** (rides.js, models.js): walking, drippy shoes, rollers, skateboard, pogo stick, mobility scooter, bike and car,
   unlocked by enemies beaten in all areas together (0, 0, 2, 5, 8, 12, 17, 24), each faster than walking, the car twice.
   Picked in the inventory (I, Tab, or the button in the corner), which also lists every kana and word found (found.js).
-- **Loot** (loot.js): half of the enemies beaten drop something to wear, and a boss always does. Common 60%, uncommon 25%,
-  rare 10%, epic 4%, legendary 1%; a boss's drop is one step rarer. There are auras, hats, glasses, suits, capes, beards,
+- **Loot** (loot.js): four of five enemies beaten drop something to wear, and a boss always does. Common 35%, uncommon 28%,
+  rare 20%, epic 12%, legendary 5%; a boss's drop is one step rarer. What you own never drops again: once an area has nothing
+  left of a rarity, a rarer thing drops instead, and an area with nothing left says so. There are auras, hats, glasses, suits, capes, beards,
   ride effects (they trail behind you as you move, on foot too) and weapons, most from one area, some from anywhere. The
   summary after the fight says what dropped. The inventory's Wardrobe puts one thing on per slot, and shows what is not
   found yet as a shadow, with where it drops. It is all for looks: nothing worn changes a duel. Fights with players drop
