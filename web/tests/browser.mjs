@@ -1057,7 +1057,8 @@ try {
     const opens = d => d.until(`!document.getElementById('spot') && document.querySelector('main:not([hidden])')`, 'the app opens');
     const [gold, judo, prompting, small, ...phones] = await Promise.all([watch('doomdipper', 'goldbarren', false, [3, 6, 11.7, 16, 22, 28.5]), watch('prompting', 'judo', false, [3.7, 4.3, 4.7, 28.5]),
       watch('goldbarren', 'prompting', false, [3, 8, 14, 20, 28]), watch('goldbarren', 'prompting', true, [3, 8, 20, 28]).then(async d => { await d.until(`document.getElementById('spot-buy')`, 'the offer'); await d.shot('offer-phone', 375, 667); return d; }),
-      watch('doomdipper', 'goldbarren', true, [11.7, 22, 28.5]), watch('prompting', 'judo', true, [4.3, 13.4, 28.5])]);
+      watch('doomdipper', 'goldbarren', true, [11.7, 22, 28.5]), watch('prompting', 'judo', true, [4.3, 13.4, 28.5]),
+      watch('judo', 'kanpai', false, [3, 7.5, 10, 15, 19, 21, 24, 28.5]), watch('judo', 'kanpai', true, [7.5, 15, 21, 24, 28.5])]);
     assert.ok(await judo.run(`titles.has('IPPON!')`), 'a throw is scored'); assert.match(judo.small.at(-1), /Ministry of Judo/);
     for (const d of [gold, judo, ...phones]) await opens(d);
     await small.run(`document.getElementById('spot-no').click()`); await opens(small);
@@ -1070,7 +1071,7 @@ try {
     assert.equal(await c.run(`localStorage.getItem('dead-cert.v1')`), null); assert.equal(await c.run(`fetch('/api/progress/dead-cert.v1').then(r => r.json()).then(d => d.value ?? null)`), null);
     await small.go('/prompt-course/', `!document.getElementById('diploma').hidden`); await small.shot('course-phone', 375, 800);
     await small.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true }); assert.ok(await small.run(`document.documentElement.scrollWidth`) <= 376);
-    step('the other ads: Goldbarren, judo, and prompting, whose course is free');
+    step('the other ads: Goldbarren, judo, kanpai, and prompting, whose course is free');
   }
   if (part === 'all' || part === 'offline') {
     // Without a connection: the network is cut for the page and for the worker that keeps the site.
