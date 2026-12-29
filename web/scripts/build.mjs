@@ -18,7 +18,7 @@ cpSync(join(root, 'pages'), dist, { recursive: true });
 // Three.js, for Watashiwa's 3D world, as one plain script that sets window.THREE: pages load only plain scripts, from this site.
 buildSync({ stdin: { contents: "export * from 'three';", resolveDir: root }, bundle: true, format: 'iife', globalName: 'THREE',
   minify: true, legalComments: 'eof', outfile: join(dist, 'vendor/three.js'), logLevel: 'warning' });
-const items = APPS.map(a => `    <li><a href="/${a.id}/"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true">${a.icon}</svg><div>${a.name}<span>${a.summary}</span></div></a></li>`).join('\n');
+const items = APPS.filter(a => !a.hidden).map(a => `    <li><a href="/${a.id}/"><svg class="icon" viewBox="0 0 32 32" aria-hidden="true">${a.icon}</svg><div>${a.name}<span>${a.summary}</span></div></a></li>`).join('\n');
 const home = join(dist, 'index.html');
 writeFileSync(home, replaceOnce(readFileSync(home, 'utf8'), '<!--APPS-->', items, 'index.html'));
 

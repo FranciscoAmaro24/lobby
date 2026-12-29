@@ -1070,6 +1070,9 @@ try {
     // It is in the account, on other devices too, and nobody's carrots were touched.
     await c.until(`fetch('/api/progress/prompt-course.v1').then(r => r.json()).then(d => d.value?.done.length === 6)`, 'saved in the account');
     assert.equal(await c.run(`localStorage.getItem('dead-cert.v1')`), null); assert.equal(await c.run(`fetch('/api/progress/dead-cert.v1').then(r => r.json()).then(d => d.value ?? null)`), null);
+    // There is no other way in: not on the home page, and its address leads back there.
+    await small.go('/prompt-course/', `location.pathname === '/' && document.querySelector('#apps a')`); assert.equal(await small.run(`document.querySelectorAll('#apps a[href*="prompt-course"]').length`), 0);
+    await small.run(`sessionStorage.setItem('prompt-course.pass', '1')`);
     await small.go('/prompt-course/', `!document.getElementById('diploma').hidden`); await small.shot('course-phone', 375, 800);
     await small.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true }); assert.ok(await small.run(`document.documentElement.scrollWidth`) <= 376);
     step('the other ads: Goldbarren, judo, kanpai, and prompting, whose course is free');
