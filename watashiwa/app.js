@@ -93,12 +93,14 @@
     if (d.over === 'won') {
       const opened = Areas.open(save), had = Rides.open(save);
       save.beaten[area.id] = (save.beaten[area.id] || 0) + 1;
-      const item = Loot.roll(Math.random, { area: area.id, boss: !!d.enemy.boss });
+      const have = Loot.owned(save), item = Loot.roll(Math.random, { area: area.id, boss: !!d.enemy.boss, have });
       if (item) {
-        const first = !save.items[item.id], rarity = Loot.RARITY.get(item.rarity);
-        save.items[item.id] = (save.items[item.id] || 0) + 1;
+        const rarity = Loot.RARITY.get(item.rarity);
+        save.items[item.id] = 1;
         drop = UI.el('p', { class: `drop ${item.rarity}` }, 'Dropped: ', UI.el('b', {}, item.name), ` ${rarity.name.toLowerCase()} ${Loot.SLOTS.find(s => s.id === item.slot).name.toLowerCase()}`,
-          UI.el('small', {}, first ? 'New: wear it from the inventory (I)' : `You have ${save.items[item.id]}`));
+          UI.el('small', {}, 'New: wear it from the inventory (I)'));
+      } else if (!Loot.left(area.id, have).length) {
+        drop = UI.el('p', { class: 'drop' }, `You have everything there is to find in the ${area.name.toLowerCase()}.`, UI.el('small', {}, have.length < Loot.ITEMS.length ? 'Other areas have more' : 'And everywhere else'));
       }
       keep();
       const now = Areas.open(save), added = now.find(id => !opened.includes(id));
