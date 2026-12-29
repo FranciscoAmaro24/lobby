@@ -13,6 +13,9 @@ html.spot-on body > :not(#spot) { display: none !important; }
 #spot .spot-small { font-size: clamp(12px, 4.4cqmin, 22px); background: rgba(0, 0, 0, 0.72); padding: 2px 10px; white-space: pre-wrap; }
 #spot .spot-small:empty { visibility: hidden; }
 #spot .spot-caption { min-height: 3em; max-width: 44em; font-size: 19px; text-align: center; }
+#spot .spot-offer { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 6%; font-size: 18px; }
+#spot .spot-offer button { font: inherit; min-height: 48px; padding: 10px 18px; border: 2px solid #fff; border-radius: 0; background: #101014; color: #fff; box-shadow: none; cursor: pointer; }
+#spot .spot-offer #spot-buy { background: #ee7a1d; color: #101014; border-color: #ee7a1d; }
 #spot-watch { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); font: inherit; font-size: 18px; padding: 12px 22px; min-height: 48px; border: 2px solid #fff; border-radius: 0; background: #101014; color: #fff; cursor: pointer; white-space: nowrap; }
 #spot-stop { font: inherit; font-size: 15px; padding: 8px 16px; min-height: 40px; border: 1px solid #c9c9d0; border-radius: 0; background: none; color: #fff; cursor: pointer; }
 #spot-watch:disabled { color: #c9c9d0; cursor: default; }

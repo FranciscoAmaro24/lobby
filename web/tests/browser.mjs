@@ -9,7 +9,7 @@ import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | ads | offline | rest]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | ads | moreads | offline | rest]: without the last word, everything.
 // Each has its own site and browser, so they can run at the same time, which is much quicker. rest is pages and watashiwa in one.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -58,6 +58,8 @@ try {
     for (const d of ['Page', 'Runtime', 'Log', 'Network', 'DOM']) await on(`${d}.enable`);
     // Everyone here has seen today's ad, but for the step about the ads.
     if (!ads) await on('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('lobby.ad', JSON.stringify({ day: new Date().toDateString() })); } catch {}` });
+    // Which ad comes is chance, so a step names the one it is about: the page is changed before its player starts.
+    else await on('Page.addScriptToEvaluateOnNewDocument', { source: `new MutationObserver(() => { const s = document.querySelector('script[data-list]'); if (s) s.dataset.list = '${ads}'; }).observe(document, { childList: true, subtree: true })` });
     // Only the step about it keeps the site on the device; the others count requests, or change what is served.
     if (!keeps) await on('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(navigator, 'serviceWorker', { value: undefined })` });
     const run = async code => {
@@ -1015,11 +1017,11 @@ try {
   }
   if (part === 'all' || part === 'ads') {
     // The ad before the first app of the day: 30 seconds that Escape, a hidden page and the app behind cannot shorten.
-    const v = await device({ ads: true }), other = await device(); const wait = ms => new Promise(r => setTimeout(r, ms));
+    const v = await device({ ads: 'doomdipper' }), other = await device(); const wait = ms => new Promise(r => setTimeout(r, ms));
     await other.go('/dev/sign-in?user=bob'); await v.go('/dev/sign-in?user=amy');
     // Meanwhile on a phone, upright and then on its side: all of it fits, and nothing scrolls.
     const phone = (async () => {
-      const p = await device({ ads: true }), turned = (width, height) => { size = [width, height]; return p.on('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }); };
+      const p = await device({ ads: 'doomdipper' }), turned = (width, height) => { size = [width, height]; return p.on('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }); };
       let size; await turned(375, 667); await p.on('Emulation.setTouchEmulationEnabled', { enabled: true }); await p.on('Emulation.setFocusEmulationEnabled', { enabled: true });
       await p.go('/dev/sign-in?user=cat'); await p.go('/kana-trainer/', `document.getElementById('spot-watch')?.disabled === false`);
       const [x, y] = await p.run(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('spot-watch').getBoundingClientRect())`);
@@ -1061,6 +1063,57 @@ try {
     step('the ad: 30 seconds before the first app of the day, not skipped, and out of the way if it fails');
   }
   // Every page on a phone: nothing runs off the side, and everything to tap is large enough.
+  if (part === 'all' || part === 'moreads') {
+    // The other animated ads, all at once and in full: one upright on a phone. The one about prompting offers a course afterwards.
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    for (const name of ['kiko', 'bob', 'cat', 'dan', 'amy']) await (await device()).go(`/dev/sign-in?user=${name}`);
+    const watch = async (name, phone, times) => {
+      const d = await device({ ads: name }); await d.go('/dev/sign-in?user=amy'); await d.on('Emulation.setFocusEmulationEnabled', { enabled: true });
+      if (phone) await d.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
+      await d.go('/math-trainer/', `document.getElementById('spot-watch')?.disabled === false`); const from = Date.now(); await d.run(`document.getElementById('spot-watch').click()`);
+      await d.run(`window.titles = new Set(); setInterval(() => titles.add(document.querySelector('#spot .spot-title')?.textContent), 50)`); // some show only briefly
+      const small = [];
+      for (const t of times) {
+        await wait(Math.max(0, t * 1000 - (Date.now() - from)));
+        // By the ad's own clock too, which falls behind where the drawing is slow.
+        await d.until(`Number(/\\d+/.exec(document.querySelector('#spot .spot-left').textContent)[0]) <= ${Math.ceil(30 - t)}`, `${name} at ${t}`);
+        small.push(await d.run(`document.querySelector('#spot').innerText`));
+        if (phone) assert.deepEqual(await d.run(`[...document.querySelectorAll('#spot p, #spot .spot-stage')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > 376 || r.top < -1 || r.bottom > 668); }).map(e => e.className)`), [], `${name} at ${t}: off the screen`);
+        if (shots) writeFileSync(join(shots, `${name}${phone ? '-phone' : ''}-${t}.png`), Buffer.from((await d.on('Page.captureScreenshot')).data, 'base64'));
+      }
+      return Object.assign(d, { small });
+    };
+    // One for carrots, by someone else: paid before the offer, which could take them away from the page.
+    const earns = async () => {
+      const d = await device({ ads: 'prompting' }); await d.go('/dev/sign-in?user=bob'); await d.on('Emulation.setFocusEmulationEnabled', { enabled: true });
+      await d.go('/drinks/', `document.getElementById('balance').textContent === '1,000 carrots'`); await d.run(`document.getElementById('watch').click()`); await d.until(`document.getElementById('spot-watch')?.disabled === false && document.getElementById('spot-stop')`);
+      await d.run(`document.getElementById('spot-watch').click()`); await d.until(`document.getElementById('spot-buy') && !document.getElementById('spot-stop')`, 'the offer');
+      assert.equal(await d.run(`fetch('/api/carrots').then(r => r.json()).then(r => r.carrots)`), 1100, 'paid already'); assert.equal(await d.run(`document.getElementById('spot-no').textContent`), 'No thanks');
+      await d.run(`document.getElementById('spot-no').click()`); await d.until(`!document.getElementById('spot') && document.getElementById('balance').textContent === '1,100 carrots'`);
+    };
+    const opens = d => d.until(`!document.getElementById('spot') && document.querySelector('main:not([hidden])')`, 'the app opens');
+    const all = await Promise.all([watch('goldbarren', false, [3, 6, 11.7, 16, 22, 28.5]), watch('judo', false, [3.7, 4.3, 4.7, 28.5]),
+      watch('prompting', false, [3, 8, 14, 20, 28]), watch('prompting', true, [3, 8, 20, 28]).then(async d => { await d.until(`document.getElementById('spot-buy')`, 'the offer'); await d.shot('offer-phone', 375, 667); return d; }),
+      watch('goldbarren', true, [11.7, 22, 28.5]), watch('judo', true, [4.3, 13.4, 28.5]),
+      watch('kanpai', false, [3, 7.5, 10, 15, 19, 21, 24, 28.5]), watch('kanpai', true, [7.5, 15, 21, 24, 28.5]), earns()]);
+    const [gold, judo, prompting, small, ...phones] = all.filter(Boolean); // the last gives nothing back
+    assert.ok(await judo.run(`titles.has('IPPON!')`), 'a throw is scored'); assert.match(judo.small.at(-1), /Ministry of Judo/);
+    for (const d of [gold, judo, ...phones]) await opens(d);
+    await small.run(`document.getElementById('spot-no').click()`); await opens(small);
+    await prompting.until(`document.getElementById('spot-buy')`, 'the offer'); await prompting.run(`document.getElementById('spot-buy').click()`);
+    const c = prompting; await c.until(`location.pathname === '/prompt-course/' && document.querySelectorAll('#lessons section').length === 6`, 'the course');
+    for (let i = 0; i < 6; i++) await c.run(`document.querySelectorAll('#lessons button')[${i}].click()`);
+    assert.equal(await c.run(`document.getElementById('graduate').textContent`), 'amy'); await c.shot('course-done');
+    // It is in the account, on other devices too, and nobody's carrots were touched.
+    await c.until(`fetch('/api/progress/prompt-course.v1').then(r => r.json()).then(d => d.value?.done.length === 6)`, 'saved in the account');
+    assert.equal(await c.run(`localStorage.getItem('dead-cert.v1')`), null); assert.equal(await c.run(`fetch('/api/progress/dead-cert.v1').then(r => r.json()).then(d => d.value ?? null)`), null);
+    // There is no other way in: not on the home page, and its address leads back there.
+    await small.go('/prompt-course/', `location.pathname === '/' && document.querySelector('#apps a')`); assert.equal(await small.run(`document.querySelectorAll('#apps a[href*="prompt-course"]').length`), 0);
+    await small.run(`sessionStorage.setItem('prompt-course.pass', '1')`);
+    await small.go('/prompt-course/', `!document.getElementById('diploma').hidden`); await small.shot('course-phone', 375, 800);
+    await small.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true }); assert.ok(await small.run(`document.documentElement.scrollWidth`) <= 376);
+    step('the other ads: Goldbarren, judo, kanpai, prompting, whose course is free, and one for carrots');
+  }
   if (part === 'all' || part === 'offline') {
     // Without a connection: the network is cut for the page and for the worker that keeps the site.
     const p = await device({ keeps: true }), other = await device(); await other.go('/dev/sign-in?user=bob');
@@ -1210,3 +1263,4 @@ try {
   server.closeAllConnections(); server.close();
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
+process.exit(0); // all passed; Chrome's helpers can outlive it and keep its output, and so this script, open

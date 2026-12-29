@@ -1,20 +1,20 @@
 /* Things to wear, dropped by the enemies you beat: auras, hats, glasses, suits, capes, beards, effects for your ride, and
-   weapons, each common, uncommon, rare, epic or legendary. Half of the fights won drop one, and a boss always does, one
-   rarity up. An area drops its own things and those from anywhere. Owned things are counted in the save (save.js) as
+   weapons, each common, uncommon, rare, epic or legendary. Four of five fights won drop one, and a boss always does, one
+   rarity up. Nothing owned drops again. An area drops its own things and those from anywhere. Owned things are counted in the save (save.js) as
    items, and what is worn, one per slot, as worn. No page in it, so node tests it; models.js draws them from look. */
 (root => {
   const RARITIES = [
-    { id: 'common', name: 'Common', weight: 60, color: '#9a9aa4' },
-    { id: 'uncommon', name: 'Uncommon', weight: 25, color: '#3fa34d' },
-    { id: 'rare', name: 'Rare', weight: 10, color: '#3b7dd8' },
-    { id: 'epic', name: 'Epic', weight: 4, color: '#9b4fd1' },
-    { id: 'legendary', name: 'Legendary', weight: 1, color: '#e8871e' },
+    { id: 'common', name: 'Common', weight: 35, color: '#9a9aa4' },
+    { id: 'uncommon', name: 'Uncommon', weight: 28, color: '#3fa34d' },
+    { id: 'rare', name: 'Rare', weight: 20, color: '#3b7dd8' },
+    { id: 'epic', name: 'Epic', weight: 12, color: '#9b4fd1' },
+    { id: 'legendary', name: 'Legendary', weight: 5, color: '#e8871e' },
   ].map(r => Object.freeze(r));
   const SLOTS = [
     { id: 'aura', name: 'Aura' }, { id: 'hat', name: 'Hat' }, { id: 'glasses', name: 'Glasses' }, { id: 'suit', name: 'Suit' },
     { id: 'cape', name: 'Cape' }, { id: 'beard', name: 'Beard' }, { id: 'ride', name: 'Ride effect' }, { id: 'weapon', name: 'Weapon' },
   ].map(s => Object.freeze(s));
-  const DROP = 0.5; // the part of fights won that drop something (a boss always does)
+  const DROP = 0.8; // the part of fights won that drop something (a boss always does)
   // look: what models.js draws; shape picks the build within the slot, color its main colour.
   const I = (id, slot, name, rarity, areas, shape, color) => ({ id, slot, name, rarity, ...(areas ? { areas } : {}), look: { shape, color } });
   const ITEMS = [
@@ -79,15 +79,18 @@
   const SLOT_IDS = new Set(SLOTS.map(s => s.id));
   const TOTAL = RARITIES.reduce((n, r) => n + r.weight, 0);
 
-  /** What a won fight drops: an item, or null. rng() gives numbers in [0, 1). */
-  function roll(rng, { area, boss = false } = {}) {
-    const drops = rng() < DROP, r = rng() * TOTAL, pick = rng();
-    if (!boss && !drops) return null;
+  /** What an area can still drop: its own things and those from anywhere, but for what is owned (ids). */
+  const left = (area, have = []) => ITEMS.filter(x => (!x.areas || x.areas.includes(area)) && !have.includes(x.id));
+  /** What a won fight drops: an item that is not in have, or null. rng() gives numbers in [0, 1). A rarity with nothing left
+   *  here gives way to the next one up that has something, or else the next one down. */
+  function roll(rng, { area, boss = false, have = [] } = {}) {
+    const drops = rng() < DROP, r = rng() * TOTAL, pick = rng(), all = left(area, have);
+    if (!all.length || (!boss && !drops)) return null;
     let i = 0;
     for (let n = RARITIES[0].weight; r >= n && i < RARITIES.length - 1; n += RARITIES[++i].weight);
     if (boss) i = Math.min(i + 1, RARITIES.length - 1);
-    const rarity = RARITIES[i].id, all = ITEMS.filter(x => x.rarity === rarity);
-    const here = all.filter(x => !x.areas || x.areas.includes(area)), pool = here.length ? here : all;
+    const ids = RARITIES.map(x => x.id), rarity = [...ids.slice(i), ...ids.slice(0, i).reverse()].find(id => all.some(x => x.rarity === id));
+    const pool = all.filter(x => x.rarity === rarity);
     return pool[Math.floor(pick * pool.length)];
   }
   const count = n => Number.isInteger(n) && n > 0;
@@ -99,7 +102,7 @@
     for (const s of SLOTS) { const id = worn[s.id]; if (typeof id === 'string' && have.has(id) && BY_ID.get(id).slot === s.id) out[s.id] = id; }
     return out;
   }
-  const api = { RARITIES, RARITY, SLOTS, SLOT_IDS, ITEMS, BY_ID, DROP, roll, owned, wearable };
+  const api = { RARITIES, RARITY, SLOTS, SLOT_IDS, ITEMS, BY_ID, DROP, left, roll, owned, wearable };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Loot = api;
 })(typeof window !== 'undefined' ? window : globalThis);

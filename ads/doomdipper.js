@@ -20,28 +20,11 @@
   const POSTS = [['#e8713c', 'cat falls off shelf'], ['#3b7dd8', 'hot take no. 4,812'], ['#3fa34d', 'a recipe you will never cook'], ['#9b4fd1', 'your ex got a dog'], ['#c8323f', 'top 10 other dip machines'], ['#e0a020', 'you should be asleep']];
 
   async function create(canvas, over, star) {
-    const T = root.THREE, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const renderer = new T.WebGLRenderer({ canvas, antialias: false }); renderer.setPixelRatio(1);
-    const scene = new T.Scene(), camera = new T.PerspectiveCamera(36, 16 / 9, 0.1, 60);
-    // Wide on a computer or a phone on its side, tall on a phone held upright, also when it is turned in the middle (style.css).
-    const upright = matchMedia('(max-aspect-ratio: 1/1)'); let tall = null;
-    function fit() {
-      if (tall === upright.matches) return;
-      tall = upright.matches; const [w, h] = tall ? [360, 450] : [480, 270];
-      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-    }
-    scene.add(new T.HemisphereLight(0xffffff, 0x777788, 1.8)); const sun = new T.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 6, 5); scene.add(sun);
-    const mat = c => new T.MeshLambertMaterial({ color: c });
-    const box = (to, size, at, c) => { const m = new T.Mesh(new T.BoxGeometry(...size), mat(c)); m.position.set(...at); to.add(m); return m; };
+    const S = root.LobbyAdKit.stage(canvas, over), { T, scene, still, box, words, look } = S;
     box(scene, [30, 0.1, 14], [0, -0.05, 0], 0xb8a88a);
 
     // The starburst behind everything once the machine is here.
-    const burst = new T.Group(); burst.position.set(0, 1.3, -5); scene.add(burst);
-    for (let i = 0; i < 24; i++) {
-      const a = i / 24 * Math.PI * 2, b = (i + 1) / 24 * Math.PI * 2, g = new T.BufferGeometry();
-      g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, Math.cos(a) * 14, Math.sin(a) * 14, 0, Math.cos(b) * 14, Math.sin(b) * 14, 0], 3));
-      burst.add(new T.Mesh(g, new T.MeshBasicMaterial({ color: i % 2 ? 0xffc93c : 0xff8a3c, side: T.DoubleSide })));
-    }
+    const burst = S.burst(0xffc93c, 0xff8a3c);
     const bars = (to, c) => { for (const s of [-1, 1]) { box(to, [0.1, 0.1, 1.5], [s * 0.47, BAR - 0.05, 0], c); for (const z of [-0.65, 0.65]) box(to, [0.1, BAR, 0.1], [s * 0.47, BAR / 2, z], c); box(to, [0.36, 0.08, 1.7], [s * 0.47, 0.04, 0], c); } };
     const old = new T.Group(); bars(old, 0x777777); scene.add(old);
 
@@ -51,8 +34,7 @@
     box(machine, [0.5, 0.28, 0.06], [0, 0.75, 1.1], 0xffd23c); box(machine, [0.1, 0.1, 0.2], [0, 2.45, 0.9], 0x9aa0aa); box(machine, [0.4, 0.7, 0.06], [0, 2.45, 0.8], 0x111118);
 
     // Phones: a small one to drop, and a large one, facing us, that shows what is being scrolled.
-    const feed = document.createElement('canvas'); feed.width = 90; feed.height = 160;
-    const ink = feed.getContext('2d'), screen = new T.CanvasTexture(feed); screen.magFilter = screen.minFilter = T.NearestFilter; screen.generateMipmaps = false; screen.colorSpace = T.SRGBColorSpace;
+    const { ink, map: screen } = S.screen(90, 160);
     const dropped = new T.Group(); box(dropped, [0.22, 0.4, 0.05], [0, 0, 0], 0x111118); box(dropped, [0.18, 0.34, 0.01], [0, 0, 0.03], 0x9fd8ff); scene.add(dropped);
     const large = new T.Group(); box(large, [1.3, 2.25, 0.08], [0, 0, 0], 0x111118);
     const glass = new T.Mesh(new T.PlaneGeometry(1.16, 2.06), new T.MeshBasicMaterial({ map: screen })); glass.position.z = 0.05; large.add(glass); large.position.set(1.7, 1.5, 0.2); large.rotation.y = -0.2; scene.add(large);
@@ -68,8 +50,7 @@
       screen.needsUpdate = true;
     }
 
-    const who = root.Models.make('person', { face: root.FaceTexture.faceOf(star.face, star.username) }); scene.add(who.group);
-    await root.FaceTexture.make(star.face, star.username).then(t => { who.front.map = t; who.front.needsUpdate = true; }).catch(() => {});
+    const who = await S.person(star); scene.add(who.group);
     /** On the bars, d of the way down: the hands stay where they are, so the arms go back and the body comes forward. */
     function dip(d) {
       const bend = d * 1.15;
@@ -81,14 +62,11 @@
       who.group.position.set(0, 0, 0); for (const l of who.legs) l.rotation.x = 0;
       who.arms.forEach((a, i) => { const s = i ? 1 : -1; a.scale.set(strong ? 3 : 1, 1.15, strong ? 2.8 : 1); a.position.x = s * (strong ? 0.68 : 0.47); a.rotation.set(0, 0, s * (0.35 + Math.sin(t * 5) * 0.06)); });
     }
-    const title = document.createElement('p'), small = document.createElement('p'); title.className = 'spot-title'; small.className = 'spot-small'; over.append(title, small);
-    const words = (a, b = '') => { if (title.textContent !== a) title.textContent = a; if (small.textContent !== b) small.textContent = b; };
-    const look = (x, y, z, tx, ty, tz) => { camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); };
     const GREY = new T.Color(0x9a9aa0), WALL = new T.Color(0x8ec5e8);
 
     const SIDE = -1.2; // turned so far, the post is beside the face and not in front of it
     function draw(t) {
-      fit();
+      S.fit(); const tall = S.tall;
       const before = t < PARTS.machine, says = t >= PARTS.says && t < PARTS.price, scrolling = t >= PARTS.scroll && t < PARTS.says;
       canvas.style.filter = before ? 'grayscale(1) contrast(1.1)' : '';
       scene.background = before ? GREY : WALL;
@@ -121,9 +99,9 @@
         dip(depth(t)); who.head.rotation.x = 0; machine.rotation.y = who.group.rotation.y = SIDE; const p = who.group.position; p.set(p.z * Math.sin(SIDE), p.y, p.z * Math.cos(SIDE));
         look(0, 2, 6.4, 0, 1.55, 0); words('DoomDipper 3000', 'Side effects include triceps. Not a real product. Please sleep.');
       }
-      renderer.render(scene, camera);
+      S.render();
     }
-    return { draw, close() { scene.traverse(o => { o.geometry?.dispose(); }); screen.dispose(); renderer.dispose(); renderer.forceContextLoss(); } };
+    return { draw, close: S.close };
   }
   const api = { SECONDS, SOUNDS, lines, dips, depth, create };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

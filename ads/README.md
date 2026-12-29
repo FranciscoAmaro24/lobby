@@ -2,17 +2,17 @@
 
 On the website, the first app someone opens each day on a device starts with one ad of up to 30 seconds. It cannot be
 skipped, and the time stops while the page is hidden. If an ad cannot be loaded or played, the app opens without it.
-Each day shows the next ad in the list. The Mac launcher shows none.
+Each day shows a random one, but not the same one twice in a row. The Mac launcher shows none.
 
 ## For carrots
 
 On the Drinks page and in Dead Cert, people can watch more ads for 100 carrots each, five a day (`AD` and `ADS` in `web/src/purses.js`). These can be stopped, and
-then pay nothing. The site pays only if at least 15 seconds went by; it cannot see whether anyone was looking.
+then pay nothing. One that offers something pays first. The site pays only if at least 15 seconds went by; it cannot see whether anyone was looking.
 
 ## Kinds
 
 - **Animated**: a script such as `doomdipper.js`, drawn with Watashiwa's people and starring a random friend from the
-  lobby, never the person watching. It works upright and on its side, and is spoken by the device's own voice, with captions.
+  lobby, not the person watching (in `judo`, everyone can be thrown). It works upright and on its side, and is spoken by the device's own voice, with captions.
 - **Video**: any `.mp4` or `.webm` in `videos/`, AI-made or filmed with a phone, wide or tall. Adding the file is all it takes.
 
 ## Adding a video
@@ -28,8 +28,18 @@ To join clips first, list them in `list.txt` as `file 'one.mp4'`, one a line, an
 ## Adding an animated one
 
 Copy the shape of `doomdipper.js` (`SECONDS`, `SOUNDS`, `lines`, `create`) and add its name to `SCENES` in `web/src/ads.js`.
+`kit.js` has what they share: the stage, people from the lobby, boxes, small screens and the starburst. An ad can offer something
+afterwards by adding `offer()`, as `prompting.js` does; "No thanks" opens the app.
+
+| Ad | What it is |
+|---|---|
+| `doomdipper` | A machine for dips and doomscrolling |
+| `goldbarren` | The German Minecraft stream where nuggets are made from bars, which are made from nuggets |
+| `prompting` | How to prompt like xQc, then the course (`../prompt-course`), which is free and has no other way in. xQc is not shown, and it says so |
+| `judo` | Why judo is the best sport. Kiko, found by username, throws the others and is never thrown |
+| `kanpai` | The benefits of beer in Japan, and how a sake glass changes your life. Says that it is from 20 there |
 
 ## Tests
 
-From `web/`: `node --test tests/ads.test.mjs`, and `node scripts/build.mjs && node tests/browser.mjs <folder> ads`, which
-watches the whole ad on a computer and on a phone.
+From `web/`: `node --test tests/ads.test.mjs`, and `node scripts/build.mjs && node tests/browser.mjs <folder> ads` (or `moreads`), which
+watches whole ads on a computer and on a phone.
