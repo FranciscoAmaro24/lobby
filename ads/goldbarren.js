@@ -5,10 +5,10 @@
   const lines = star => [
     { at: 0.3, to: 4.7, text: `${star}: “Wie mach ich Goldklumpen?” (How do I make gold nuggets?)`, say: 'Wie mach ich Goldklumpen?', star: true, lang: 'de' },
     { at: 5, to: 8.7, text: `${star}: “Aus Goldbarren. Ja. Und wie mach ich Goldbarren?” (From bars. Yes. And how do I make bars?)`, say: 'Aus Goldbarren. Ja. Und wie mach ich Goldbarren?', star: true, lang: 'de' },
-    { at: 9, to: 12.7, text: `${star}: “Aus Goldklumpen?! Wie geht das?!” (From nuggets?! How does that work?!)`, say: 'Aus Goldklumpen?! Wie geht das?!', star: true, lang: 'de' },
-    { at: 13, to: 18.7, text: `${star}: “KLUMPEN! BARREN! KLUMPEN! BARREN! WAS DENN JETZT?!” (So which is it?!)`, say: 'Klumpen! Barren! Klumpen! Barren! Was denn jetzt?!', star: true, lang: 'de' },
-    { at: 19, to: 25.2, text: 'New: Goldbarren! Made from nuggets, which are made from Goldbarren.' },
-    { at: 25.5, to: 30, text: 'Goldbarren. Language: 0%. Understanding: 100%.', say: 'Goldbarren. Language: zero percent. Understanding: one hundred percent.' },
+    { at: 9, to: 12.7, text: `${star}: “Aus Goldklumpen?! Wie geht das?!” (From nuggets?! How does that work?!)`, say: 'Aus Goldklumpen?! Wie geht das?!', star: true, lang: 'de', mood: 'surprised' },
+    { at: 13, to: 18.7, text: `${star}: “KLUMPEN! BARREN! KLUMPEN! BARREN! WAS DENN JETZT?!” (So which is it?!)`, say: 'Klumpen! Barren! Klumpen! Barren! Was denn jetzt?!', star: true, lang: 'de', mood: 'angry' },
+    { at: 19, to: 25.2, text: '“Neu! Goldbarren! Gemacht aus Goldklumpen. Gemacht aus Goldbarren.” (New: gold bars! Made from nuggets. Made from bars.)', say: 'Neu! Goldbarren! Gemacht aus Goldklumpen. Gemacht aus Goldbarren.', lang: 'de' },
+    { at: 25.5, to: 30, text: '“Goldbarren. Sprache: 0 %. Verstanden: 100 %.” (Language: 0%. Understanding: 100%.)', say: 'Goldbarren. Sprache: null Prozent. Verstanden: hundert Prozent.', lang: 'de' },
   ];
   // Each time one is made into the other: slowly at first, then faster and faster.
   const SWAPS = [6.8, 10.8, ...Array.from({ length: 11 }, (_, i) => 13.2 + i * 0.5)];

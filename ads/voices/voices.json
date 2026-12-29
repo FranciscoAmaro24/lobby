@@ -1,0 +1,128 @@
+{
+ "doomdipper": [
+  {
+   "say": "Has this ever happened to you?",
+   "seconds": 2.2
+  },
+  {
+   "say": "Introducing the Doom Dipper three thousand! Dips, and doomscrolling, together at last.",
+   "seconds": 6.59
+  },
+  {
+   "say": "One dip, one reel. No thumbs! Never put your phone down again.",
+   "seconds": 5.39
+  },
+  {
+   "say": "I got on for one set. That was Tuesday.",
+   "seconds": 2.8
+  },
+  {
+   "say": "Only three easy payments of your attention span!",
+   "seconds": 3.61
+  }
+ ],
+ "goldbarren": [
+  {
+   "say": "Wie mach ich Goldklumpen?",
+   "seconds": 1.77
+  },
+  {
+   "say": "Aus Goldbarren. Ja. Und wie mach ich Goldbarren?",
+   "seconds": 2.9
+  },
+  {
+   "say": "Aus Goldklumpen?! Wie geht das?!",
+   "seconds": 2.43
+  },
+  {
+   "say": "Klumpen! Barren! Klumpen! Barren! Was denn jetzt?!",
+   "seconds": 4.68
+  },
+  {
+   "say": "Neu! Goldbarren! Gemacht aus Goldklumpen. Gemacht aus Goldbarren.",
+   "seconds": 3.77
+  },
+  {
+   "say": "Goldbarren. Sprache: null Prozent. Verstanden: hundert Prozent.",
+   "seconds": 4.47
+  }
+ ],
+ "judo": [
+  {
+   "say": "There are eight thousand sports. One of them is correct.",
+   "seconds": 4.26
+  },
+  {
+   "say": "Football: falling over, badly. Judo: falling over, beautifully.",
+   "seconds": 5.57
+  },
+  {
+   "say": "Tennis gives you a racket. Judo gives you other people.",
+   "seconds": 4.12
+  },
+  {
+   "say": "Everyone Kiko throws says thank you. That is the law. And the etiquette.",
+   "seconds": 5.53
+  },
+  {
+   "say": "Judo. By far the best sport in the world. Kiko is waiting.",
+   "seconds": 5.11
+  }
+ ],
+ "kanpai": [
+  {
+   "say": "Still pouring your own drink? Alone? With no ceremony?",
+   "seconds": 4.27
+  },
+  {
+   "say": "Beer in Japan! Seven parts beer, three parts foam. Poured for you, by a friend.",
+   "seconds": 5.17
+  },
+  {
+   "say": "And nobody drinks until everybody shouts…",
+   "seconds": 2.92
+  },
+  {
+   "say": "[[kˈɑːnpˈaɪ]].",
+   "seconds": 1.29
+  },
+  {
+   "say": "Then: the sake glass. They fill it until it overflows. On purpose.",
+   "seconds": 4.46
+  },
+  {
+   "say": "My glass was half full. Now it is overflowing.",
+   "seconds": 3.61
+  },
+  {
+   "say": "One small glass. One whole new you. [[kˈɑːnpˈaɪ]].",
+   "seconds": 3.95
+  }
+ ],
+ "prompting": [
+  {
+   "say": "Are your prompts short, polite and useless?",
+   "seconds": 3.41
+  },
+  {
+   "say": "Prompt like X Q C! One: talk, don't type. Say all of it.",
+   "seconds": 5.29
+  },
+  {
+   "say": "Two: ask for ten times more. Six times is still a win.",
+   "seconds": 4.61
+  },
+  {
+   "say": "Three: swarm it! One agent for each separate job.",
+   "seconds": 4.03
+  },
+  {
+   "say": "Four: show it a video. Then check the work. Really.",
+   "seconds": 3.82
+  },
+  {
+   "say": "The whole course: 500 carrots! For you, today: none.",
+   "seconds": 4.54
+  }
+ ]
+}

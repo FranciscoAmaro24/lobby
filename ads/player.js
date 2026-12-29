@@ -4,7 +4,7 @@
    More can be watched for carrots (earn), and those can be stopped.
    An ad is a name from data-ads: videos/<file>, or an animated one that has put itself in window.LobbyAdScenes[name] as
    { SECONDS, SOUNDS, lines(star, people), create(canvas, over, star, people) -> { draw(t), close() } }. A line is
-   { at, to, text, say, star, lang }. offer(), if there is one, gives what is offered afterwards, { text, button, href, chosen() }, or null. */
+   { at, to, text, say, star, lang }, recorded by voices.py as voices/<name>-<number>.m4a (which also knows speak, mood and crowd). offer(), if there is one, gives what is offered afterwards, { text, button, href, chosen() }, or null. */
 (root => {
   const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000, STOPPED = Symbol('stopped');
   const MADE_UP = { username: 'Chad', face: null };
@@ -34,12 +34,19 @@
     const who = star(people), ad = root.LobbyAdScenes[name], canvas = el('canvas', { width: 480, height: 270 }), over = el('div', { className: 'spot-over' });
     stage.append(canvas, over);
     const play = await ad.create(canvas, over, who, people || []), lines = ad.lines(who.username, people || []), synth = root.speechSynthesis;
-    let t = 0, said = -1, sound = 0, audio = null;
+    // The recorded voices. A line whose recording cannot be had is spoken by the device.
+    const recorded = await Promise.all(lines.map((_, i) => fetch(`/friends/voices/${name}-${i}.m4a`).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null))), voices = [];
+    let t = 0, said = -1, sound = 0, audio = null, voice = null;
     const beep = ([, from, to, long, kind = 'square']) => {
       if (!audio) return;
       const o = audio.createOscillator(), g = audio.createGain(), now = audio.currentTime;
       o.type = kind; o.frequency.setValueAtTime(from, now); o.frequency.linearRampToValueAtTime(to, now + long);
       g.gain.setValueAtTime(0.05, now); g.gain.linearRampToValueAtTime(0, now + long); o.connect(g).connect(audio.destination); o.start(); o.stop(now + long);
+    };
+    const say = i => {
+      try { voice?.stop(); } catch { /* over already */ }
+      voice = null; if (!audio || !voices[i]) return speak(lines[i]);
+      synth?.cancel(); voice = audio.createBufferSource(); voice.buffer = voices[i]; voice.connect(audio.destination); voice.start();
     };
     const speak = l => {
       if (!synth || !root.SpeechSynthesisUtterance) return;
@@ -52,14 +59,14 @@
       seconds: ad.SECONDS, offer: ad.offer,
       /** Called in the tap itself: an iPhone lets a page speak and sound only from then on. */
       start() {
-        try { audio = new AudioContext(); audio.resume(); } catch { /* silent */ }
+        try { audio = new AudioContext(); audio.resume(); recorded.forEach((b, i) => { if (b) audio.decodeAudioData(b).then(x => { voices[i] = x; }, () => {}); }); } catch { /* silent */ }
         if (synth && root.SpeechSynthesisUtterance) synth.speak(new SpeechSynthesisUtterance(''));
       },
       /** dt seconds later. Returns the time in the ad. */
       step(dt) {
         t += dt;
         const i = lines.findLastIndex(l => t >= l.at);
-        if (i > said) { said = i; speak(lines[i]); }
+        if (i > said) { said = i; say(i); }
         caption.textContent = i >= 0 && t < lines[i].to ? lines[i].text : '';
         for (; sound < ad.SOUNDS.length && t >= ad.SOUNDS[sound][0]; sound++) beep(ad.SOUNDS[sound]);
         play.draw(t);

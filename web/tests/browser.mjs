@@ -1071,6 +1071,7 @@ try {
       const d = await device({ ads: name }); await d.go('/dev/sign-in?user=amy'); await d.on('Emulation.setFocusEmulationEnabled', { enabled: true });
       if (phone) await d.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
       await d.go('/math-trainer/', `document.getElementById('spot-watch')?.disabled === false`); const from = Date.now(); await d.run(`document.getElementById('spot-watch').click()`);
+      await d.run(`window.heard = { recorded: 0, device: 0 }; { const start = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { if (this.buffer?.duration > 1) heard.recorded++; return start.apply(this, a); }; const speak = speechSynthesis.speak; speechSynthesis.speak = u => { if (u.text) heard.device++; return speak.call(speechSynthesis, u); }; }`);
       await d.run(`window.titles = new Set(); setInterval(() => titles.add(document.querySelector('#spot .spot-title')?.textContent), 50)`); // some show only briefly
       const small = [];
       for (const t of times) {
@@ -1081,6 +1082,7 @@ try {
         if (phone) assert.deepEqual(await d.run(`[...document.querySelectorAll('#spot p, #spot .spot-stage')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > 376 || r.top < -1 || r.bottom > 668); }).map(e => e.className)`), [], `${name} at ${t}: off the screen`);
         if (shots) writeFileSync(join(shots, `${name}${phone ? '-phone' : ''}-${t}.png`), Buffer.from((await d.on('Page.captureScreenshot')).data, 'base64'));
       }
+      const lines = await d.run(`LobbyAdScenes['${name}'].lines('X', []).length`); assert.deepEqual(await d.run('heard'), { recorded: lines, device: 0 }, `${name}: every line is a recording`);
       return Object.assign(d, { small });
     };
     // One for carrots, by someone else: paid before the offer, which could take them away from the page.
