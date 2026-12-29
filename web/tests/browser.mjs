@@ -1044,6 +1044,7 @@ try {
       if (phone) await d.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
       await d.run(`localStorage.setItem('lobby.ad', JSON.stringify({ day: 'x', last: '${before}' }))`);
       await d.go('/math-trainer/', `document.getElementById('spot-watch')?.disabled === false`); const from = Date.now(); await d.run(`document.getElementById('spot-watch').click()`);
+      await d.run(`window.titles = new Set(); setInterval(() => titles.add(document.querySelector('#spot .spot-title')?.textContent), 50)`); // some show only briefly
       const small = [];
       for (const t of times) {
         await wait(Math.max(0, t * 1000 - (Date.now() - from)));
@@ -1057,7 +1058,7 @@ try {
     const [gold, judo, prompting, small, ...phones] = await Promise.all([watch('doomdipper', 'goldbarren', false, [3, 6, 11.7, 16, 22, 28.5]), watch('prompting', 'judo', false, [3.7, 4.3, 4.7, 28.5]),
       watch('goldbarren', 'prompting', false, [3, 8, 14, 20, 28]), watch('goldbarren', 'prompting', true, [3, 8, 20, 28]).then(async d => { await d.until(`document.getElementById('spot-buy')`, 'the offer'); await d.shot('offer-phone', 375, 667); return d; }),
       watch('doomdipper', 'goldbarren', true, [11.7, 22, 28.5]), watch('prompting', 'judo', true, [4.3, 13.4, 28.5])]);
-    assert.ok(judo.small.some(t => /IPPON!/.test(t)), 'a throw is scored'); assert.match(judo.small.at(-1), /Ministry of Judo/);
+    assert.ok(await judo.run(`titles.has('IPPON!')`), 'a throw is scored'); assert.match(judo.small.at(-1), /Ministry of Judo/);
     for (const d of [gold, judo, ...phones]) await opens(d);
     await small.run(`document.getElementById('spot-no').click()`); await opens(small);
     await prompting.until(`document.getElementById('spot-buy')`, 'the offer'); await prompting.run(`document.getElementById('spot-buy').click()`);
