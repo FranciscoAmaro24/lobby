@@ -2,7 +2,7 @@
 
 On the website, the first app someone opens each day on a device starts with one ad of up to 30 seconds. It cannot be
 skipped, and the time stops while the page is hidden. If an ad cannot be loaded or played, the app opens without it.
-Each day shows the next ad in the list. The Mac launcher shows none.
+Each day shows a random one, but not the same one twice in a row. The Mac launcher shows none.
 
 ## Kinds
 

@@ -5,14 +5,14 @@ import { ads } from '../src/ads.js';
 const require = createRequire(import.meta.url), Ads = require('../../ads/player.js'), Dipper = require('../../ads/doomdipper.js');
 const Bar = require('../../ads/goldbarren.js'), Prompting = require('../../ads/prompting.js'), Judo = require('../../ads/judo.js'), Kanpai = require('../../ads/kanpai.js');
 
-test('one ad a day, each in turn', () => {
-  const list = ['doomdipper', 'videos/a.mp4', 'videos/b.mp4'];
-  assert.equal(Ads.next(list, null, 'Mon'), 'doomdipper');
-  assert.equal(Ads.next(list, JSON.stringify({ day: 'Mon', last: 'doomdipper' }), 'Mon'), null, 'already seen today');
-  assert.equal(Ads.next(list, JSON.stringify({ day: 'Mon', last: 'doomdipper' }), 'Tue'), 'videos/a.mp4');
-  assert.equal(Ads.next(list, JSON.stringify({ day: 'Mon', last: 'videos/b.mp4' }), 'Tue'), 'doomdipper');
-  assert.equal(Ads.next(list, JSON.stringify({ day: 'Mon', last: 'gone.mp4' }), 'Tue'), 'doomdipper');
-  for (const odd of ['{', '5', 'null', '[]']) assert.equal(Ads.next(list, odd, 'Tue'), 'doomdipper', odd);
+test('one ad a day, at random, and not the same one twice in a row', () => {
+  const list = ['doomdipper', 'videos/a.mp4', 'videos/b.mp4'], after = last => JSON.stringify({ day: 'Mon', last });
+  assert.equal(Ads.next(list, after('doomdipper'), 'Mon'), null, 'already seen today');
+  assert.deepEqual([0, 0.5, 0.99].map(n => Ads.next(list, null, 'Mon', () => n)), list, 'any of them at first');
+  assert.deepEqual([0, 0.99].map(n => Ads.next(list, after('videos/a.mp4'), 'Tue', () => n)), ['doomdipper', 'videos/b.mp4']);
+  assert.deepEqual([0, 0.5, 0.99].map(n => Ads.next(list, after('gone.mp4'), 'Tue', () => n)), list);
+  assert.equal(Ads.next(['doomdipper'], after('doomdipper'), 'Tue'), 'doomdipper', 'the only one there is');
+  for (const odd of ['{', '5', 'null', '[]']) assert.ok(list.includes(Ads.next(list, odd, 'Tue')), odd);
   assert.equal(Ads.next([], null, 'Mon'), null);
 });
 test('the star is someone else from the lobby, or a made-up customer when there is nobody', () => {

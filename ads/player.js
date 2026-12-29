@@ -8,11 +8,12 @@
   const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000;
   const MADE_UP = { username: 'Chad', face: null };
 
-  /** The ad to show now, or null: one a day, each in turn. seen is what was kept: { day, last }. */
-  function next(list, seen, today) {
+  /** The ad to show now, or null: one a day, any of them but the last one shown. seen is what was kept: { day, last }. */
+  function next(list, seen, today, rng = Math.random) {
     let s = null; try { s = JSON.parse(seen); } catch { /* nothing kept */ }
     if (!list.length || s?.day === today) return null;
-    return list[(list.indexOf(s?.last) + 1) % list.length];
+    const others = list.filter(name => name !== s?.last), pool = others.length ? others : list;
+    return pool[Math.floor(rng() * pool.length)];
   }
   /** Who is in it: anyone in the lobby but the person watching. */
   function star(people, rng = Math.random) {

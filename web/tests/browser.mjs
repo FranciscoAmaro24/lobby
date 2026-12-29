@@ -47,6 +47,8 @@ try {
     for (const d of ['Page', 'Runtime', 'Log', 'Network', 'DOM']) await on(`${d}.enable`);
     // Everyone here has seen today's ad, but for the step about the ads.
     if (!ads) await on('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('lobby.ad', JSON.stringify({ day: new Date().toDateString() })); } catch {}` });
+    // Which ad comes is chance, so a step names the one it is about: the page is changed before its player starts.
+    else await on('Page.addScriptToEvaluateOnNewDocument', { source: `new MutationObserver(() => { const s = document.querySelector('script[data-list]'); if (s) s.dataset.list = '${ads}'; }).observe(document, { childList: true, subtree: true })` });
     // Only the step about it keeps the site on the device; the others count requests, or change what is served.
     if (!keeps) await on('Page.addScriptToEvaluateOnNewDocument', { source: `Object.defineProperty(navigator, 'serviceWorker', { value: undefined })` });
     const run = async code => {
@@ -989,11 +991,11 @@ try {
   }
   if (part === 'all' || part === 'ads') {
     // The ad before the first app of the day: 30 seconds that Escape, a hidden page and the app behind cannot shorten.
-    const v = await device({ ads: true }), other = await device(); const wait = ms => new Promise(r => setTimeout(r, ms));
+    const v = await device({ ads: 'doomdipper' }), other = await device(); const wait = ms => new Promise(r => setTimeout(r, ms));
     await other.go('/dev/sign-in?user=bob'); await v.go('/dev/sign-in?user=amy');
     // Meanwhile on a phone, upright and then on its side: all of it fits, and nothing scrolls.
     const phone = (async () => {
-      const p = await device({ ads: true }), turned = (width, height) => { size = [width, height]; return p.on('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }); };
+      const p = await device({ ads: 'doomdipper' }), turned = (width, height) => { size = [width, height]; return p.on('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }); };
       let size; await turned(375, 667); await p.on('Emulation.setTouchEmulationEnabled', { enabled: true }); await p.on('Emulation.setFocusEmulationEnabled', { enabled: true });
       await p.go('/dev/sign-in?user=cat'); await p.go('/kana-trainer/', `document.getElementById('spot-watch')?.disabled === false`);
       const [x, y] = await p.run(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('spot-watch').getBoundingClientRect())`);
@@ -1039,10 +1041,9 @@ try {
     // The other animated ads, all at once and in full: one upright on a phone. The one about prompting offers a course afterwards.
     const wait = ms => new Promise(r => setTimeout(r, ms));
     for (const name of ['kiko', 'bob', 'cat', 'dan', 'amy']) await (await device()).go(`/dev/sign-in?user=${name}`);
-    const watch = async (before, name, phone, times) => {
-      const d = await device({ ads: true }); await d.go('/dev/sign-in?user=amy'); await d.on('Emulation.setFocusEmulationEnabled', { enabled: true });
+    const watch = async (name, phone, times) => {
+      const d = await device({ ads: name }); await d.go('/dev/sign-in?user=amy'); await d.on('Emulation.setFocusEmulationEnabled', { enabled: true });
       if (phone) await d.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
-      await d.run(`localStorage.setItem('lobby.ad', JSON.stringify({ day: 'x', last: '${before}' }))`);
       await d.go('/math-trainer/', `document.getElementById('spot-watch')?.disabled === false`); const from = Date.now(); await d.run(`document.getElementById('spot-watch').click()`);
       await d.run(`window.titles = new Set(); setInterval(() => titles.add(document.querySelector('#spot .spot-title')?.textContent), 50)`); // some show only briefly
       const small = [];
@@ -1055,10 +1056,10 @@ try {
       return Object.assign(d, { small });
     };
     const opens = d => d.until(`!document.getElementById('spot') && document.querySelector('main:not([hidden])')`, 'the app opens');
-    const [gold, judo, prompting, small, ...phones] = await Promise.all([watch('doomdipper', 'goldbarren', false, [3, 6, 11.7, 16, 22, 28.5]), watch('prompting', 'judo', false, [3.7, 4.3, 4.7, 28.5]),
-      watch('goldbarren', 'prompting', false, [3, 8, 14, 20, 28]), watch('goldbarren', 'prompting', true, [3, 8, 20, 28]).then(async d => { await d.until(`document.getElementById('spot-buy')`, 'the offer'); await d.shot('offer-phone', 375, 667); return d; }),
-      watch('doomdipper', 'goldbarren', true, [11.7, 22, 28.5]), watch('prompting', 'judo', true, [4.3, 13.4, 28.5]),
-      watch('judo', 'kanpai', false, [3, 7.5, 10, 15, 19, 21, 24, 28.5]), watch('judo', 'kanpai', true, [7.5, 15, 21, 24, 28.5])]);
+    const [gold, judo, prompting, small, ...phones] = await Promise.all([watch('goldbarren', false, [3, 6, 11.7, 16, 22, 28.5]), watch('judo', false, [3.7, 4.3, 4.7, 28.5]),
+      watch('prompting', false, [3, 8, 14, 20, 28]), watch('prompting', true, [3, 8, 20, 28]).then(async d => { await d.until(`document.getElementById('spot-buy')`, 'the offer'); await d.shot('offer-phone', 375, 667); return d; }),
+      watch('goldbarren', true, [11.7, 22, 28.5]), watch('judo', true, [4.3, 13.4, 28.5]),
+      watch('kanpai', false, [3, 7.5, 10, 15, 19, 21, 24, 28.5]), watch('kanpai', true, [7.5, 15, 21, 24, 28.5])]);
     assert.ok(await judo.run(`titles.has('IPPON!')`), 'a throw is scored'); assert.match(judo.small.at(-1), /Ministry of Judo/);
     for (const d of [gold, judo, ...phones]) await opens(d);
     await small.run(`document.getElementById('spot-no').click()`); await opens(small);
