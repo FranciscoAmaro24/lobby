@@ -2,7 +2,8 @@
    The ads: one, for 30 seconds, before the first app opened each day on a device. It cannot be skipped, and the time only
    runs while it can be seen. If anything about it fails, the app opens as if there were none.
    An ad is a name from data-ads: videos/<file>, or an animated one that has put itself in window.LobbyAdScenes[name] as
-   { SECONDS, lines(star), create(canvas, star) -> { draw(t), sounds, close() } }. */
+   { SECONDS, SOUNDS, lines(star, people), create(canvas, over, star, people) -> { draw(t), close() } }. A line is
+   { at, to, text, say, star, lang }. offer(), if there is one, gives what is for sale afterwards, { text, button, href }, or null. */
 (root => {
   const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000;
   const MADE_UP = { username: 'Chad', face: null };
@@ -30,7 +31,7 @@
     const [people] = await Promise.all([fetch('/api/larp').then(r => (r.ok ? r.json() : {})).then(d => d.people).catch(() => null), Promise.all(SCRIPTS.map(load))]);
     const who = star(people), ad = root.LobbyAdScenes[name], canvas = el('canvas', { width: 480, height: 270 }), over = el('div', { className: 'spot-over' });
     stage.append(canvas, over);
-    const play = await ad.create(canvas, over, who), lines = ad.lines(who.username), synth = root.speechSynthesis;
+    const play = await ad.create(canvas, over, who, people || []), lines = ad.lines(who.username, people || []), synth = root.speechSynthesis;
     let t = 0, said = -1, sound = 0, audio = null;
     const beep = ([, from, to, long, kind = 'square']) => {
       if (!audio) return;
@@ -41,12 +42,12 @@
     const speak = l => {
       if (!synth || !root.SpeechSynthesisUtterance) return;
       synth.cancel();
-      const u = new SpeechSynthesisUtterance(l.say || l.text), voices = synth.getVoices().filter(v => /^en/i.test(v.lang));
-      u.lang = 'en'; u.voice = (l.star ? voices[1] : voices.find(v => v.default) || voices[0]) || null; u.pitch = l.star ? 0.6 : 1.1; u.rate = 1.12;
+      const lang = l.lang || 'en', u = new SpeechSynthesisUtterance(l.say || l.text), voices = synth.getVoices().filter(v => v.lang.toLowerCase().startsWith(lang));
+      u.lang = lang; u.voice = (l.star ? voices[1] || voices[0] : voices.find(v => v.default) || voices[0]) || null; u.pitch = l.star ? 0.6 : 1.1; u.rate = 1.12;
       synth.speak(u);
     };
     return {
-      seconds: ad.SECONDS,
+      seconds: ad.SECONDS, offer: ad.offer,
       /** Called in the tap itself: an iPhone lets a page speak and sound only from then on. */
       start() {
         try { audio = new AudioContext(); audio.resume(); } catch { /* silent */ }
@@ -82,6 +83,14 @@
     };
   }
 
+  /** After the ad: what it sells. "No thanks" opens the app; the other goes to the page that sells it, so the app never opens. */
+  function sell({ text, button, href }, left, stage, caption) {
+    left.textContent = 'The ad is over'; caption.textContent = '';
+    const yes = el('button', { type: 'button', id: 'spot-buy' }, button), no = el('button', { type: 'button', id: 'spot-no' }, 'No thanks, open the app');
+    stage.replaceChildren(el('div', { className: 'spot-offer' }, el('p', {}, text), yes, no)); yes.focus();
+    return new Promise(ok => { no.onclick = ok; yes.onclick = () => { location.href = href; }; });
+  }
+
   /** Shows today's ad, if there is one still to see. Resolves when the app may open. */
   async function show() {
     const today = new Date().toDateString(), name = next(LIST, localStorage.getItem(SEEN), today);
@@ -115,6 +124,8 @@
         frame = requestAnimationFrame(tick);
       });
       localStorage.setItem(SEEN, JSON.stringify({ day: today, last: name }));
+      const offer = ad.offer?.();
+      if (offer) { cancelAnimationFrame(frame); ad.hold(true); await sell(offer, left, stage, caption); }
     } catch (e) { console.warn('The ad was left out:', e?.message); } finally {
       cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', onHide);
       try { ad?.close(); } catch { /* gone already */ }

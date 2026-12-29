@@ -7,7 +7,7 @@ Each day shows the next ad in the list. The Mac launcher shows none.
 ## Kinds
 
 - **Animated**: a script such as `doomdipper.js`, drawn with Watashiwa's people and starring a random friend from the
-  lobby, never the person watching. It works upright and on its side, and is spoken by the device's own voice, with captions.
+  lobby, not the person watching (in `judo`, everyone can be thrown). It works upright and on its side, and is spoken by the device's own voice, with captions.
 - **Video**: any `.mp4` or `.webm` in `videos/`, AI-made or filmed with a phone, wide or tall. Adding the file is all it takes.
 
 ## Adding a video
@@ -23,8 +23,17 @@ To join clips first, list them in `list.txt` as `file 'one.mp4'`, one a line, an
 ## Adding an animated one
 
 Copy the shape of `doomdipper.js` (`SECONDS`, `SOUNDS`, `lines`, `create`) and add its name to `SCENES` in `web/src/ads.js`.
+`kit.js` has what they share: the stage, people from the lobby, boxes, small screens and the starburst. An ad can sell something
+afterwards by adding `offer()`, as `prompting.js` does; "No thanks" opens the app.
+
+| Ad | What it is |
+|---|---|
+| `doomdipper` | A machine for dips and doomscrolling |
+| `goldbarren` | The German Minecraft stream where a golden carrot needs nuggets and keeps getting bars |
+| `prompting` | How to prompt like xQc, then the course (`../prompt-course`) for 500 carrots. xQc is not shown, and it says so |
+| `judo` | Why judo is the best sport. Kiko, found by username, throws the others and is never thrown |
 
 ## Tests
 
-From `web/`: `node --test tests/ads.test.mjs`, and `node scripts/build.mjs && node tests/browser.mjs <folder> ads`, which
-watches the whole ad on a computer and on a phone.
+From `web/`: `node --test tests/ads.test.mjs`, and `node scripts/build.mjs && node tests/browser.mjs <folder> ads` (or `moreads`), which
+watches whole ads on a computer and on a phone.

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { ads } from '../src/ads.js';
 const require = createRequire(import.meta.url), Ads = require('../../ads/player.js'), Dipper = require('../../ads/doomdipper.js');
+const Bar = require('../../ads/goldbarren.js'), Prompting = require('../../ads/prompting.js'), Judo = require('../../ads/judo.js');
 
 test('one ad a day, each in turn', () => {
   const list = ['doomdipper', 'videos/a.mp4', 'videos/b.mp4'];
@@ -19,11 +20,27 @@ test('the star is someone else from the lobby, or a made-up customer when there 
   assert.deepEqual([0, 0.99].map(n => Ads.star(people, () => n).username), ['bob', 'cat']);
   assert.ok(Ads.star([people[0]]).username); assert.ok(Ads.star(null).username);
 });
-test('the DoomDipper ad lasts 30 seconds, its lines in order and none over another', () => {
-  assert.equal(Dipper.SECONDS, 30);
-  let end = 0;
-  for (const l of Dipper.lines('bob')) { assert.ok(l.at >= end && l.to > l.at && l.to <= 30, l.text); assert.ok(l.text); end = l.to; }
-  assert.ok(Dipper.lines('bob').some(l => l.text.includes('bob')));
+test('every animated ad lasts 30 seconds, its lines in order and none over another', () => {
+  for (const [name, ad] of Object.entries({ Dipper, Bar, Prompting, Judo })) {
+    assert.equal(ad.SECONDS, 30, name); let end = 0;
+    for (const l of ad.lines('bob', [])) { assert.ok(l.at >= end && l.to > l.at && l.to <= 30, l.text); assert.ok(l.text); end = l.to; }
+    for (const [at, from, to, long] of ad.SOUNDS) assert.ok(at >= 0 && at < 30 && from > 0 && to > 0 && long > 0, name);
+  }
+  for (const ad of [Dipper, Bar, Prompting]) assert.ok(ad.lines('bob').some(l => l.text.includes('bob')));
+});
+test('Kiko throws the others, and is never thrown', () => {
+  const people = ['amy', 'Kiko', 'bob', 'cat', 'dan', 'eve'].map(username => ({ username }));
+  for (let i = 0; i < 50; i++) { const { kiko, others } = Judo.cast(people); assert.equal(kiko.username, 'Kiko'); assert.equal(others.length, 4); assert.ok(others.every(p => p.username !== 'Kiko')); }
+  for (const few of [null, [], [{ username: 'kiko' }]]) { const { kiko, others } = Judo.cast(few); assert.equal(kiko.username, 'kiko'); assert.equal(others.length, 1); assert.notEqual(others[0].username, 'kiko'); }
+});
+test('a throw goes up, over and onto the back, and never through the mat', () => {
+  for (let p = 0; p <= 1; p += 0.01) { const { x, y, angle } = Judo.pose(p); assert.ok(y > 0.3, `${p}: ${y}`); assert.ok(Math.abs(x) < 1.7 && angle >= 0); }
+  assert.ok(Math.abs(Judo.pose(1).angle - Math.PI * 1.5) < 1e-9); assert.ok(Judo.pose(0.59).y > 1.6);
+  for (let t = 0, was = 0; t < 30; t += 0.05) { const n = Judo.count(t); assert.ok(n >= was && n <= was + 1); was = n; }
+});
+test('the Goldbarren are refused every time; nuggets make the golden carrot', () => {
+  for (let t = 0; t < 30; t += 0.1) { const g = Bar.grid(t); if (g.made) assert.equal(g.item, 'klumpen'); if (g.no) assert.equal(g.item, 'barren'); }
+  assert.ok(Bar.grid(29).made); assert.ok(Bar.grid(18.9).fails >= 5);
 });
 test('one dip, one reel: the count only goes up, by whole dips', () => {
   let was = 0;
@@ -32,7 +49,7 @@ test('one dip, one reel: the count only goes up, by whole dips', () => {
 });
 test('any video in the folder is an ad; other files, odd names and files too large for the site are not let through', () => {
   const MB = 1024 * 1024;
-  assert.deepEqual(ads([{ name: 'dips.mp4', size: MB }, { name: '.DS_Store', size: 1 }, { name: 'README.md', size: 1 }, { name: 'a-2.webm', size: MB }]), ['doomdipper', 'videos/a-2.webm', 'videos/dips.mp4']);
+  assert.deepEqual(ads([{ name: 'dips.mp4', size: MB }, { name: '.DS_Store', size: 1 }, { name: 'README.md', size: 1 }, { name: 'a-2.webm', size: MB }]), ['doomdipper', 'goldbarren', 'prompting', 'judo', 'videos/a-2.webm', 'videos/dips.mp4']);
   assert.throws(() => ads([{ name: 'my ad.mp4', size: MB }]), /my ad.mp4/);
   assert.throws(() => ads([{ name: 'big.mp4', size: 26 * MB }]), /25 MB/);
 });

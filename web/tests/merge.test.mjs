@@ -39,3 +39,8 @@ test('Dead Cert keeps the later copy whole: carrots cannot be joined', () => {
   const older = { carrots: 5000, races: 3, updated: 10 }, newer = { carrots: 20, races: 4, updated: 20 };
   assert.deepEqual(merge('dead-cert.v1', older, newer), newer); assert.deepEqual(merge('dead-cert.v1', newer, older), newer);
 });
+
+test('the course: bought on one device is bought, and lessons add up', () => {
+  const a = { owned: false, done: ['talk'] }, b = { owned: true, done: ['ask', 'talk'] };
+  for (const [x, y] of [[a, b], [b, a]]) { const m = merge('prompt-course.v1', x, y); assert.equal(m.owned, true); assert.deepEqual([...m.done].sort(), ['ask', 'talk']); }
+});
