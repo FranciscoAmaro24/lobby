@@ -24,6 +24,21 @@ h2 { font-size: 19px; font-weight: 500; margin: 0; }
 #leaders .had svg { width: 24px; height: 24px; }
 #leaders .score { text-align: right; font-size: 22px; font-variant-numeric: tabular-nums; }
 #leaders .score small { display: block; font-size: 13px; color: var(--soft); }
+h3 { font-size: 16px; font-weight: 500; margin: 24px 0 4px; }
+#balance { font-weight: 500; font-variant-numeric: tabular-nums; }
+#carrots-say { margin: 4px 0 0; } #carrots-say:empty { display: none; }
+.row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; max-width: none; margin: 12px 0 0; }
+.row label { flex: 1 1 150px; min-width: 0; margin: 0; }
+.row button, .row select, .row input { min-height: 44px; }
+.rounds, #recent, #rich { list-style: none; margin: 12px 0 0; padding: 0; }
+.rounds li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.rounds .glass svg { display: block; width: 40px; height: 40px; }
+.rounds .what { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.answers { display: flex; gap: 8px; }
+#recent { margin-top: 4px; color: var(--soft); } #recent li { overflow-wrap: anywhere; }
+#earn { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0 0; }
+#rich li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+#rich li span:first-child { min-width: 0; overflow-wrap: anywhere; } #rich .me { background: var(--panel); }
 #editor { width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 20px; }
 #editor::backdrop { background: rgb(0 0 0 / .5); }
 #editor form { margin: 0; max-width: none; }

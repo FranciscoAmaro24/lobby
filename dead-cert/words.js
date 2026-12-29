@@ -66,6 +66,15 @@
     },
     warm: ['Shall we?', 'HELLO {name}!', 'WAVE, EVERYONE!', 'WHERE ARE THE TOILETS?', 'GOOD LUCK, {parent}!', 'NOBODY DIE TODAY!'],
     boards: ['HAY NOW', 'GLUE: LET\'S NOT DISCUSS IT', 'NEIGHBOURHOOD WATCH', 'BUDGET COFFINS, SIX SIZES', 'OATS. JUST OATS.', 'THIS FENCE HAS NEVER LOST', 'LIFE INSURANCE: ASK ABOUT HORSES', 'GRAN\'S SANDWICHES (FUNERALS TOO)', 'DO NOT PET THE WINNER'],
+    // The lit boards along the far side, as at a football ground: all of them show one, then all the next. None of these companies exist.
+    sponsors: [
+      { text: 'DOOMDIPPER 3000', small: 'ONE DIP, ONE REEL', back: '#d8343c', ink: '#ffffff' },
+      { text: 'THIRSTY FRIEND?', small: 'ANY DRINK, 250 CARROTS', back: '#f2a91c', ink: '#17171c' },
+      { text: 'CARROT BANK', small: 'NO WITHDRAWALS', back: '#ee7a1d', ink: '#ffffff' },
+      { text: 'NEIGH MOBILE', small: 'NO BARS, ONLY FENCES', back: '#1b3fa0', ink: '#ffffff' },
+      { text: 'ETERNAL HAY', small: 'OFFICIAL FUNERAL PARTNER', back: '#17171c', ink: '#ffd95a' },
+      { text: 'KIKO AIR', small: 'LANDS MOST DAYS', back: '#0f7d8c', ink: '#ffffff' },
+    ],
   };
   /** One of a list, not the same one twice running. */
   const last = new Map();

@@ -6,6 +6,9 @@ import { basename, dirname, join, relative, sep } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ads, SCRIPTS } from '../src/ads.js';
 import { APPS, KEYS } from '../src/apps.js';
+import { FINGER } from '../src/windows.js';
+
+if (process.platform === 'win32') { console.error(FINGER); process.exit(1); } // Linux and Macs only
 
 const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist');
 const replaceOnce = (text, from, to, what) => {
@@ -27,6 +30,10 @@ const adsFrom = join(root, '../ads');
 cpSync(adsFrom, join(dist, 'friends'), { recursive: true, filter: p => !/^\.|\.md$/.test(basename(p)) });
 const ADS = ads(existsSync(join(adsFrom, 'videos')) ? readdirSync(join(adsFrom, 'videos')).map(name => ({ name, size: statSync(join(adsFrom, 'videos', name)).size })) : []);
 
+// The Drinks page shows ads too, for carrots.
+const PLAYER = `<script src="/friends/player.js" data-list="${ADS.join(' ')}" data-scripts="${SCRIPTS.join(' ')}"></script>`, drinks = join(dist, 'drinks/index.html');
+writeFileSync(drinks, replaceOnce(readFileSync(drinks, 'utf8'), '<!--ADS-->', PLAYER, 'drinks'));
+
 for (const app of APPS) {
   const out = join(dist, app.id);
   // Only what the page loads: no tests, servers or READMEs.
@@ -36,7 +43,7 @@ for (const app of APPS) {
   let html = readFileSync(file, 'utf8').replace(/<script src="([^"]+)"><\/script>\n?/g, (_, src) => { scripts.push(src); return ''; });
   if (!scripts.length || /<script/i.test(html)) throw new Error(`${app.id}: its scripts could not be read`);
   html = replaceOnce(html, '</head>', '<link rel="stylesheet" href="/lobby.css">\n<link rel="stylesheet" href="/friends/style.css">\n</head>', app.id);
-  html = replaceOnce(html, '</body>', `<script src="/merge.js"></script>\n<script src="/friends/player.js" data-list="${ADS.join(' ')}" data-scripts="${SCRIPTS.join(' ')}"></script>\n<script src="/lobby.js" data-keys="${app.keys.join(' ')}" data-all="${KEYS.join(' ')}" data-larp="${app.score ? app.id : ''}" data-scripts="${scripts.join(' ')}"></script>\n</body>`, app.id);
+  html = replaceOnce(html, '</body>', `<script src="/merge.js"></script>\n${PLAYER}\n<script src="/lobby.js" data-keys="${app.keys.join(' ')}" data-all="${KEYS.join(' ')}" data-larp="${app.score ? app.id : ''}" data-scripts="${scripts.join(' ')}"></script>\n</body>`, app.id);
   writeFileSync(file, html);
 }
 // The site's icon, in the tab and on a phone's home screen. The apps' own pages have none.

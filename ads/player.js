@@ -1,10 +1,11 @@
 /* Nothing the browser sees is called an ad: ad blockers would hide it, and with it the button that opens the app.
    The ads: one, for 30 seconds, before the first app opened each day on a device. It cannot be skipped, and the time only
    runs while it can be seen. If anything about it fails, the app opens as if there were none.
+   More can be watched for carrots (earn), and those can be stopped.
    An ad is a name from data-ads: videos/<file>, or an animated one that has put itself in window.LobbyAdScenes[name] as
    { SECONDS, lines(star), create(canvas, star) -> { draw(t), sounds, close() } }. */
 (root => {
-  const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000;
+  const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000, STOPPED = Symbol('stopped');
   const MADE_UP = { username: 'Chad', face: null };
 
   /** The ad to show now, or null: one a day, each in turn. seen is what was kept: { day, last }. */
@@ -82,26 +83,26 @@
     };
   }
 
-  /** Shows today's ad, if there is one still to see. Resolves when the app may open. */
-  async function show() {
-    const today = new Date().toDateString(), name = next(LIST, localStorage.getItem(SEEN), today);
-    if (!name) return;
+  /** Shows one ad: 'seen' when it was watched to its end, 'stopped', or 'failed'. */
+  async function play(name, { stops = false } = {}) {
     const left = el('p', { className: 'spot-left' }, 'A word from our friends'), stage = el('div', { className: 'spot-stage' }), caption = el('p', { className: 'spot-caption' });
     const watch = el('button', { type: 'button', id: 'spot-watch', disabled: true }, 'Loading the ad');
     const box = el('section', { id: 'spot', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ad' }, left, stage, caption);
     stage.append(watch);
-    const behind = [...document.body.children].filter(e => !e.inert); for (const e of behind) e.inert = true;
+    let quit; const stopped = new Promise((_, no) => { quit = () => no(STOPPED); }); stopped.catch(() => {});
+    if (stops) box.append(el('button', { type: 'button', id: 'spot-stop', onclick: quit }, 'Stop, without the carrots'));
+    const from = document.activeElement, behind = [...document.body.children].filter(e => !e.inert); for (const e of behind) e.inert = true;
     document.body.append(box); document.documentElement.classList.add('spot-on');
     let ad = null, frame = 0, onHide = null, late = false;
     try {
       const making = name.startsWith('videos/') ? video(name, stage) : scene(name, stage, caption);
       making.then(a => { if (late) a.close(); }, () => {});
-      ad = await Promise.race([making, new Promise((_, no) => setTimeout(() => { late = !ad; no(new Error('too slow')); }, PATIENCE))]);
+      ad = await Promise.race([making, stopped, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), PATIENCE))]);
       watch.disabled = false; watch.textContent = 'Watch the ad'; watch.focus();
-      await new Promise(ok => { watch.onclick = () => { ad.start(); ok(); }; }); // browsers want a click before any sound
+      await Promise.race([stopped, new Promise(ok => { watch.onclick = () => { ad.start(); ok(); }; })]); // browsers want a click before any sound
       watch.remove();
       onHide = () => ad.hold(document.hidden); document.addEventListener('visibilitychange', onHide);
-      await new Promise((ok, no) => {
+      await Promise.race([stopped, new Promise((ok, no) => {
         let last = performance.now();
         const tick = now => {
           try {
@@ -113,13 +114,36 @@
           } catch (e) { no(e); }
         };
         frame = requestAnimationFrame(tick);
-      });
-      localStorage.setItem(SEEN, JSON.stringify({ day: today, last: name }));
-    } catch (e) { console.warn('The ad was left out:', e?.message); } finally {
-      cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', onHide);
+      })]);
+      return 'seen';
+    } catch (e) { if (e === STOPPED) return 'stopped'; console.warn('The ad was left out:', e?.message); return 'failed'; } finally {
+      late = !ad; cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', onHide);
       try { ad?.close(); } catch { /* gone already */ }
-      box.remove(); for (const e of behind) e.inert = false; document.documentElement.classList.remove('spot-on');
+      box.remove(); for (const e of behind) e.inert = false; document.documentElement.classList.remove('spot-on'); from?.focus?.();
     }
   }
-  root.LobbyAds = { show };
+  /** Shows today's ad, if there is one still to see. Resolves when the app may open. */
+  async function show() {
+    const today = new Date().toDateString(), name = next(LIST, localStorage.getItem(SEEN), today);
+    if (name && await play(name) === 'seen') localStorage.setItem(SEEN, JSON.stringify({ day: today, last: name }));
+  }
+  async function ask(body) {
+    const r = await fetch('/api/carrots/ad', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('the lobby could not be reached'); });
+    const answer = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(answer.error || `error ${r.status}`);
+    return answer;
+  }
+  /** One more ad, for carrots. Gives back what there is in the purse now, or null if it was stopped. Today's ad stays as it is. */
+  async function earn() {
+    const kept = localStorage.getItem(SEEN), name = next(LIST, kept, null);
+    if (!name) throw new Error('there are no ads');
+    const { token, wait } = await ask({}), from = Date.now(), how = await play(name, { stops: true });
+    if (how === 'stopped') return null;
+    if (how === 'failed') throw new Error('the ad could not be shown');
+    let day; try { day = JSON.parse(kept)?.day; } catch { /* nothing kept */ }
+    localStorage.setItem(SEEN, JSON.stringify({ day, last: name }));
+    await new Promise(ok => setTimeout(ok, from + wait - Date.now())); // a short video is over before it may pay
+    return ask({ token });
+  }
+  root.LobbyAds = { show, earn };
 })(typeof window !== 'undefined' ? window : globalThis);

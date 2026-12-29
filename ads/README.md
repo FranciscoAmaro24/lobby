@@ -4,6 +4,11 @@ On the website, the first app someone opens each day on a device starts with one
 skipped, and the time stops while the page is hidden. If an ad cannot be loaded or played, the app opens without it.
 Each day shows the next ad in the list. The Mac launcher shows none.
 
+## For carrots
+
+On the Drinks page and in Dead Cert, people can watch more ads for 100 carrots each, five a day (`AD` and `ADS` in `web/src/purses.js`). These can be stopped, and
+then pay nothing. The site pays only if at least 15 seconds went by; it cannot see whether anyone was looking.
+
 ## Kinds
 
 - **Animated**: a script such as `doomdipper.js`, drawn with Watashiwa's people and starring a random friend from the

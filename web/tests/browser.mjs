@@ -1,24 +1,35 @@
-/** Drives the site in headless Chrome: node tests/browser.mjs [folder for screenshots]   (needs Google Chrome; run the build first) */
+/** Drives the site in headless Chrome: node tests/browser.mjs [folder for screenshots]   (needs Google Chrome or Chromium, on Linux or a Mac; run the build first).
+ *  CHROME=<path> if it is not in a usual place. */
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [phone | rest | watashiwa | races | ads | offline]: without the last word, everything.
-// rest is everything but the phone part; watashiwa is only Watashiwa's steps, which rest also runs.
+// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | ads | offline | rest]: without the last word, everything.
+// Each has its own site and browser, so they can run at the same time, which is much quicker. rest is pages and watashiwa in one.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
-// What the pretend microphone hears, again and again: a Japanese word from the Mac's own voice, then silence.
-execFileSync('say', ['-v', 'Kyoko', '-o', join(dir, 'said.wav'), '--data-format=LEI16@48000', '[[slnc 600]] さかな [[slnc 3000]]']);
-const chrome = spawn(process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  ['--headless=new', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=AudioServiceSandbox', `--use-file-for-fake-audio-capture=${dir}/said.wav`, '--remote-debugging-port=0', `--user-data-dir=${dir}/profile`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+// What the pretend microphone hears, again and again: something like a word, then silence. What the lobby makes of it is up to the test (env.AI.says).
+writeFileSync(join(dir, 'said.wav'), sound());
+function sound(rate = 48_000) {
+  const wav = Buffer.alloc(44 + rate * 4.4 * 2);
+  wav.write('RIFF', 0); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(wav.length - 44, 40);
+  // Three syllables of a low voice, from 0.6 to 1.4 seconds.
+  for (let i = rate * 0.6; i < rate * 1.4; i++) { const t = i / rate, loud = Math.abs(Math.sin((t - 0.6) / 0.8 * Math.PI * 3)); wav.writeInt16LE(Math.round(9000 * loud * [1, 2, 3, 5].reduce((s, h) => s + Math.sin(t * 160 * h * Math.PI * 2) / h, 0) / 2), 44 + i * 2); }
+  return wav;
+}
+const CHROMES = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/opt/google/chrome/chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium'];
+const chrome = spawn(process.env.CHROME || CHROMES.find(p => existsSync(p)) || CHROMES[0],
+  ['--headless=new', '--enable-unsafe-swiftshader' /* 3D without a graphics card */, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=AudioServiceSandbox', `--use-file-for-fake-audio-capture=${dir}/said.wav`, '--remote-debugging-port=0', `--user-data-dir=${dir}/profile`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const problems = [];
 // Never hang without a word, for example when Chrome stops answering.
-setTimeout(() => { console.error('gave up after 5 minutes'); chrome.kill('SIGKILL'); process.exit(2); }, 5 * 60_000).unref();
+const PATIENCE = part === 'all' || part === 'rest' ? 15 : 5; // minutes; 3D without a graphics card is slow
+setTimeout(() => { console.error(`gave up after ${PATIENCE} minutes`); chrome.kill('SIGKILL'); process.exit(2); }, PATIENCE * 60_000).unref();
 try {
   const address = await new Promise((ok, no) => {
     let text = ''; const t = setTimeout(() => no(new Error('Chrome did not start')), 30_000);
@@ -64,6 +75,11 @@ try {
     };
     return {
       on, run, until,
+      /** A finger. On Linux a tab behind another feels nothing, and Input.synthesizeTapGesture never becomes a click. */
+      async tap(x, y) {
+        await on('Page.bringToFront'); await on('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        await new Promise(r => setTimeout(r, 60)); await on('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      },
       go: async (path, ready) => { await run('window.__old = true'); await on('Page.navigate', { url: SITE + path }); await until(`!window.__old && document.readyState === 'complete' && (${ready || 'true'})`, `${path} ${ready || ''}`); },
       offline: v => on('Network.emulateNetworkConditions', { offline: v, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }),
       shot: async (name, width = 1200, height = 800) => {
@@ -80,14 +96,14 @@ try {
   const addSession = at => `(() => { const d = JSON.parse(localStorage.getItem('${MATHS}')); d.sessions.push(${JSON.stringify(session(at))}); localStorage.setItem('${MATHS}', JSON.stringify(d)); })()`;
   const ats = `${stored(MATHS)}.then(d => d.value ? d.value.sessions.map(s => s.at).join() : '')`;
   const saved = key => `!localStorage.getItem('lobby.dirty.${key}')`, clean = saved(MATHS);
-  const synced = `document.querySelector('.lobby-bar span')?.textContent === '' && document.scripts.length > 2`;
+  const synced = `document.querySelector('.lobby-bar span')?.textContent === '' && document.scripts.length > 2 && (window.KanaApp || !location.pathname.startsWith('/kana-trainer/'))`; // Kana's own scripts have run too
   const step = text => console.log(`ok  ${text}`);
 
   const a = await device(), b = await device();
   await a.go('/dev/sign-in?user=amy', `!document.getElementById('welcome').hidden`);
   await a.shot('home-new');
 
-  if (part === 'all' || part === 'rest') {
+  if (part === 'all' || part === 'rest' || part === 'pages') {
   const file = join(dir, 'export.json');
   writeFileSync(file, JSON.stringify({ format: 'lobby-export-1', progress: { [MATHS]: { sessions: [session(1)] }, [KANA]: { rows: ['a', 'ka'], mode: 'recall', facts: {}, stats: {}, history: [] } }, notes: [{ id: 'old note', body: 'From the Mac' }] }));
   for (let i = 0; i < 2; i++) {
@@ -150,7 +166,7 @@ try {
     const act = name => `document.querySelector('#talk [data-act=${name}]')`, click = name => a.run(`${act(name)}.click()`), told = `document.querySelector('#talk .feedback').textContent`;
     const said = `[...document.querySelectorAll('#talk .said')].map(p => p.textContent).join('|')`, idle = n => a.until(`KanaApp.talk.phase === 'idle' && KanaApp.talk.lines.length === ${n}`);
     const reply = (you, text, english, ideas = [{ text: 'アイスです。', kana: 'アイス です。', english: 'Iced.' }]) => JSON.stringify({ you, reply: text, kana: 'ホット ですか。', english, ideas }), page = `document.getElementById('talk').textContent`;
-    await a.go('/kana-trainer/', synced); await a.run(`document.querySelector('[data-go=talk]').click()`); await a.shot('talk-start');
+    await a.go('/kana-trainer/', synced); await a.run(`document.querySelector('[data-go=talk]').click()`); await a.until(act('example') + ' !== null'); await a.shot('talk-start');
     await click('example'); assert.match(await a.run(page), /Example: At a café.*四百円です。/s); await a.shot('talk-example', 1200, 1000);
     // How each letter is said: on pointing at it, or for all of them.
     const point = await a.run(`(() => { const b = document.querySelector('#talk .said .sound[data-sound=chuumon]').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`), shown = when => a.run(`getComputedStyle(document.querySelector('#talk .said .sound[data-sound=chuumon]'), '::${when}').content`);
@@ -471,7 +487,7 @@ try {
   await p.run(`document.querySelectorAll('#wall button')[2].click()`); await p.until(`document.getElementById('large').naturalWidth === 2400 && document.getElementById('next').disabled`);
   await p.run(`(() => { const c = document.getElementById('caption-edit'); c.value = 'By the sea'; c.dispatchEvent(new Event('change')); })()`); await p.until(`/Caption saved/.test(document.getElementById('by').textContent)`);
   await p.shot('photo-open'); await p.shot('photo-open-phone', 390, 800);
-  await q.go('/dev/sign-in?user=amy'); await q.go('/photos/', `document.querySelectorAll('#wall button').length === 3`);
+  await q.go('/dev/sign-in?user=amy'); await q.go('/photos/', `[...document.querySelectorAll('#wall img')].filter(i => i.naturalWidth).length === 3`);
   await q.run(`document.querySelectorAll('#wall button')[2].click()`); await q.until(`document.getElementById('caption').textContent === 'By the sea' && document.getElementById('delete').hidden && document.getElementById('caption-edit').hidden`);
   await q.run(`document.getElementById('previous').click()`); await q.until(`document.getElementById('large').naturalWidth === 1500`);
   await p.run(`document.getElementById('delete').click()`); await p.until(`!document.getElementById('viewer').open && document.querySelectorAll('#wall button').length === 2`);
@@ -514,6 +530,14 @@ try {
   // By points, not by drinks: three drinks of 2.5 points look like 7.5.
   assert.deepEqual(await q.run(`[...document.querySelectorAll('#leaders .man svg')].map(s => s.getAttribute('aria-label'))`), ['drunk', 'drunk']); await q.shot('drinks', 1200, 1100); await q.shot('drinks-phone', 375, 1000);
   step('drinks: everyone counts their own, and the leaderboard adds the points');
+
+  // A drink for carrots: paid for, announced on the home page, and counted once it is drunk.
+  const purse = n => `document.getElementById('balance').textContent === '${n} carrots'`;
+  await p.go('/drinks/', purse('1,000')); await p.run(`document.getElementById('send-to').value = 'amy'; document.getElementById('send-form').requestSubmit()`); await p.until(purse('750'));
+  await q.go('/', `/bob sent you a drink: Beer/.test(document.getElementById('rounds').textContent)`); await q.go('/drinks/', `document.querySelector('#waiting button')`); await q.shot('rounds', 1200, 1400); await q.shot('rounds-phone', 375, 1600);
+  await q.run(`document.querySelector('#waiting button').click()`); await q.until(`${ranking} === 'amy 8.5,bob 7'`);
+  await p.run(`document.getElementById('send-form').requestSubmit()`); await p.until(purse('500')); await p.run(`document.querySelector('#sent button').click()`); await p.until(purse('750'));
+  step('a drink sent for 250 carrots, drunk, and one taken back');
 
   // Requests are limited, so a second visit asks only for the page and its data, and practice does not send every answer.
   const r = await device(); await r.go('/dev/sign-in?user=bob'); await r.go('/notebook/', `document.querySelectorAll('#list button').length`); await r.go('/');
@@ -561,15 +585,16 @@ try {
       await a.until(`Watashiwa.world.speed === 0`, 'standing still'); // a stop takes a moment
       const x0 = await a.run(`Watashiwa.world.position().x + 0`);
       await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code, key, windowsVirtualKeyCode: vk });
-      await new Promise(ok => setTimeout(ok, 600));
+      // Until it gets no faster, however slowly this computer draws.
+      const top = await a.run(`new Promise(ok => { let top = 0, same = 0; (function look() { const { speed } = Watashiwa.world; if (speed > top + 0.01) { top = speed; same = 0; } else if (top) same++; if (same > 8) ok(top); else requestAnimationFrame(look); })(); })`);
       await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: vk });
-      return (await a.run(`Watashiwa.world.position().x + 0`)) - x0;
+      return { went: (await a.run(`Watashiwa.world.position().x + 0`)) - x0, top };
     };
-    assert.ok(await side('KeyA', 'a', 65) < -0.5, 'A walks left');
-    assert.ok(await side('KeyD', 'd', 68) > 0.5, 'D walks right');
-    // A ride sets the speed: the car goes twice as far as walking in the same time.
-    const far = async ride => { await a.run(`Watashiwa.world.setRide('${ride}')`); const s = await side('KeyD', 'd', 68); await side('KeyA', 'a', 65); return s; };
-    const walked = await far('walk'), drove = await far('car');
+    assert.ok((await side('KeyA', 'a', 65)).went < -0.5, 'A walks left');
+    assert.ok((await side('KeyD', 'd', 68)).went > 0.5, 'D walks right');
+    // A ride sets the speed: the car is twice as fast as walking.
+    const fast = async ride => { await a.run(`Watashiwa.world.setRide('${ride}')`); const { top } = await side('KeyD', 'd', 68); await side('KeyA', 'a', 65); return top; };
+    const walked = await fast('walk'), drove = await fast('car');
     assert.ok(drove > walked * 1.8, `the car goes faster: ${walked} walking, ${drove} by car`);
     await a.run(`Watashiwa.world.setRide('walk')`);
     // Space jumps: up past 0.8 and back down. An enemy reached in the air is not met.
@@ -884,7 +909,9 @@ try {
   step('Watashiwa: every kind of enemy has its own model, and every face shape and hair style is drawn');
   {
     // A closed gate stops you and says what opens it.
-    const hold = async ms => { await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }); await new Promise(ok => setTimeout(ok, ms)); await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }); };
+    // For so long in the game's time, which goes on by at most a tenth of a second for each picture (world.js), however slowly this computer draws.
+    const hold = async ms => { await a.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }); await a.run(`new Promise(ok => { let left = ${ms}, last = performance.now(); (function look(now) { left -= Math.min(100, Math.max(0, now - last)); last = now; if (left > 0) requestAnimationFrame(look); else ok(); })(last); })`); await a.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }); };
+    const reach = async area => { const w = { code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 }; await a.on('Input.dispatchKeyEvent', { type: 'keyDown', ...w }); await a.until(`Watashiwa.world.position().area === '${area}'`, `walking to the ${area}`); await a.on('Input.dispatchKeyEvent', { type: 'keyUp', ...w }); };
     const play = async () => { await a.go('/watashiwa/', `window.Watashiwa?.world?.enemies.length > 0`); await a.run(`document.getElementById('play').click(); Watashiwa.world.enemies.forEach(e => { e.x += 100; e.cooldown = 999; })`); };
     await a.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: { x: 0, z: -16, area: 'village' }, beaten: {}, sound: false, updated: Date.now() }))`);
     await play(); await hold(1500);
@@ -898,12 +925,11 @@ try {
     assert.deepEqual(Object.keys(areas).sort(), ['castle', 'caves', 'forest', 'village', 'volcano']);
     assert.equal(await a.run(`Watashiwa.world.enemies.filter(e => e.area === 'volcano' && e.kind === 'dragon').length`), 1, 'the dragon');
     assert.equal(await a.run(`(() => { const castle = Watashiwa.world.enemies.filter(e => e.area === 'castle'); const boss = castle.find(e => e.kind === 'boss'); return !!boss && castle.every(e => e === boss || e.spec.health < boss.spec.health); })()`), true);
-    await hold(1500); assert.equal(await a.run(`Watashiwa.world.position().area`), 'forest');
+    await reach('forest');
     await a.shot('watashiwa-forest');
     // From behind the castle's boss, through the passage in the keep, to the volcano.
     await a.run(`localStorage.setItem('watashiwa.v1', JSON.stringify({ at: { x: 0, z: -109, area: 'castle' }, beaten: Object.fromEntries(Areas.AREAS.map(a => [a.id, a.toOpen === Infinity ? 0 : a.toOpen])), sound: false, updated: Date.now() }))`);
-    await play(); await hold(1800);
-    assert.equal(await a.run(`Watashiwa.world.position().area`), 'volcano');
+    await play(); await reach('volcano');
     await hold(1200); await a.run(`Watashiwa.world.setRide && 0`); await a.shot('watashiwa-volcano');
     assert.equal(await a.run(`(() => { const z = Watashiwa.world.position().z; return z > -125 + 1.5; })()`), true, 'the lava river stops you');
     await hold(1500); assert.equal(await a.run(`Watashiwa.world.position().z > -125 + 1.5`), true, 'still on this side of the lava');
@@ -997,7 +1023,7 @@ try {
       let size; await turned(375, 667); await p.on('Emulation.setTouchEmulationEnabled', { enabled: true }); await p.on('Emulation.setFocusEmulationEnabled', { enabled: true });
       await p.go('/dev/sign-in?user=cat'); await p.go('/kana-trainer/', `document.getElementById('spot-watch')?.disabled === false`);
       const [x, y] = await p.run(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('spot-watch').getBoundingClientRect())`);
-      await p.on('Input.synthesizeTapGesture', { x, y, gestureSourceType: 'touch' }); await p.until(`!document.getElementById('spot-watch')`, 'the tap starts it');
+      await p.tap(x, y); await p.until(`!document.getElementById('spot-watch')`, 'the tap starts it');
       const from = Date.now(), at = async (s, name) => {
         await wait(Math.max(0, s * 1000 - (Date.now() - from)));
         assert.deepEqual(await p.run(`[...document.querySelectorAll('#spot p, #spot .spot-stage')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > ${size[0]} + 1 || r.top < -1 || r.bottom > ${size[1]} + 1); }).map(e => e.className)`), [], `${name}: off the screen`);
@@ -1067,7 +1093,6 @@ try {
     const p = await device(), q = await device(), D = 'window.DeadCert'; let ahead = 0; Track.now = () => Date.now() + ahead;
     await q.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
     for (const [d, name] of [[p, 'ann'], [q, 'ben']]) { await d.on('Emulation.setFocusEmulationEnabled', { enabled: true }); await d.go(`/dev/sign-in?user=${name}`); await d.go('/dead-cert/', `document.querySelector('#runners button:not(:disabled)')`); }
-    const solo = await p.run(`${D}.save.carrots`);
     for (const d of [p, q]) { await d.run(`window.__old = true; document.getElementById('together').click()`); await d.until(`!window.__old && document.querySelectorAll('#players li').length && document.querySelector('#runners button:not(:disabled)')`, 'the shared card'); }
     await p.until(`document.querySelectorAll('#players li').length === 2`);
     const names = `[...document.querySelectorAll('#runners h3')].map(h => h.textContent).join()`; assert.equal(await p.run(names), await q.run(names));
@@ -1089,8 +1114,8 @@ try {
     const end = `JSON.stringify([${D}.race.order, document.querySelector('#result h2').textContent, [...document.querySelectorAll('#result .columns > :last-child li')].map(l => l.textContent)])`;
     assert.equal(await p.run(end), await q.run(end)); assert.match(await p.run(end), /ann/); await picture(p, 'races-result'); await picture(q, 'races-result-phone');
     await p.run(`document.querySelector('#result .primary').click()`); await p.until(`document.getElementById('race-name').textContent === 'Race 2' && document.querySelector('#runners button:not(:disabled)')`);
-    // Your own races, and their carrots, are as you left them.
-    await p.run(`window.__old = true; document.getElementById('together').click()`); await p.until(`!window.__old && document.querySelector('#runners button:not(:disabled)')`); assert.equal(await p.run(`${D}.save.carrots`), solo); assert.equal(await p.run(`document.getElementById('race-name').textContent`), 'Race 1');
+    // Your own races are as you left them, and the carrots are the same ones.
+    const carrots = await p.run(`${D}.save.carrots`); await p.run(`window.__old = true; document.getElementById('together').click()`); await p.until(`!window.__old && document.querySelector('#runners button:not(:disabled)')`); await p.until(`${D}.save.carrots === ${carrots}`); assert.equal(await p.run(`document.getElementById('race-name').textContent`), 'Race 1');
     await q.until(`document.querySelectorAll('#players li').length === 1`); Track.now = () => Date.now();
     step('Dead Cert together: one card, one race and one result on two screens, with cheers, and back in the middle');
   }
@@ -1120,7 +1145,7 @@ try {
     for (const t of ['speak', 'chart', 'talk']) await tab(t, `kana-${t}`);
     await q.run(`document.querySelector('#talk [data-act=begin]').click()`); await look('kana-talking');
     const letter = await q.run(`(() => { const b = document.querySelector('#talk .said .sound').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
-    await q.on('Input.synthesizeTapGesture', letter); assert.notEqual(await q.run(`getComputedStyle(document.querySelector('#talk .said .sound'), '::after').content`), 'none'); await look('kana-tap');
+    await q.tap(letter.x, letter.y); await q.until(`getComputedStyle(document.querySelector('#talk .said .sound'), '::after').content !== 'none'`, 'the tapped word says how it is read'); await look('kana-tap');
     await q.go('/kana-trainer/', `[...document.querySelectorAll('main')].some(m => !m.hidden)`); await q.run(`document.querySelector('nav [data-go=grammar]').click()`); await look('kana-grammar-list');
     await q.run(`document.querySelector('#grammar [data-lesson=desu-masu]').click()`); await look('kana-grammar');
     await q.go('/math-trainer/', synced); await look('maths'); await tab('tables', 'maths-tables'); await tapOn('Practise'); await look('maths-tables-run'); await tapOn('End'); await tab('progress', 'maths-progress');
@@ -1161,7 +1186,7 @@ try {
     await look('watashiwa');
     const jump = await q.run(`(r => [r.x + r.width / 2, r.y + r.height / 2])(document.getElementById('jump-button').getBoundingClientRect())`);
     await q.run(`window.__top = 0; (function high() { __top = Math.max(__top, Watashiwa.world.position().air); requestAnimationFrame(high); })()`);
-    await q.on('Input.synthesizeTapGesture', { x: jump[0], y: jump[1], gestureSourceType: 'touch' });
+    await q.tap(...jump);
     await q.until(`__top > 0.3`, 'the jump button jumps');
     await q.run(`document.getElementById('inv-button').click()`); await q.until(`!document.getElementById('inventory').hidden`); await look('watashiwa-inventory');
     await q.run(`document.getElementById('tab-wear').click()`); await q.until(`document.querySelector('#things button')`); await look('watashiwa-wardrobe');

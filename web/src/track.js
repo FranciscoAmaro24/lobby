@@ -1,5 +1,5 @@
 /** Dead Cert together: a Durable Object with one racecourse for everyone. It keeps the horses, the graves and everybody's
- *  carrots, takes the bets, and says when a race starts and who cheered when. The race itself is not sent: the same
+ *  carrots, also those for races alone, drinks and ads (purses.js), takes the bets, and says when a race starts and who cheered when. The race itself is not sent: the same
  *  horses, seed and cheers always give the same one, so each page runs it for itself, and this object does too, to pay out.
  *  Only the worker can reach it, so it trusts what the worker says about who is connecting. Everything is in its storage
  *  and it waits with alarms, so Cloudflare may put it to sleep, or lose it, in the middle of a race. */
@@ -7,6 +7,8 @@ import Race from '../../dead-cert/race.js';
 import Season from '../../dead-cert/season.js';
 import Clock from '../../dead-cert/clock.js';
 import Words from '../../dead-cert/words.js';
+import { Problem } from './http.js';
+import { act, add, seat } from './purses.js';
 
 const MAX_OPEN = 60, MAX_EACH = 4, CLOSE = 30_000, SLACK = 300;
 const whole = (n, least, most) => Number.isSafeInteger(n) && n >= least && n <= most;
@@ -34,7 +36,9 @@ export class Track {
 
   // ---------- who is here ----------
   async fetch(request) {
-    if (new URL(request.url).pathname === '/leave') {
+    const { pathname } = new URL(request.url);
+    if (pathname === '/purse') return this.purse(await request.json());
+    if (pathname === '/leave') {
       const name = await request.text();
       for (const s of this.state.getWebSockets()) if (this.me(s)?.name === name) try { s.close(1008, 'account deleted'); } catch { /* already closed */ }
       for (const [id, p] of Object.entries(this.table.purses)) if (p.name === name) { delete this.table.purses[id]; delete this.table.race.bets[id]; delete this.table.race.ready[id]; }
@@ -45,13 +49,26 @@ export class Track {
     if (open.length >= MAX_OPEN || open.filter(s => this.me(s)?.id === who.id).length >= MAX_EACH) return new Response('too many open games', { status: 429 });
     const { 0: client, 1: server } = new WebSocketPair();
     this.state.acceptWebSocket(server); server.serializeAttachment({ id: who.id, name: who.name, flowers: 0 });
-    const purse = this.table.purses[who.id] ||= { carrots: Season.START, best: Season.START, begged: 0 };
-    purse.name = who.name;
+    seat(this.table.purses, who);
     await this.keep();
     this.send(server, { you: who.id, ...this.card() });
     this.everyone(this.players(), server);
     return new Response(null, { status: 101, webSocket: client });
   }
+  /** Someone's carrots, asked for by the worker: people is them, and whoever they give some to. */
+  async purse({ people, all, ...what }) {
+    const { purses } = this.table, known = people.every(p => purses[p.id]?.joined), [mine, to] = people.map(p => seat(purses, p)), { id } = people[0];
+    let status = 200, answer;
+    try { answer = act(mine, what, { held: this.held(id), now: Track.now(), to }); } catch (e) { if (!(e instanceof Problem)) throw e; status = e.status; answer = { error: e.message }; }
+    // Races alone were already run, so they are never refused. A slip here that can no longer be paid is torn up instead.
+    if (this.held(id) > mine.carrots) delete this.table.race.bets[id];
+    if (all && status === 200) answer.purses = Object.fromEntries(Object.entries(purses).filter(([, p]) => p.joined).map(([who, p]) => [who, p.carrots]));
+    if (what.act !== 'look' || !known) await this.keep();
+    if (what.act !== 'look') this.everyone(this.players());
+    return Response.json(answer, { status });
+  }
+  /** What someone has on the next race. It leaves the purse only when the race starts. */
+  held(id) { const { race } = this.table; return race.started === null ? (race.bets[id] || []).reduce((sum, b) => sum + b.stake, 0) : 0; }
   me(s) { try { return s.deserializeAttachment(); } catch { return null; } }
   send(s, data) { try { s.send(JSON.stringify(data)); } catch { /* it is closing */ } }
   everyone(data, but) { for (const s of this.state.getWebSockets()) if (s !== but) this.send(s, data); }
@@ -147,7 +164,7 @@ export class Track {
     for (const [id, bets] of Object.entries(race.bets)) {
       if (!purses[id] || !bets.length) continue;
       const settled = Race.settle(bets, order, deaths), back = settled.reduce((sum, b) => sum + b.back, 0);
-      purses[id].carrots += back; purses[id].best = Math.max(purses[id].best, purses[id].carrots);
+      add(purses[id], back);
       books[id] = { name: purses[id].name, settled, back, staked: bets.reduce((sum, b) => sum + b.stake, 0) };
     }
     Season.end(season, horses, order, deaths, { into: Clock.into(Words, seed), epitaph: (h, how) => Clock.epitaph(Words, season.fallen, seed, h, how) });

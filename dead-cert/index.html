@@ -38,7 +38,8 @@
       <button type="button" id="beg" hidden></button>
       <button type="button" id="start" class="primary"></button>
     </div>
-    <p class="rules">Tap a price to bet, and again to take it back. The stake comes back times the price: <b>Win</b> if it finishes first, <b>Top 2</b> if it finishes first or second, <b>Funeral</b> if it dies on the way. Carrots are pretend money; they cannot be bought or cashed in.</p>
+    <p id="earn-line" hidden><button type="button" id="earn"></button> <span id="earn-says" role="status"></span></p>
+    <p class="rules">Tap a price to bet, and again to take it back. The stake comes back times the price: <b>Win</b> if it finishes first, <b>Top 2</b> if it finishes first or second, <b>Funeral</b> if it dies on the way. Carrots are pretend money; they cannot be bought or cashed in. They are the same ones alone and together, and buy your friends a drink on the <a href="/drinks/">Drinks</a> page.</p>
   </section>
 
   <section id="live" hidden>
@@ -60,6 +61,7 @@
 <script src="horses.js"></script>
 <script src="race.js"></script>
 <script src="season.js"></script>
+<script src="purse.js"></script>
 <script src="clock.js"></script>
 <script src="together.js"></script>
 <script src="words.js"></script>

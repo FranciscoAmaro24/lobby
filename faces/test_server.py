@@ -12,6 +12,18 @@ import server
 PNG = "data:image/png;base64," + base64.b64encode(server.PNG_SIGNATURE + b"rest of a png").decode()
 
 
+class FolderTest(unittest.TestCase):
+    def test_where_users_are_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d)
+            mac = home / "Library/Application Support/Lobby/Users"
+            self.assertEqual(server.default_dir("darwin", home), mac)
+            self.assertEqual(server.default_dir("linux", home), home / ".local/share/Lobby/Users")
+            self.assertEqual(server.default_dir("linux", home, "/data"), Path("/data/Lobby/Users"))
+            mac.mkdir(parents=True)  # from before Linux had a place of its own
+            self.assertEqual(server.default_dir("linux", home, "/data"), mac)
+
+
 class ServerTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

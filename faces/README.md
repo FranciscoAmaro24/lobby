@@ -9,7 +9,7 @@ python3 -m unittest -v         # server tests
 node --test                    # face tests
 ```
 
-Each user is two files in `~/Library/Application Support/Lobby/Users` (or `FACES_DIR`):
+Each user is two files in `~/Library/Application Support/Lobby/Users` (on Linux `~/.local/share/Lobby/Users`; or `FACES_DIR`):
 `<id>.json`, the face and its name, and `<id>.png`, a 256 pixel icon. The lobby reads that folder and shows the
 icons on its home screen. Deleting moves both files to `.trash` in the same folder.
 

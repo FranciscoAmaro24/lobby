@@ -9,9 +9,24 @@
   const cloth = h => { const s = el('span', { className: 'cloth', textContent: h.number }); s.style.background = h.cloth.back; s.style.color = h.cloth.ink; return s; };
 
   let save = Season.load(localStorage.getItem(KEY), crypto.getRandomValues(new Uint32Array(1))[0]);
-  // Together, everyone is at one racecourse, which the site keeps: `save` is then a copy of that, with your carrots there.
+  // Together, everyone is at one racecourse, which the site keeps: `save` is then a copy of that.
   const alone = save, shared = location.hash === '#together'; let house = null, own = 0;
-  const keep = () => { const save = alone; save.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify(save)); };
+  // The carrots are the same ones alone and together, and are in the purse (purse.js). The saved races still hold the number from
+  // before that, which must stay as it was: the site takes it into the purse once.
+  const old = { carrots: save.carrots, best: save.best, begged: save.begged }, owner = localStorage.getItem('lobby.owner') || '', POCKET = `dead-cert.purse.${owner}`;
+  const purse = window.Purse.create({
+    start: old, user: owner, changed: recount,
+    store: { get: () => localStorage.getItem(POCKET), set: text => localStorage.setItem(POCKET, text) },
+    async send(body) {
+      const r = await fetch('/api/carrots', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true, signal: AbortSignal.timeout(10_000) });
+      return { status: r.status, data: await r.json().catch(() => ({})) };
+    },
+  });
+  Object.assign(alone, purse.now());
+  const keep = () => { alone.updated = Date.now(); localStorage.setItem(KEY, JSON.stringify({ ...alone, ...old })); };
+  /** Does something that takes or gives carrots in a race alone, and puts it in the purse. The race names it, so two devices that finish the same one are paid once. */
+  function pay(what, f) { const before = alone.carrots, out = f(); purse.add(what, alone.carrots - before); keep(); return out; }
+  const raceId = part => `${alone.seed}:${alone.races}:${part}`;
   const scene = window.Scene.create($('course'));
 
   let now = null;         // the race on the card: { seed, horses, graves, prices, into }
@@ -43,6 +58,24 @@
     })();
   }
   const slipTotal = () => bets.reduce((sum, b) => sum + b.stake, 0), left = () => save.carrots - slipTotal();
+  /** The purse has changed: drinks were sent, an ad was watched, or the site knew of more. */
+  function recount() {
+    Object.assign(alone, purse.now()); drawEarn();
+    if (shared || !now) return;
+    if (mode === 'card') { if (left() < 0) { bets = []; drawCard(); } drawSlip(); }
+    drawPurse();
+  }
+  function drawEarn() { $('earn-line').hidden = !window.LobbyAds || !purse.ads?.left; if (purse.ads) $('earn').textContent = `Watch an ad for ${carrots(purse.ads.each)}`; }
+  let earning = false;
+  $('earn').addEventListener('click', async () => {
+    if (earning) return;
+    earning = true; $('earn-says').textContent = '';
+    try {
+      const paid = await window.LobbyAds.earn(); // null if it was stopped
+      if (paid) { purse.learn(paid); recount(); $('earn-says').textContent = `You earned ${carrots(paid.ads.each)}.`; Sound.wake(); Sound.play('coins'); }
+    } catch (e) { $('earn-says').textContent = `That did not work: ${e.message}.`; }
+    earning = false;
+  });
   const drawPurse = () => { $('carrots').textContent = count(mode === 'card' ? left() : save.carrots); };
 
   function drawCard() {
@@ -92,7 +125,7 @@
     $('start').disabled = !now.prices || (shared && house.lost);
   }
   for (const b of document.querySelectorAll('[data-stake]')) b.addEventListener('click', () => { $('stake').value = b.dataset.stake === 'all' ? Math.max(1, left()) : b.dataset.stake; });
-  $('beg').addEventListener('click', () => { if (shared) { house.send({ beg: true }); Sound.wake(); Sound.play('coins'); } else if (Season.beg(save)) { keep(); drawPurse(); drawSlip(); Sound.wake(); Sound.play('coins'); } });
+  $('beg').addEventListener('click', () => { if (shared) { house.send({ beg: true }); Sound.wake(); Sound.play('coins'); } else if (Season.beg(save)) { purse.add(`beg ${crypto.randomUUID()}`, Season.GIFT, true); keep(); drawPurse(); drawSlip(); Sound.wake(); Sound.play('coins'); } });
 
   // ---------- the race ----------
   /** The horse you shout for: the one you have most on to do well. */
@@ -106,7 +139,7 @@
     if (mode !== 'card' || !now.prices) return;
     Sound.wake();
     if (shared) return house.send({ ready: !house.me?.ready });
-    Season.begin(save, bets); keep();
+    pay(raceId('in'), () => Season.begin(save, bets));
     begin(Race.create(now.horses, now.graves, now.seed));
   });
   function begin(fresh) {
@@ -173,7 +206,7 @@
     Sound.crowd(race.order.length ? 0.9 : 0.35 + 0.4 * Math.min(1, race.runners.reduce((m, r) => Math.max(m, r.x), 0) / Race.LENGTH));
     drawCheer();
     if (race.over) {
-      if (!shared) { books = Season.end(save, now.horses, race.order, died, { into: now.into, epitaph }); keep(); }
+      if (!shared) books = pay(raceId('out'), () => Season.end(save, now.horses, race.order, died, { into: now.into, epitaph }));
       mode = 'after'; wait = 2.4; drawControls();
     }
   }
@@ -270,7 +303,7 @@
   let seen = ''; // the others' bets, as last drawn
   let asked = 0; // cheers asked for, some perhaps still on their way
   /** The shared racecourse as it is now, with your carrots there. */
-  function take() { const me = house.me; save = { ...house.card.season, carrots: me?.carrots ?? 0, best: me?.best ?? 0, begged: me?.begged ?? 0, pending: null, sound: alone.sound }; }
+  function take() { const me = house.me; save = { ...house.card.season, carrots: me?.carrots ?? 0, best: me?.best ?? 0, begged: me?.begged ?? 0, pending: null, sound: alone.sound }; if (me) purse.learn(me); }
   /** The race everyone is in, from its start; keepUp() runs to where the others are. */
   function enter() {
     newRace(); asked = own = 0;
@@ -318,7 +351,7 @@
       } else if (what === 'flower') throwFlower();
       if (what === 'players' && mode === 'card' && now) {
         const theirs = JSON.stringify(house.players.map(p => p.id !== house.you && p.bets)), at = document.activeElement?.dataset?.bet;
-        take(); drawSlip(); drawPurse();
+        take(); if (left() < 0) { bets = [...(house.me?.bets || [])]; drawCard(); } drawSlip(); drawPurse(); // spent elsewhere, the site tore up the slip
         if (theirs !== seen) { seen = theirs; drawCard(); if (at) document.querySelector(`[data-bet="${at}"]`)?.focus({ preventScroll: true }); }
       }
       if (what === 'lost' && mode === 'card' && now) drawSlip();
@@ -349,10 +382,13 @@
   $('together').addEventListener('click', () => { location.hash = shared ? '' : 'together'; });
   addEventListener('hashchange', () => { if ((location.hash === '#together') !== shared) location.reload(); });
   drawSound(); go('races');
-  if (shared) join();
+  const told = purse.sync();
+  window.addEventListener('online', () => purse.sync()); setInterval(() => { if (purse.waiting && !document.hidden) purse.sync(); }, 30_000);
+  window.addEventListener('focus', () => { if (!shared && mode === 'card') purse.sync(); });
+  if (shared) told.finally(join); // what was won alone counts here too
   else if (save.pending) {
-    const old = Season.next(save), r = Season.finishPending(save), into = intoOf(old.seed); now = old;
-    const sums = Season.end(save, r.horses, r.order, r.deaths, { into, epitaph }); keep();
+    const left = Season.next(save), r = Season.finishPending(save), into = intoOf(left.seed); now = left;
+    const sums = pay(raceId('out'), () => Season.end(save, r.horses, r.order, r.deaths, { into, epitaph }));
     newRace(); showResult({ horses: r.horses, order: r.order, deaths: r.deaths, into, away: true, ...sums });
   } else newRace();
   requestAnimationFrame(frame);

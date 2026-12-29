@@ -114,5 +114,6 @@
   const go = () => { period = location.hash === '#all' ? 'all' : 'tonight'; render(); };
   window.addEventListener('hashchange', go);
   window.addEventListener('focus', () => { if (!$('editor').open && Date.now() - at > 10_000) load(); });
+  window.addEventListener('drinks-changed', load); // rounds.js: a drink someone sent was drunk
   go(); load();
 })();

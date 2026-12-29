@@ -8,10 +8,18 @@ folders beside this one when the site is built, so a change to an app reaches th
 ```sh
 npm install                    # once: the Claude SDK, the only dependency
 npm test                       # builds, then runs the tests
-node tests/browser.mjs         # the whole site in headless Chrome
+node tests/browser.mjs         # the whole site in headless Chrome or Chromium (CHROME=<path> if it is not found)
+                               # or its parts at the same time: node tests/browser.mjs <folder> pages, and watashiwa, phone, races, ads, offline
 npm run dev                    # http://127.0.0.1:8810/ with a temporary database
 npm run deploy                 # tests, then puts it online (needs: npx wrangler login)
 ```
+
+All of this works on Linux and on a Mac.
+
+## Not on Windows
+
+A browser on Windows gets 🖕 and nothing else, for every page and request (`src/windows.js`). It goes by what the browser says it is. The build and the two Python servers do
+the same when started on Windows. Phones, Linux and Macs get in.
 
 ## Accounts
 
@@ -47,6 +55,7 @@ password on the home page.
 | `own_bingo` | Each person's own 25 boxes. Deleted with their account |
 | `drink_kinds` | The kinds of drinks, their icon and points. A removed one is only marked |
 | `drinks` | How many of each kind each person had in each night. Deleted with their account |
+| `rounds` | Drinks sent for carrots: from whom, to whom, and whether they drank it. Deleted with either account |
 | `photos` | Who added each photo, its caption and size. The files are in R2. Deleting a photo removes it for good |
 
 The trainers still save in the browser first. `pages/lobby.js` copies that to the account, and `pages/merge.js` joins the
@@ -72,6 +81,17 @@ At `/drinks/` everyone counts their own drinks and sees the leaderboard, for ton
 change the kinds of drinks and their points; points are worked out when asked for, so a change counts for earlier drinks too. Each person's face
 gets drunker (`pages/drinks/drunk.js`) with their points tonight, whatever the tab, and passes out above 12. The icons are in `pages/drinks/icons.js`.
 
+### Carrots
+
+Carrots are pretend money: they start at 1,000, and are won and lost in Dead Cert. On the Drinks page, 250 of them send someone a drink, whatever kind it is. They see it there and
+on the home page. "I drank it" counts it among their drinks tonight; "Pass" gives the carrots back to the sender, who can also take back a drink that is not answered yet. At most three wait for
+one person. More carrots come from ads (`ads/README.md`) or from a friend. The price is in `src/rounds.js`. The purses are not in the database but with Dead Cert's
+racecourse (`src/purses.js`, `src/track.js`), which does one thing at a time. Races alone are run in the browser, so like the larp meter this can be fooled.
+
+## The cookie pop-up
+
+The home page asks once per device whether to accept cookies (`pages/cookies.js`). Both buttons only close it: the one cookie is the one that keeps people signed in, and the pop-up says so.
+
 ## Without a connection
 
 After one visit while signed in, the whole site opens without a connection, on a computer or a phone, at the same address. The home page says when
@@ -83,7 +103,7 @@ hash of each, so after a deploy a browser fetches only what changed. With a conn
   the lobby's pages is open. A drink counts for the evening it was had, up to two weeks later. If someone changed the same note meanwhile, theirs stays and yours becomes a
   second note.
 - **Practice** is saved in the browser as always, and `pages/lobby.js` joins it with the account's copy.
-- **Needs a connection:** speaking and talking in Kana (the lobby's AI listens), playing together, adding photos, kinds of drinks, accounts, and `/more/`.
+- **Needs a connection:** speaking and talking in Kana (the lobby's AI listens), playing together, adding photos, kinds of drinks, sending drinks and other uses of carrots outside a race alone, accounts, and `/more/`.
 
 Signing out removes what was kept of the account; changes not sent yet stay for when that person signs in again. An iPhone may clear a site
 not opened for a week, unless it is on the home screen. The home-screen app keeps its own copy, so open it once with a connection.
@@ -140,7 +160,7 @@ and fails if something runs off the side, is too small to tap, or would make an 
 
 `.github/workflows/site.yml` runs the tests on every pull request and on `main`, and after a merge into `main` applies new
 migrations and deploys, if the tests passed. Whatever is merged goes live, so read a pull request before merging it, and run
-`node tests/browser.mjs` on the Mac first: it needs the Mac's Japanese voice, so the pipeline leaves it out.
+`node tests/browser.mjs` first: it needs Chrome and a few minutes, so the pipeline leaves it out.
 It needs two repository secrets, set once:
 
 - `CLOUDFLARE_API_TOKEN`: a token made at dash.cloudflare.com → My Profile → API Tokens, from the "Edit Cloudflare Workers"
