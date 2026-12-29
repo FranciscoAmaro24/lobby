@@ -1,5 +1,5 @@
-/* How to prompt like xQc: four things from those streams that do help, in 30 seconds, then the course (prompt-course/) for
-   carrots. Someone from the lobby teaches it; nobody plays xQc, and it says that it is not from xQc. */
+/* How to prompt like xQc: four things from those streams that do help, in 30 seconds, then the course (prompt-course/). Its
+   price is a joke: it is free, and no carrots can be spent on it. Someone from the lobby teaches it; nobody plays xQc, and it says that it is not from xQc. */
 (root => {
   const SECONDS = 30, PARTS = { quiet: 0, talk: 5, ask: 11, swarm: 16, check: 21, sale: 25.4 };
   const lines = star => [
@@ -8,7 +8,7 @@
     { at: 11, to: 15.7, text: 'Two: ask for ten times more. Six times is still a win.' },
     { at: 16, to: 20.7, text: 'Three: swarm it! One agent for each separate job.' },
     { at: 21, to: 25.1, text: 'Four: show it a video. Then check the work. Really.' },
-    { at: 25.4, to: 30, text: 'The whole course, today only, every day: 500 carrots!' },
+    { at: 25.4, to: 30, text: 'The whole course: 500 carrots! For you, today: none.' },
   ];
   const SOUNDS = [[5, 392, 784, 0.4, 'sawtooth'], [11, 440, 880, 0.4, 'sawtooth'], ...Array.from({ length: 8 }, (_, i) => [16.2 + i * 0.4, 500 + i * 70, 560 + i * 70, 0.12]), [21, 587, 1175, 0.4, 'sawtooth'], [25.4, 988, 988, 0.1], [25.5, 1319, 1319, 0.5]];
   /** How many agents are at work at t. */
@@ -20,10 +20,10 @@
     swarm: ['agent 1: buttons', 'agent 2: sounds', 'agent 3: tests', 'agent 4: phones', 'each its own files'],
     check: ['watch my video', 'at 0:04 it jumps', '', 'now run the tests', 'and SHOW me'],
   };
-  /** Not offered to someone who has it. */
+  /** Not offered to someone who has started it. */
   function offer() {
-    try { if (JSON.parse(localStorage.getItem('prompt-course.v1'))?.owned) return null; } catch { /* nothing kept */ }
-    return { text: 'Megaprompt, the whole course: six lessons and a diploma, for 500 of your Dead Cert carrots.', button: 'See the course', href: '/prompt-course/' };
+    try { if (JSON.parse(localStorage.getItem('prompt-course.v1'))?.done?.length) return null; } catch { /* nothing kept */ }
+    return { text: 'Megaprompt, the whole course: six lessons and a diploma. It is free: keep your carrots.', button: 'See the course', href: '/prompt-course/' };
   }
 
   async function create(canvas, over, star) {

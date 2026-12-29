@@ -38,9 +38,10 @@ test('a throw goes up, over and onto the back, and never through the mat', () =>
   assert.ok(Math.abs(Judo.pose(1).angle - Math.PI * 1.5) < 1e-9); assert.ok(Judo.pose(0.59).y > 1.6);
   for (let t = 0, was = 0; t < 30; t += 0.05) { const n = Judo.count(t); assert.ok(n >= was && n <= was + 1); was = n; }
 });
-test('the Goldbarren are refused every time; nuggets make the golden carrot', () => {
-  for (let t = 0; t < 30; t += 0.1) { const g = Bar.grid(t); if (g.made) assert.equal(g.item, 'klumpen'); if (g.no) assert.equal(g.item, 'barren'); }
-  assert.ok(Bar.grid(29).made); assert.ok(Bar.grid(18.9).fails >= 5);
+test('Goldbarren go round in a circle: each recipe makes what the other needs, faster and faster', () => {
+  let was = 0;
+  for (let t = 5; t < 30; t += 0.05) { const g = Bar.grid(t); assert.deepEqual([g.from, g.to].sort(), ['barren', 'klumpen']); assert.ok(g.swaps >= was && g.swaps <= was + 1); was = g.swaps; }
+  assert.equal(Bar.grid(6).from, 'barren'); assert.equal(Bar.grid(12).from, 'klumpen'); assert.ok(was > 10);
 });
 test('one dip, one reel: the count only goes up, by whole dips', () => {
   let was = 0;

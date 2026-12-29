@@ -23,14 +23,14 @@ To join clips first, list them in `list.txt` as `file 'one.mp4'`, one a line, an
 ## Adding an animated one
 
 Copy the shape of `doomdipper.js` (`SECONDS`, `SOUNDS`, `lines`, `create`) and add its name to `SCENES` in `web/src/ads.js`.
-`kit.js` has what they share: the stage, people from the lobby, boxes, small screens and the starburst. An ad can sell something
+`kit.js` has what they share: the stage, people from the lobby, boxes, small screens and the starburst. An ad can offer something
 afterwards by adding `offer()`, as `prompting.js` does; "No thanks" opens the app.
 
 | Ad | What it is |
 |---|---|
 | `doomdipper` | A machine for dips and doomscrolling |
-| `goldbarren` | The German Minecraft stream where a golden carrot needs nuggets and keeps getting bars |
-| `prompting` | How to prompt like xQc, then the course (`../prompt-course`) for 500 carrots. xQc is not shown, and it says so |
+| `goldbarren` | The German Minecraft stream where nuggets are made from bars, which are made from nuggets |
+| `prompting` | How to prompt like xQc, then the course (`../prompt-course`), which is free. xQc is not shown, and it says so |
 | `judo` | Why judo is the best sport. Kiko, found by username, throws the others and is never thrown |
 
 ## Tests

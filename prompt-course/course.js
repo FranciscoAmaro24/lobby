@@ -1,7 +1,7 @@
-/* The course: what it teaches, and buying it with Dead Cert's carrots. No DOM, so node tests it. */
+/* The course: what it teaches, and which lessons are done. It is free. No DOM, so node tests it. */
 (root => {
   'use strict';
-  const PRICE = 500, KEY = 'prompt-course.v1';
+  const KEY = 'prompt-course.v1';
   const LESSONS = [
     { id: 'talk', title: 'Talk, do not type', text: 'Most prompts are too short because typing is work. Use dictation and say everything: what is wrong, who it is for, what you tried, what you changed your mind about. Rambling is fine; missing context is not. Type only file names and exact numbers, which dictation gets wrong.',
       weak: 'fix the button', loud: 'The save button on the notes page. It is tiny, it is on the left, and on a phone my thumb covers it. My gran could not find it. Make it bigger, put it where a thumb reaches, and leave the other buttons alone.' },
@@ -19,15 +19,9 @@
   /** Reads a saved copy. Anything odd in it is dropped. */
   function load(text) {
     let d = null; try { d = JSON.parse(text); } catch { /* nothing kept */ }
-    return { owned: d?.owned === true, done: Array.isArray(d?.done) ? LESSONS.map(l => l.id).filter(id => d.done.includes(id)) : [] };
+    return { done: Array.isArray(d?.done) ? LESSONS.map(l => l.id).filter(id => d.done.includes(id)) : [] };
   }
-  /** Pays for the course from a Dead Cert save. Changes both, or neither. */
-  function buy(course, purse, now) {
-    if (course.owned || purse.carrots < PRICE) return false;
-    purse.carrots -= PRICE; purse.updated = now; course.owned = true;
-    return true;
-  }
-  const api = { PRICE, KEY, LESSONS, load, buy };
+  const api = { KEY, LESSONS, load };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Course = api;
 })(typeof window !== 'undefined' ? window : globalThis);

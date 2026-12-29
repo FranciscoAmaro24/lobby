@@ -3,7 +3,7 @@
    runs while it can be seen. If anything about it fails, the app opens as if there were none.
    An ad is a name from data-ads: videos/<file>, or an animated one that has put itself in window.LobbyAdScenes[name] as
    { SECONDS, SOUNDS, lines(star, people), create(canvas, over, star, people) -> { draw(t), close() } }. A line is
-   { at, to, text, say, star, lang }. offer(), if there is one, gives what is for sale afterwards, { text, button, href }, or null. */
+   { at, to, text, say, star, lang }. offer(), if there is one, gives what is offered afterwards, { text, button, href }, or null. */
 (root => {
   const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000;
   const MADE_UP = { username: 'Chad', face: null };
@@ -83,7 +83,7 @@
     };
   }
 
-  /** After the ad: what it sells. "No thanks" opens the app; the other goes to the page that sells it, so the app never opens. */
+  /** After the ad: what it offers. "No thanks" opens the app; the other goes to the page it is about, so the app never opens. */
   function sell({ text, button, href }, left, stage, caption) {
     left.textContent = 'The ad is over'; caption.textContent = '';
     const yes = el('button', { type: 'button', id: 'spot-buy' }, button), no = el('button', { type: 'button', id: 'spot-no' }, 'No thanks, open the app');

@@ -1,8 +1,8 @@
 # Megaprompt
 
-Six lessons in prompting an AI, after the way xQc prompts on stream (not made or approved by xQc). The first is free; the rest cost
-500 carrots, taken from the player's own Dead Cert season (`dead-cert.v1`). It is sold after the ad `ads/prompting.js`.
+Six lessons in prompting an AI, after the way xQc prompts on stream (not made or approved by xQc), and a diploma. It is free: the
+500 carrots in its ad (`ads/prompting.js`) are a joke, and nothing here can read or spend Dead Cert's carrots.
 
-`course.js` has the lessons and the buying, `app.js` the page. On the website only, as the carrots are in the account.
+`course.js` has the lessons, `app.js` the page. On the website only.
 
 Test: `node --test prompt-course/*.test.js`
