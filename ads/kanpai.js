@@ -4,12 +4,12 @@
   const SECONDS = 30, PARTS = { alone: 0, beer: 5, kanpai: 11, sake: 17, says: 22, end: 26 }, MOST = 3;
   const lines = star => [
     { at: 0.3, to: 4.7, text: 'Still pouring your own drink? Alone? With no ceremony?' },
-    { at: 5, to: 10.7, text: 'Beer in Japan! Seven parts beer, three parts foam. Someone else pours, so you make friends.' },
-    { at: 11, to: 13.8, text: 'And nobody drinks until everybody shouts…' },
-    { at: 14, to: 16.7, text: 'Everyone: “乾杯!” (Kanpai!)', say: '乾杯!', star: true, lang: 'ja' },
+    { at: 5, to: 10.7, text: 'Beer in Japan! Seven parts beer, three parts foam. Poured for you, by a friend.' },
+    { at: 10.8, to: 13.9, text: 'And nobody drinks until everybody shouts…' },
+    { at: 14, to: 16.7, text: 'Everyone: “乾杯!” (Kanpai!)', say: '乾杯!', speak: '[[kˈɑːnpˈaɪ]].', crowd: true, star: true, lang: 'ja' },
     { at: 17, to: 21.7, text: 'Then: the sake glass. They fill it until it overflows. On purpose.' },
-    { at: 22, to: 25.7, text: `${star}: “My glass was half full. Now it stands in a box, overflowing.”`, say: 'My glass was half full. Now it stands in a box, overflowing.', star: true },
-    { at: 26, to: 30, text: 'One small glass. One whole new you. Kanpai!' },
+    { at: 22, to: 25.7, text: `${star}: “My glass was half full. Now it is overflowing.”`, say: 'My glass was half full. Now it is overflowing.', star: true },
+    { at: 26, to: 30, text: 'One small glass. One whole new you. Kanpai!', speak: 'One small glass. One whole new you. [[kˈɑːnpˈaɪ]].' },
   ];
   const CLINK = 14.3;
   const SOUNDS = [[2.5, 300, 180, 0.5, 'sawtooth'], [5.6, 200, 620, 3.2, 'sine'], [CLINK, 2093, 2093, 0.3, 'triangle'], [CLINK + 0.08, 2637, 2637, 0.4, 'triangle'], [17.4, 260, 900, 2.4, 'sine'], [26, 784, 784, 0.12], [26.15, 988, 988, 0.12], [26.3, 1319, 1319, 0.6]];

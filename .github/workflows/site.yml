@@ -1,5 +1,5 @@
 # Tests every pull request, and deploys kiko-lobby.dev when something lands on main and the tests pass.
-# The browser test (web/tests/browser.mjs) needs the Mac's Japanese voice, so it is run on a Mac before merging, not here.
+# The browser test (web/tests/browser.mjs) needs Chrome and a few minutes, so it is run by hand before merging, not here.
 # Deploying needs two repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see web/README.md).
 # Pull requests never get them: their code is tested, but cannot deploy or read any key.
 name: Site

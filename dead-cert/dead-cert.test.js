@@ -113,4 +113,5 @@ test('every line can be filled in, for every way to go and every mood', () => {
   for (const how of ['fence', 'stone', ...Race.ACTS]) { assert.ok(Words.death[how]); assert.ok(Words.how[how]); assert.ok(Words.epitaphs(how).length > 5); }
   for (const m of [...Object.keys(Race.MOODS), 'rocket']) assert.ok(Words.mood[m].length);
   for (const into of Object.keys(Words.into)) assert.ok(Words.explode[into]);
+  for (const s of Words.sponsors) { assert.ok(s.text.length <= 16 && s.small.length <= 26, `${s.text} fits its board`); for (const k of ['back', 'ink']) assert.match(s[k], /^#[0-9a-f]{6}$/); }
 });

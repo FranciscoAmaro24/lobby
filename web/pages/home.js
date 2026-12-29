@@ -32,6 +32,14 @@
     if (me.extra && !document.querySelector(`script[src="${me.extra}"]`)) document.body.append(Object.assign(document.createElement('script'), { src: me.extra }));
     if (me.owner) await loadPeople();
   }
+  /** Drinks someone sent you. Not worth a word when it cannot be asked. */
+  async function loadRounds() {
+    const r = await api('GET', '/api/rounds/waiting'), n = r.data.waiting?.length;
+    if (r.status !== 200 || !n) return;
+    $('rounds').firstElementChild.textContent = n === 1 ? `${r.data.waiting[0].from} sent you a drink: ${r.data.waiting[0].name}` : `You were sent ${n} drinks`;
+    $('rounds').hidden = false;
+  }
+  loadRounds().catch(() => {});
   load().catch(e => tell('status', `Your account could not be reached (${e.message}). Reload to try again.`, true));
 
   $('sign-out').addEventListener('click', async () => {

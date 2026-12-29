@@ -46,6 +46,15 @@ test('without a session: only the sign-in page', async () => {
   for (const bad of ['x', '0'.repeat(64)]) { call.cookie = `__Host-session=${bad}`; assert.equal((await call('GET', '/api/me')).status, 401); }
 });
 
+test('Linux, Macs and phones get in; Windows gets a finger, whatever it asks for', async () => {
+  const env = environment(), a = await member(env, 'amy'), as = agent => ({ 'User-Agent': `Mozilla/5.0 (${agent}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36` });
+  for (const ok of ['X11; Linux x86_64', 'X11; Ubuntu; Linux x86_64; rv:150.0', 'Macintosh; Intel Mac OS X 10_15_7', 'iPhone; CPU iPhone OS 26_0 like Mac OS X', 'Linux; Android 16; Pixel 10']) assert.equal((await a('GET', '/', undefined, as(ok))).status, 200, ok);
+  const windows = as('Windows NT 10.0; Win64; x64');
+  for (const p of ['/', '/login/', '/login/login.js', '/sw.js', '/dead-cert/', '/nothing']) { const r = await a('GET', p, undefined, windows); assert.equal(r.status, 403, p); assert.match(r.text, /🖕/); assert.match(r.headers.get('Content-Type'), /utf-8/); }
+  for (const [m, p] of [['GET', '/api/me'], ['POST', '/api/session'], ['GET', '/api/track']]) { const r = await a(m, p, m === 'GET' ? undefined : {}, windows); assert.equal(r.status, 403, p); assert.deepEqual(r.data, { error: '🖕' }); }
+  assert.equal((await a('GET', '/', undefined, { 'Sec-CH-UA-Platform': '"Windows"' })).status, 403);
+});
+
 test('join, sign in, sign out', async () => {
   const env = environment(), a = await member(env, ' Kiko ');
   assert.equal((await a('GET', '/api/me')).data.username, 'kiko');

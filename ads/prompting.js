@@ -4,7 +4,7 @@
   const SECONDS = 30, PARTS = { quiet: 0, talk: 5, ask: 11, swarm: 16, check: 21, sale: 25.4 };
   const lines = star => [
     { at: 0.3, to: 4.7, text: 'Are your prompts short, polite and useless?' },
-    { at: 5, to: 10.7, text: `Prompt like xQc! With your teacher, ${star}. One: talk, don't type. Say all of it.`, say: `Prompt like x Q C! One: talk, don't type. Say all of it.` },
+    { at: 5, to: 10.7, text: `Prompt like xQc! With your teacher, ${star}. One: talk, don't type. Say all of it.`, say: `Prompt like X Q C! One: talk, don't type. Say all of it.` },
     { at: 11, to: 15.7, text: 'Two: ask for ten times more. Six times is still a win.' },
     { at: 16, to: 20.7, text: 'Three: swarm it! One agent for each separate job.' },
     { at: 21, to: 25.1, text: 'Four: show it a video. Then check the work. Really.' },

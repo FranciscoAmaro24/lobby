@@ -9,6 +9,8 @@
     { top: '#5a4a8c', low: '#f3a06a', hill: '#7d6a86', hill2: '#5c5a6c', turf: ['#5c8a48', '#547f42'], cloud: 'rgba(255,214,190,.75)' },
     { top: '#8c9aa6', low: '#cdd5d9', hill: '#87a08a', hill2: '#6c8871', turf: ['#4f8a4a', '#488043'], cloud: 'rgba(240,243,245,.8)' },
   ];
+  // The lit boards on the far side, and the painted ones in front. An ad stays for SHOWS seconds, and takes ROLLS to roll over.
+  const LIT = 24, PAINTED = 28, SHOWS = 6, ROLLS = 0.5;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const ease = t => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); }, lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -18,12 +20,12 @@
 
     // ---------- where things go ----------
     function layout() {
-      const width = canvas.clientWidth || 960, wide = width >= 700, W = wide ? 960 : 480, H = wide ? 540 : 610;
+      const width = canvas.clientWidth || 960, wide = width >= 700, W = wide ? 960 : 480, H = (wide ? 540 : 610) + LIT + PAINTED - 19;
       const dpr = Math.min(2, root.devicePixelRatio || 1), scale = width / W;
       canvas.style.aspectRatio = `${W} / ${H}`;
       const pw = Math.round(width * dpr), ph = Math.round(width * dpr * H / W);
       if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
-      const track = wide ? 236 : 288;
+      const track = (wide ? 236 : 288) + LIT;
       L = { W, H, wide, k: scale * dpr, ppm: wide ? 11 : 7.6, track, lane: 44, end: track + 264,
         box: i => (wide ? { x: 12 + i * 156, y: 96, w: 152, h: 112 } : { x: 6 + (i % 3) * 157, y: i < 3 ? 58 : 166, w: 154, h: i < 3 ? 104 : 98 }) };
     }
@@ -42,7 +44,7 @@
     }
     const jiggle = (i, k) => Math.abs(Math.sin(t * (5 + (k * 7 + i * 3) % 4) + k * 1.9 + i));
     function drawStand(view) {
-      const railY = L.track - 12, turn = cam * L.ppm / 9;
+      const railY = L.track - LIT - 12, turn = cam * L.ppm / 9;
       c.fillStyle = '#5b5148'; c.fillRect(0, railY + 4, L.W, 3); c.fillStyle = '#7d7165';
       for (let x = -((cam * L.ppm) % 26 + 26) % 26; x < L.W; x += 26) c.fillRect(x, railY + 7, 12, 3);
       field.forEach((h, i) => {
@@ -77,6 +79,21 @@
         if (L.wide && i < 5) { c.fillStyle = '#26262b'; c.fillRect(b.x + b.w, y + b.h - 8, 5, 4); }
       });
     }
+    /** One sponsor at a time on every board, as at a football match. They stand still beside the track, so they go by with it. */
+    function drawLit() {
+      const w = L.wide ? 300 : 196, y = L.track - LIT - 4, h = LIT, n = Words.sponsors.length, turn = Math.floor(t / SHOWS), late = t - turn * SHOWS - (SHOWS - ROLLS);
+      const roll = late > 0 && !calm.matches ? ease(late / ROLLS) : 0, shift = cam * L.ppm;
+      const board = (ad, i, x, top) => {
+        c.fillStyle = ad.back; c.fillRect(x, top, w - 3, h); c.fillStyle = ad.ink; c.textBaseline = 'middle';
+        // A phone has room for one of the two on a board, so they take turns along the track.
+        if (!L.wide) { const small = i % 2 !== 0; c.textAlign = 'center'; c.font = `${small ? '700 12' : '900 17'}px system-ui, sans-serif`; c.fillText(small ? ad.small : ad.text, x + w / 2 - 1.5, top + h / 2 + 1, w - 18); return; }
+        c.textAlign = 'left'; c.font = '900 17px system-ui, sans-serif'; c.fillText(ad.text, x + 10, top + h / 2 + 1, w * 0.52);
+        c.textAlign = 'right'; c.font = '700 10px system-ui, sans-serif'; c.fillText(ad.small, x + w - 13, top + h / 2 + 1, w * 0.38);
+      };
+      c.save(); c.fillStyle = '#0c0c10'; c.fillRect(0, y - 2, L.W, h + 4); c.beginPath(); c.rect(0, y, L.W, h); c.clip();
+      for (let i = Math.floor(shift / w); i * w - shift < L.W; i++) { const x = i * w - shift; board(Words.sponsors[turn % n], i, x, y - roll * h); if (roll) board(Words.sponsors[(turn + 1) % n], i, x, y + (1 - roll) * h); }
+      c.restore();
+    }
     function drawTrack() {
       const stripe = 10 * L.ppm, shift = ((cam % 20) + 20) % 20 * L.ppm;
       for (let x = -shift, i = 0; x < L.W + stripe; x += stripe, i++) { c.fillStyle = sky.turf[i % 2]; c.fillRect(x, L.track, stripe + 1, L.end - L.track); }
@@ -91,7 +108,7 @@
       const fx = X(LENGTH) + 11;
       if (fx > -80 && fx < L.W + 80) { c.fillStyle = '#d3222a'; c.fillRect(fx - 4, L.track - 26, 6, 26); c.fillRect(fx - 46, L.track - 44, 90, 22); c.fillStyle = '#fff'; c.font = '800 15px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FINISH', fx - 1, L.track - 32.5); }
       const y = L.end, w = 236; c.fillStyle = '#2d4a2a'; c.fillRect(0, y, L.W, L.H - y); const from = Math.floor(cam * L.ppm / w);
-      for (let i = from; i * w - cam * L.ppm < L.W; i++) { const x = i * w - cam * L.ppm, text = Words.boards[((i % Words.boards.length) + Words.boards.length) % Words.boards.length]; c.fillStyle = i % 2 ? '#f6f1e2' : '#16533a'; c.fillRect(x, y + 1, w - 4, 19); c.fillStyle = i % 2 ? '#16533a' : '#f6f1e2'; c.font = '800 11px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x + w / 2 - 2, y + 11, w - 16); }
+      for (let i = from; i * w - cam * L.ppm < L.W; i++) { const x = i * w - cam * L.ppm, text = Words.boards[((i % Words.boards.length) + Words.boards.length) % Words.boards.length]; c.fillStyle = i % 2 ? '#f6f1e2' : '#16533a'; c.fillRect(x, y + 1, w - 4, PAINTED); c.fillStyle = i % 2 ? '#16533a' : '#f6f1e2'; c.font = '800 14px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x + w / 2 - 2, y + 1.5 + PAINTED / 2, w - 16); }
     }
     /** The whole course in one strip: who is where, the fences and the graves. */
     function drawMap(view) {
@@ -221,7 +238,7 @@
       cam += clamp((want - cam) * Math.min(1, dt * (view.focus !== undefined ? 3.2 : 4.5)), -90 * dt, 90 * dt); if (!view.race) cam = want;
       if (shake > 0) { shake = Math.max(0, shake - dt * 1.3); if (!calm.matches) c.translate((Math.random() - 0.5) * 16 * shake, (Math.random() - 0.5) * 16 * shake); }
       bars.forEach((b, i) => { b.burst = Math.max(0, b.burst - dt); const aim = b.dead ? 0 : view.funeral ? 0 : b.burst > 0 ? 1 : b.hope; b.joy += (aim - b.joy) * Math.min(1, dt * 5); });
-      drawSky(); drawStand(view); drawTrack();
+      drawSky(); drawStand(view); drawLit(); drawTrack();
       for (let i = 0; i < field.length; i++) {
         const y = footing(i); for (const f of FENCES) { const x = X(f); if (x > -30 && x < L.W + 30) fence(c, x, y + 4, 23); }
         for (const g of graves) if (g.lane === i) { const x = X(g.x); if (x > -40 && x < L.W + 40) stone(c, x, y + 2, 1, g.name); }

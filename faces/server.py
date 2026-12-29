@@ -1,7 +1,8 @@
 """Faces: a small local server that keeps lobby users, each a face (JSON) and its icon (PNG).
 
 Run: python3 server.py   (standard library only)
-FACES_DIR   folder for the users, default ~/Library/Application Support/Lobby/Users, which the lobby reads
+FACES_DIR   folder for the users, default ~/Library/Application Support/Lobby/Users, which the lobby reads;
+            on Linux ~/.local/share/Lobby/Users, unless the other is already there
 FACES_PORT  port on 127.0.0.1, default 8800
 
 A user is <id>.json, holding the face and "name", and <id>.png, a square icon. Deleted users go to FACES_DIR/.trash.
@@ -17,9 +18,20 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+if sys.platform == "win32":  # Linux and Macs only
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(print("\N{REVERSED HAND WITH MIDDLE FINGER EXTENDED}") or 1)
+
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
-DEFAULT_DIR = Path.home() / "Library" / "Application Support" / "Lobby" / "Users"
+
+
+def default_dir(platform: str, home: Path, data: str = "") -> Path:
+    mac = home / "Library" / "Application Support" / "Lobby" / "Users"
+    return mac if platform == "darwin" or mac.is_dir() else (Path(data) if data else home / ".local" / "share") / "Lobby" / "Users"
+
+
+DEFAULT_DIR = default_dir(sys.platform, Path.home(), os.environ.get("XDG_DATA_HOME", ""))
 USER_ID = re.compile(r"^[a-f0-9]{8}$")
 MAX_FACE = 20_000          # bytes of JSON
 MAX_ICON = 1_000_000       # bytes of PNG

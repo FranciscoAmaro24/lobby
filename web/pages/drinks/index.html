@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/home.css">
 <link rel="stylesheet" href="/drinks/drinks.css">
+<link rel="stylesheet" href="/friends/style.css">
 </head>
 <body>
 <main>
@@ -17,6 +18,11 @@
     <a href="#all">All time</a>
   </nav>
   <p id="problem" class="error" role="alert"></p>
+  <section id="waiting-part" hidden>
+    <h2>Sent to you</h2>
+    <p class="soft">Drink it and it counts for tonight. Pass, and the carrots go back to whoever sent it.</p>
+    <ul id="waiting" class="rounds"></ul>
+  </section>
   <section>
     <div class="head"><h2>Your drinks</h2><button type="button" id="edit">Edit drinks</button></div>
     <p id="about" class="soft"></p>
@@ -26,6 +32,30 @@
     <h2>Leaderboard</h2>
     <p id="nobody" class="soft" hidden>Nobody has had a drink yet.</p>
     <ol id="leaders"></ol>
+  </section>
+  <section>
+    <div class="head"><h2>Send a drink</h2><b id="balance"></b></div>
+    <p id="carrots-say" role="status"></p>
+    <div id="carrots-body" hidden>
+      <p id="alone" class="soft" hidden>There is nobody else in the lobby yet.</p>
+      <form id="send-form" class="row">
+        <label>To <select id="send-to"></select></label>
+        <label>Drink <select id="send-kind"></select></label>
+        <button class="primary" id="send"></button>
+      </form>
+      <ul id="sent" class="rounds"></ul>
+      <div id="recent-part" hidden><h3>Lately</h3><ul id="recent"></ul></div>
+      <h3>More carrots</h3>
+      <p class="soft">These are the carrots you bet in <a href="/dead-cert/">Dead Cert</a>.</p>
+      <p id="earn"><button type="button" id="watch"></button> <span id="ads-left" class="soft"></span></p>
+      <form id="gift-form" class="row">
+        <label>Give carrots to <select id="gift-to"></select></label>
+        <label>How many <input id="gift-count" type="number" inputmode="numeric" min="1" step="1" value="50" required></label>
+        <button>Give</button>
+      </form>
+      <h3>Who has the most carrots</h3>
+      <ol id="rich"></ol>
+    </div>
   </section>
 </main>
 <dialog id="editor" aria-labelledby="editor-title">
@@ -42,5 +72,7 @@
 <script src="/drinks/drunk.js"></script>
 <script src="/drinks/icons.js"></script>
 <script src="/drinks/drinks.js"></script>
+<!--ADS-->
+<script src="/drinks/rounds.js"></script>
 </body>
 </html>

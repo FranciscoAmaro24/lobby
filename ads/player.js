@@ -1,11 +1,12 @@
 /* Nothing the browser sees is called an ad: ad blockers would hide it, and with it the button that opens the app.
    The ads: one, for 30 seconds, before the first app opened each day on a device. It cannot be skipped, and the time only
    runs while it can be seen. If anything about it fails, the app opens as if there were none.
+   More can be watched for carrots (earn), and those can be stopped.
    An ad is a name from data-ads: videos/<file>, or an animated one that has put itself in window.LobbyAdScenes[name] as
    { SECONDS, SOUNDS, lines(star, people), create(canvas, over, star, people) -> { draw(t), close() } }. A line is
-   { at, to, text, say, star, lang }. offer(), if there is one, gives what is offered afterwards, { text, button, href, chosen() }, or null. */
+   { at, to, text, say, star, lang }, recorded by voices.py as voices/<name>-<number>.m4a (which also knows speak, mood and crowd). offer(), if there is one, gives what is offered afterwards, { text, button, href, chosen() }, or null. */
 (root => {
-  const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000;
+  const SEEN = 'lobby.ad', MOST = 30, PATIENCE = 15_000, STOPPED = Symbol('stopped');
   const MADE_UP = { username: 'Chad', face: null };
 
   /** The ad to show now, or null: one a day, any of them but the last one shown. seen is what was kept: { day, last }. */
@@ -33,12 +34,19 @@
     const who = star(people), ad = root.LobbyAdScenes[name], canvas = el('canvas', { width: 480, height: 270 }), over = el('div', { className: 'spot-over' });
     stage.append(canvas, over);
     const play = await ad.create(canvas, over, who, people || []), lines = ad.lines(who.username, people || []), synth = root.speechSynthesis;
-    let t = 0, said = -1, sound = 0, audio = null;
+    // The recorded voices. A line whose recording cannot be had is spoken by the device.
+    const recorded = await Promise.all(lines.map((_, i) => fetch(`/friends/voices/${name}-${i}.m4a`).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null))), voices = [];
+    let t = 0, said = -1, sound = 0, audio = null, voice = null;
     const beep = ([, from, to, long, kind = 'square']) => {
       if (!audio) return;
       const o = audio.createOscillator(), g = audio.createGain(), now = audio.currentTime;
       o.type = kind; o.frequency.setValueAtTime(from, now); o.frequency.linearRampToValueAtTime(to, now + long);
       g.gain.setValueAtTime(0.05, now); g.gain.linearRampToValueAtTime(0, now + long); o.connect(g).connect(audio.destination); o.start(); o.stop(now + long);
+    };
+    const say = i => {
+      try { voice?.stop(); } catch { /* over already */ }
+      voice = null; if (!audio || !voices[i]) return speak(lines[i]);
+      synth?.cancel(); voice = audio.createBufferSource(); voice.buffer = voices[i]; voice.connect(audio.destination); voice.start();
     };
     const speak = l => {
       if (!synth || !root.SpeechSynthesisUtterance) return;
@@ -51,14 +59,14 @@
       seconds: ad.SECONDS, offer: ad.offer,
       /** Called in the tap itself: an iPhone lets a page speak and sound only from then on. */
       start() {
-        try { audio = new AudioContext(); audio.resume(); } catch { /* silent */ }
+        try { audio = new AudioContext(); audio.resume(); recorded.forEach((b, i) => { if (b) audio.decodeAudioData(b).then(x => { voices[i] = x; }, () => {}); }); } catch { /* silent */ }
         if (synth && root.SpeechSynthesisUtterance) synth.speak(new SpeechSynthesisUtterance(''));
       },
       /** dt seconds later. Returns the time in the ad. */
       step(dt) {
         t += dt;
         const i = lines.findLastIndex(l => t >= l.at);
-        if (i > said) { said = i; speak(lines[i]); }
+        if (i > said) { said = i; say(i); }
         caption.textContent = i >= 0 && t < lines[i].to ? lines[i].text : '';
         for (; sound < ad.SOUNDS.length && t >= ad.SOUNDS[sound][0]; sound++) beep(ad.SOUNDS[sound]);
         play.draw(t);
@@ -84,34 +92,35 @@
     };
   }
 
-  /** After the ad: what it offers. "No thanks" opens the app; the other goes to the page it is about, so the app never opens. */
-  function sell({ text, button, href, chosen }, left, stage, caption) {
-    left.textContent = 'The ad is over'; caption.textContent = '';
-    const yes = el('button', { type: 'button', id: 'spot-buy' }, button), no = el('button', { type: 'button', id: 'spot-no' }, 'No thanks, open the app');
+  /** After the ad: what it offers. The refusal goes on to the app, or back to the page; the other goes to the page it is about. */
+  function sell({ text, button, href, chosen }, refusal, stage, caption) {
+    caption.textContent = '';
+    const yes = el('button', { type: 'button', id: 'spot-buy' }, button), no = el('button', { type: 'button', id: 'spot-no' }, refusal);
     stage.replaceChildren(el('div', { className: 'spot-offer' }, el('p', {}, text), yes, no)); yes.focus();
     return new Promise(ok => { no.onclick = ok; yes.onclick = () => { chosen?.(); location.href = href; }; });
   }
 
-  /** Shows today's ad, if there is one still to see. Resolves when the app may open. */
-  async function show() {
-    const today = new Date().toDateString(), name = next(LIST, localStorage.getItem(SEEN), today);
-    if (!name) return;
+  /** Shows one ad: 'seen' when it was watched to its end, 'stopped', or 'failed'. over is done before anything is offered,
+   *  because whoever takes the offer leaves this page. */
+  async function play(name, { stops = false, refusal, over }) {
     const left = el('p', { className: 'spot-left' }, 'A word from our friends'), stage = el('div', { className: 'spot-stage' }), caption = el('p', { className: 'spot-caption' });
     const watch = el('button', { type: 'button', id: 'spot-watch', disabled: true }, 'Loading the ad');
     const box = el('section', { id: 'spot', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Ad' }, left, stage, caption);
     stage.append(watch);
-    const behind = [...document.body.children].filter(e => !e.inert); for (const e of behind) e.inert = true;
+    let quit; const stopped = new Promise((_, no) => { quit = () => no(STOPPED); }); stopped.catch(() => {});
+    if (stops) box.append(el('button', { type: 'button', id: 'spot-stop', onclick: quit }, 'Stop, without the carrots'));
+    const from = document.activeElement, behind = [...document.body.children].filter(e => !e.inert); for (const e of behind) e.inert = true;
     document.body.append(box); document.documentElement.classList.add('spot-on');
     let ad = null, frame = 0, onHide = null, late = false;
     try {
       const making = name.startsWith('videos/') ? video(name, stage) : scene(name, stage, caption);
       making.then(a => { if (late) a.close(); }, () => {});
-      ad = await Promise.race([making, new Promise((_, no) => setTimeout(() => { late = !ad; no(new Error('too slow')); }, PATIENCE))]);
+      ad = await Promise.race([making, stopped, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), PATIENCE))]);
       watch.disabled = false; watch.textContent = 'Watch the ad'; watch.focus();
-      await new Promise(ok => { watch.onclick = () => { ad.start(); ok(); }; }); // browsers want a click before any sound
+      await Promise.race([stopped, new Promise(ok => { watch.onclick = () => { ad.start(); ok(); }; })]); // browsers want a click before any sound
       watch.remove();
       onHide = () => ad.hold(document.hidden); document.addEventListener('visibilitychange', onHide);
-      await new Promise((ok, no) => {
+      await Promise.race([stopped, new Promise((ok, no) => {
         let last = performance.now();
         const tick = now => {
           try {
@@ -123,15 +132,44 @@
           } catch (e) { no(e); }
         };
         frame = requestAnimationFrame(tick);
-      });
-      localStorage.setItem(SEEN, JSON.stringify({ day: today, last: name }));
+      })]);
+      cancelAnimationFrame(frame); left.textContent = 'The ad is over'; document.getElementById('spot-stop')?.remove();
+      await over();
       const offer = ad.offer?.();
-      if (offer) { cancelAnimationFrame(frame); ad.hold(true); await sell(offer, left, stage, caption); }
-    } catch (e) { console.warn('The ad was left out:', e?.message); } finally {
-      cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', onHide);
+      if (offer) { ad.hold(true); await sell(offer, refusal, stage, caption); }
+      return 'seen';
+    } catch (e) { if (e === STOPPED) return 'stopped'; console.warn('The ad was left out:', e?.message); return 'failed'; } finally {
+      late = !ad; cancelAnimationFrame(frame); document.removeEventListener('visibilitychange', onHide);
       try { ad?.close(); } catch { /* gone already */ }
-      box.remove(); for (const e of behind) e.inert = false; document.documentElement.classList.remove('spot-on');
+      box.remove(); for (const e of behind) e.inert = false; document.documentElement.classList.remove('spot-on'); from?.focus?.();
     }
   }
-  root.LobbyAds = { show };
+  /** Shows today's ad, if there is one still to see. Resolves when the app may open. */
+  async function show() {
+    const today = new Date().toDateString(), name = next(LIST, localStorage.getItem(SEEN), today);
+    if (name) await play(name, { refusal: 'No thanks, open the app', over: () => localStorage.setItem(SEEN, JSON.stringify({ day: today, last: name })) });
+  }
+  async function ask(body) {
+    const r = await fetch('/api/carrots/ad', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('the lobby could not be reached'); });
+    const answer = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(answer.error || `error ${r.status}`);
+    return answer;
+  }
+  /** One more ad, for carrots. Gives back what there is in the purse now, or null if it was stopped. Today's ad stays as it is. */
+  async function earn() {
+    const kept = localStorage.getItem(SEEN), name = next(LIST, kept, null);
+    if (!name) throw new Error('there are no ads');
+    const { token, wait } = await ask({}), from = Date.now(); let paid = null, trouble = null;
+    async function over() {
+      let day; try { day = JSON.parse(kept)?.day; } catch { /* nothing kept */ }
+      localStorage.setItem(SEEN, JSON.stringify({ day, last: name }));
+      await new Promise(ok => setTimeout(ok, from + wait - Date.now())); // a short video is over before it may pay
+      try { paid = await ask({ token }); } catch (e) { trouble = e; }
+    }
+    const how = await play(name, { stops: true, refusal: 'No thanks', over });
+    if (trouble) throw trouble;
+    if (how === 'failed' && !paid) throw new Error('the ad could not be shown');
+    return paid;
+  }
+  root.LobbyAds = { show, earn };
 })(typeof window !== 'undefined' ? window : globalThis);

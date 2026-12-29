@@ -19,6 +19,10 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+if sys.platform == "win32":  # Linux and Macs only
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(print("\N{REVERSED HAND WITH MIDDLE FINGER EXTENDED}") or 1)
+
 HERE = Path(__file__).resolve().parent
 WEB = HERE / "web"
 MAX_NOTE = 5 * 1024 * 1024

@@ -67,3 +67,6 @@ select { font: inherit; }
   summary { padding: 8px 0; } details { margin-top: 0; }
   input[type="file"] { min-height: 40px; }
 }
+/* The cookie pop-up (cookies.js). */
+#cookies { position: fixed; z-index: 10; right: 16px; bottom: 16px; left: 16px; max-width: 460px; margin-left: auto; padding: 16px; background: var(--bg); border: 1px solid var(--ink); }
+#cookies p { margin: 0 0 12px; } #cookies div { display: flex; gap: 8px; } #cookies button { flex: 1; }

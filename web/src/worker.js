@@ -2,14 +2,17 @@
 import * as auth from './auth.js';
 import { KEYS } from './apps.js';
 import { bingo } from './bingo.js';
+import { carrots, player } from './carrots.js';
 import { drinks } from './drinks.js';
 import { HEADERS, Problem, reply } from './http.js';
 import { images } from './images.js';
 import { extraOf, larp, scoreOf } from './larp.js';
 import { leadsToMore, more } from './more.js';
 import { photos } from './photos.js';
+import { rounds } from './rounds.js';
 import { speech } from './speech.js';
 import { talk } from './talk.js';
+import { onWindows, refuseWindows } from './windows.js';
 export { Room } from './room.js';
 export { Play } from './play.js';
 export { Track } from './track.js';
@@ -106,10 +109,10 @@ async function play(request, url, env, user) {
   return env.PLAY.getByName('watashiwa').fetch(new Request('https://play/join', { headers: { Upgrade: 'websocket', 'X-Player': player } }));
 }
 /** Dead Cert together (track.js). */
-function track(request, url, env, user) {
+async function track(request, url, env, user) {
   if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') throw new Problem(426, 'this address is for live connections');
   if (request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
-  return env.TRACK.getByName('dead-cert').fetch(new Request('https://track/join', { headers: { Upgrade: 'websocket', 'X-Player': encodeURIComponent(JSON.stringify({ name: user.username, id: user.id })) } }));
+  return env.TRACK.getByName('dead-cert').fetch(new Request('https://track/join', { headers: { Upgrade: 'websocket', 'X-Player': encodeURIComponent(JSON.stringify(await player(env.DB, user))) } }));
 }
 /** The leaderboard of duels between players: most wins first. */
 async function duels(db) {
@@ -201,6 +204,8 @@ async function api(request, url, env, ctx) {
   if (area === 'photos') return photos(request, db, env.PHOTOS, user, id);
   if (area === 'more') return more(request, db, user, id);
   if (area === 'drinks') return drinks(request, db, user, id);
+  if (area === 'carrots') return carrots(request, env, user, id);
+  if (area === 'rounds') return rounds(request, env, user, id);
   if (area === 'bingo') return bingo(request, db, user, id);
   if (area === 'speech') return speech(request, env.AI, id);
   if (area === 'notes') return notes(request, db, user, id, data => tell(env, ctx, data));
@@ -211,6 +216,7 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url), isApi = url.pathname.startsWith('/api/');
     const refuse = (status, text) => (isApi ? reply({ error: text }, status) : page(text, status));
+    if (onWindows(request)) return refuseWindows(isApi);
     try {
       if (isApi) return await api(request, url, env, ctx);
       if (!['GET', 'HEAD'].includes(request.method)) return refuse(405, 'not allowed');
