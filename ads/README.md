@@ -7,7 +7,7 @@ Each day shows a random one, but not the same one twice in a row. The Mac launch
 ## Kinds
 
 - **Animated**: a script such as `doomdipper.js`, drawn with Watashiwa's people and starring a random friend from the
-  lobby, not the person watching (in `judo`, everyone can be thrown). It works upright and on its side, and is spoken by the device's own voice, with captions.
+  lobby, not the person watching (in `judo`, everyone can be thrown). It works upright and on its side, and has recorded AI voices, with captions.
 - **Video**: any `.mp4` or `.webm` in `videos/`, AI-made or filmed with a phone, wide or tall. Adding the file is all it takes.
 
 ## Adding a video
@@ -23,7 +23,8 @@ To join clips first, list them in `list.txt` as `file 'one.mp4'`, one a line, an
 ## Adding an animated one
 
 Copy the shape of `doomdipper.js` (`SECONDS`, `SOUNDS`, `lines`, `create`) and add its name to `SCENES` in `web/src/ads.js`.
-`kit.js` has what they share: the stage, people from the lobby, boxes, small screens and the starburst. An ad can offer something
+Then run `voices.py`, which records its lines (how is at the top of the file); a test fails if a line has changed since. A line
+that cannot be loaded is spoken by the device. `kit.js` has what they share: the stage, people from the lobby, boxes, small screens and the starburst. An ad can offer something
 afterwards by adding `offer()`, as `prompting.js` does; "No thanks" opens the app.
 
 | Ad | What it is |

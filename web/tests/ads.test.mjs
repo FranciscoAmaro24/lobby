@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { ads } from '../src/ads.js';
 const require = createRequire(import.meta.url), Ads = require('../../ads/player.js'), Dipper = require('../../ads/doomdipper.js');
@@ -27,6 +28,13 @@ test('every animated ad lasts 30 seconds, its lines in order and none over anoth
     for (const [at, from, to, long] of ad.SOUNDS) assert.ok(at >= 0 && at < 30 && from > 0 && to > 0 && long > 0, name);
   }
   for (const ad of [Dipper, Bar, Prompting, Kanpai]) assert.ok(ad.lines('bob').some(l => l.text.includes('bob')));
+});
+test('every line has a recorded voice that says it, and is over before the next', () => {
+  const folder = new URL('../../ads/voices/', import.meta.url), voices = JSON.parse(readFileSync(new URL('voices.json', folder)));
+  for (const [name, ad] of Object.entries({ doomdipper: Dipper, goldbarren: Bar, prompting: Prompting, judo: Judo, kanpai: Kanpai })) {
+    const lines = ad.lines('X', []); assert.deepEqual(voices[name].map(v => v.say), lines.map(l => l.speak || l.say || l.text), `${name}: run ads/voices.py`);
+    lines.forEach((l, i) => { assert.ok(voices[name][i].seconds <= l.to - l.at, `${name} ${i}`); assert.ok(statSync(new URL(`${name}-${i}.m4a`, folder)).size > 2000); });
+  }
 });
 test('Kiko throws the others, and is never thrown', () => {
   const people = ['amy', 'Kiko', 'bob', 'cat', 'dan', 'eve'].map(username => ({ username }));

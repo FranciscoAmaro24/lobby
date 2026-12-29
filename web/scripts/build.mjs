@@ -24,7 +24,7 @@ writeFileSync(home, replaceOnce(readFileSync(home, 'utf8'), '<!--APPS-->', items
 
 // The ads shown before an app opens, served from /friends/, since ad blockers stop anything from /ads/: the player, the animated ones, and the videos.
 const adsFrom = join(root, '../ads');
-cpSync(adsFrom, join(dist, 'friends'), { recursive: true, filter: p => !/^\.|\.md$/.test(basename(p)) });
+cpSync(adsFrom, join(dist, 'friends'), { recursive: true, filter: p => !/^\.|\.md$|\.py$|^voices\.json$|^__pycache__$/.test(basename(p)) });
 const ADS = ads(existsSync(join(adsFrom, 'videos')) ? readdirSync(join(adsFrom, 'videos')).map(name => ({ name, size: statSync(join(adsFrom, 'videos', name)).size })) : []);
 
 for (const app of APPS) {
