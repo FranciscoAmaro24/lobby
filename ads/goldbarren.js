@@ -3,9 +3,9 @@
 (root => {
   const SECONDS = 30, PARTS = { wish: 0, one: 5, other: 9, rage: 13, product: 19, price: 25.5 };
   const lines = star => [
-    { at: 0.3, to: 4.7, text: `${star}: “Ich brauche nur Goldklumpen.” (I only need gold nuggets.)`, say: 'Ich brauche nur Goldklumpen.', star: true, lang: 'de' },
-    { at: 5, to: 8.7, text: `${star}: “Goldklumpen macht man aus… Goldbarren.” (Nuggets are made from bars.)`, say: 'Goldklumpen macht man aus... Goldbarren.', star: true, lang: 'de' },
-    { at: 9, to: 12.7, text: `${star}: “Und Goldbarren aus… Goldklumpen?!” (And bars from nuggets?!)`, say: 'Und Goldbarren aus... Goldklumpen?!', star: true, lang: 'de' },
+    { at: 0.3, to: 4.7, text: `${star}: “Wie mach ich Goldklumpen?” (How do I make gold nuggets?)`, say: 'Wie mach ich Goldklumpen?', star: true, lang: 'de' },
+    { at: 5, to: 8.7, text: `${star}: “Aus Goldbarren. Ja. Und wie mach ich Goldbarren?” (From bars. Yes. And how do I make bars?)`, say: 'Aus Goldbarren. Ja. Und wie mach ich Goldbarren?', star: true, lang: 'de' },
+    { at: 9, to: 12.7, text: `${star}: “Aus Goldklumpen?! Wie geht das?!” (From nuggets?! How does that work?!)`, say: 'Aus Goldklumpen?! Wie geht das?!', star: true, lang: 'de' },
     { at: 13, to: 18.7, text: `${star}: “KLUMPEN! BARREN! KLUMPEN! BARREN! WAS DENN JETZT?!” (So which is it?!)`, say: 'Klumpen! Barren! Klumpen! Barren! Was denn jetzt?!', star: true, lang: 'de' },
     { at: 19, to: 25.2, text: 'New: Goldbarren! Made from nuggets, which are made from Goldbarren.' },
     { at: 25.5, to: 30, text: 'Goldbarren. Language: 0%. Understanding: 100%.', say: 'Goldbarren. Language: zero percent. Understanding: one hundred percent.' },
