@@ -425,7 +425,16 @@
   }
   function leave() { walk?.close(); walk = null; delete view.visitor; document.body.classList.remove('walking'); $('walk').textContent = 'Visit the stables'; $('walk-says').hidden = true; }
   $('walk').addEventListener('click', comeIn);
-  addEventListener('keydown', e => { if (e.key === 'Escape' && walk && !walk.back()) { leave(); $('walk').focus(); } });
+  /** All six horses and their prices, to bet on from wherever you stand. Open or closed, it stays so for the next race. */
+  function board(open) { document.body.classList.toggle('betting', open); $('board').setAttribute('aria-expanded', String(open)); $('board').textContent = open ? 'Hide the prices' : 'Place bets'; }
+  const boarding = () => document.body.classList.contains('betting');
+  $('board').addEventListener('click', () => { board(!boarding()); $('board').blur(); });
+  // Escape only closes what lies open. It does not leave the place: in a full screen it is also the key that ends that.
+  addEventListener('keydown', e => {
+    if (!walk || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') { if (walk.back()) e.preventDefault(); else if (boarding() && mode === 'card') { board(false); e.preventDefault(); } }
+    else if (e.code === 'KeyB' && mode === 'card' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) board(!boarding());
+  });
 
   $('together').textContent = shared ? 'Race alone' : 'Race together';
   $('together').addEventListener('click', () => { location.hash = shared ? '' : 'together'; });

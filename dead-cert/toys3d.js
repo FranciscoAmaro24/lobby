@@ -13,7 +13,7 @@
   /** on: { house(), act(name) }. you: the visitor, with fling(v) for when they are hit. others(): people3d's. side: which hand, 1 for the right. targets(): the fans and horses, { x, z, high, ouch() }. */
   function create(scene, course, { on, you, people, targets, camera, side = 1 }) {
     const world = Toys.create({ block: course.block }), drawn = new Map(), hand = new T.Group(), way = new T.Vector3(), eye = new T.Vector3(), v = new T.Vector3(), bits = [], colour = new T.Color(), M = new T.Object3D();
-    let held = null, carried = null, far = CARRY, wait = 0, down = false, count = Math.floor(Math.random() * 900) * 100, told = 0, swing = 0, tied = 0, seen = new Set(), noise = 0; const mine = new Set(), tellers = new Map(), out = new Set(), buried = new Set(); let budget = 20; // out: things to tell of, each once and as it is by then, no more than the site passes on; buried: gone for good, whatever is still said of them
+    let held = null, carried = null, far = CARRY, wait = 0, down = false, count = Math.floor(Math.random() * 900) * 100, told = 0, swing = 0, tied = 0, seen = new Set(), noise = 0; const mine = new Set(), tellers = new Map(), out = new Set(), buried = new Set(); let budget = 20, point = null; // out: things to tell of, each once and as it is by then, no more than the site passes on; buried: gone for good, whatever is still said of them
     // mine: what I put down; tellers: thing -> the tab that first spoke of it
     const me = () => on.house()?.tab || 'me', tell = deed => { const h = on.house(); if (h && !h.lost && h.walkers.size) h.send({ do: deed }); }, share = t => { out.add(t.id); };
     hand.visible = false; scene.add(hand);
@@ -45,7 +45,8 @@
     // ---------- tools ----------
     function hold(id) { let_go(); held = TOOLS[id] ? id : null; while (hand.children.length) K.remove(hand.children[0]); if (held) { hand.add(Gear3D.tool(held)); hand.traverse(o => { o.castShadow = false; }); } }
     function let_go(fixed = false) { if (!carried) return; carried.held = false; carried.fixed = fixed; if (fixed) carried.v.fill(0); carried.mine = true; share(carried); carried = null; }
-    const line = () => { camera.getWorldDirection(way); eye.copy(camera.position); return [eye.toArray(), way.toArray()]; };
+    /** From your eyes to where the pointer is, or straight ahead. */
+    const line = () => { eye.copy(camera.position); if (point) way.set(point.x, point.y, 0.5).unproject(camera).sub(eye).normalize(); else camera.getWorldDirection(way); return [eye.toArray(), way.toArray()]; };
     /** The person, fan or horse in the way of a look, no further than reach. */
     function whom(from, dir, reach, list) { let best = null, least = reach; for (const o of list) { const d = [o.x - from[0], o.high - from[1], o.z - from[2]], along = d[0] * dir[0] + d[1] * dir[1] + d[2] * dir[2]; if (along < 0.1 || along > least) continue; if (Math.hypot(d[0] - dir[0] * along, (d[1] - dir[1] * along) * 0.5, d[2] - dir[2] * along) < 0.75) { best = o; least = along; } } return best; }
     const persons = () => people.others.filter(o => o.group.visible).map(o => ({ x: o.group.position.x, z: o.group.position.z, high: o.group.position.y + 1.1, tab: o.tab }));
@@ -101,6 +102,8 @@
     }
     return {
       world, frame, did, spawn, clear, hold, use, freeze, TOOLS,
+      /** Where the pointer is, { x, y } from -1 to 1 across the picture, or null for the middle. */
+      point(at) { point = at; }, get lasts() { return Boolean(TOOLS[held]?.on); },
       press(yes) { down = yes; if (yes) use(); }, get held() { return held; }, get carried() { return carried; },
       /** Your own hand is not in the mirror: your figure holds the tool there. */
       show(yes) { if (held) hand.visible = !yes; },

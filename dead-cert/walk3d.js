@@ -6,7 +6,7 @@
   const T = root.THREE, { pick, random, mix, fill, COATS, NAMES } = root.Horses, { Words, Wizard } = root;
   const EYE = 1.7, SPEED = 5, SMOOTH = 1 / 48, QUICK = 14, FAR = 70, // QUICK: how soon you are at full speed
      HOP = 4.2, BODY = 1.55, OWN_WAY = 3, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: the place at its rail, a family's part of it, and how far to keep from a post
-    GRAVITY = 13, LYING = 1.3, HARD = 9.5, SAFE = 1.2, SPRING = 0.82; // LYING: seconds on your back after a knock; HARD: landing this fast knocks you over; SAFE: seconds without another knock; SPRING: of the enormous duck
+    GRAVITY = 13, LYING = 1.3, HARD = 9.5, SAFE = 1.2, SPRING = 0.82, CLICK = 6; // LYING: seconds on your back after a knock; HARD: landing this fast knocks you over; SAFE: seconds without another knock; SPRING: of the enormous duck; CLICK: dots a pointer may move and still have clicked
   /** What is given up, bit by bit, when frames come too late: dots, and how often the shadows are drawn anew (every so many frames; 0 for no shadows). */
   const LEVELS = [{ dots: 1, shade: 2 }, { dots: 0.8, shade: 4 }, { dots: 0.62, shade: 4 }, { dots: 0.62, shade: 0 }, { dots: 0.45, shade: 0 }];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,17 +59,28 @@
       for (const h of show.horses) if (h.home) { const d = course.stalls[h.i].door; list.push({ x: d.x, z: d.z, high: 1.5, ouch() { show.pat(h.i); on.act('neigh'); say3(`horse ${h.i}`, pick(Math.random, Words.ouch), { kind: 'horse', x: d.x, z: d.z }); } }); }
       return list;
     }
-    function holdNow() { const id = root.Bag.worn().tool || null; if (id !== toys.held) toys.hold(id); aim.hidden = !toys.held; using.hidden = !(coarse && toys.held); if (!toys.held && document.pointerLockElement === canvas) document.exitPointerLock(); }
+    function holdNow() { const id = root.Bag.worn().tool || null; if (id !== toys.held) toys.hold(id); aim.hidden = !toys.held; using.hidden = !(coarse && toys.held); canvas.style.cursor = toys.held ? 'crosshair' : ''; }
     const unlisten = root.Bag.changed(holdNow); holdNow();
-    function openBag() { if (bag) return shutBag(); toys.press(false); if (document.pointerLockElement === canvas) document.exitPointerLock(); box.classList.add('packing'); bag = root.Bag.open(box, { put: kind => { if (you.riding) ride(); toys.spawn(kind); }, clear: () => toys.clear(), close: shutBag }); }
+    function openBag() { if (bag) return shutBag(); toys.press(false); box.classList.add('packing'); bag = root.Bag.open(box, { put: kind => { if (you.riding) ride(); toys.spawn(kind); }, clear: () => toys.clear(), close: shutBag }); }
     function shutBag() { bag?.close(); bag = null; box.classList.remove('packing'); }
     bagButton.addEventListener('click', () => { openBag(); bagButton.blur(); });
     useButton.addEventListener('pointerdown', e => { e.preventDefault(); useButton.setPointerCapture(e.pointerId); toys.press(true); }); for (const up of ['pointerup', 'pointercancel']) useButton.addEventListener(up, () => toys.press(false)); useButton.addEventListener('contextmenu', e => e.preventDefault());
     hangButton.addEventListener('click', () => toys.freeze());
-    // With a mouse: a click uses it and takes hold of the mouse, so that looking is aiming; the right button leaves what the beam holds hanging.
-    const mouseDown = e => { if (e.pointerType !== 'mouse' || !toys.held) return; if (e.button === 2) { toys.freeze(); return; } if (e.button) return; if (document.pointerLockElement !== canvas) { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* then by dragging */ } } toys.press(true); };
-    let freed = -1e9; const lockChange = () => { if (!document.pointerLockElement) { freed = performance.now(); toys.press(false); } }; document.addEventListener('pointerlockchange', lockChange);
-    const mouseUp = e => { if (e.pointerType === 'mouse') toys.press(false); }, menu = e => { if (toys.held) e.preventDefault(); }; canvas.addEventListener('pointerdown', mouseDown); addEventListener('pointerup', mouseUp); canvas.addEventListener('contextmenu', menu);
+    // A click, or a tap, uses it on what is under the pointer; dragging looks around, as without a tool. What goes on for as long as it is held (a wind)
+    // starts at once. The right button leaves what the beam holds hanging. The mouse is never locked: getting it back takes Escape, which also ends a full screen.
+    let pressed = null;
+    const pointAt = e => { const r = canvas.getBoundingClientRect(); toys.point({ x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }); aim.style.visibility = 'hidden'; }, noPoint = () => { toys.point(null); aim.style.visibility = ''; };
+    const pointerDown = e => {
+      if (!toys.held) return; if (e.button === 2) return void toys.freeze(); if (e.button || !e.isPrimary) return;
+      pressed = { x: e.clientX, y: e.clientY, still: true }; if (e.pointerType === 'mouse') { pointAt(e); if (toys.lasts) toys.press(true); }
+    };
+    const pointerMove = e => { if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > CLICK) pressed.still = false; if (e.pointerType === 'mouse') { if (e.target === canvas) pointAt(e); else if (!pressed) noPoint(); } };
+    const pointerUp = e => {
+      if (!pressed) return; const { still } = pressed; pressed = null; if (e.pointerType === 'mouse') toys.press(false);
+      if (still && e.type === 'pointerup' && !(toys.lasts && e.pointerType === 'mouse')) { pointAt(e); toys.use(); if (e.pointerType !== 'mouse') noPoint(); }
+    };
+    const menu = e => { if (toys.held) e.preventDefault(); }, listeners = [[canvas, 'pointerdown', pointerDown], [root, 'pointermove', pointerMove], [root, 'pointerup', pointerUp], [root, 'pointercancel', pointerUp], [canvas, 'contextmenu', menu]];
+    for (const [on, what, f] of listeners) on.addEventListener(what, f);
 
     // ---------- who and what is here ----------
     function set(field, graves, sky, more = {}) {
@@ -140,7 +151,7 @@
     }
     function say3(key, text, p) { says = says.filter(s => s.key !== key).slice(-3); says.push({ key, text, at: new T.Vector3(p.x, p.kind === 'horse' ? 2.3 : p.other?.kind === 'wizard' ? 3.1 : 2.15, p.kind === 'horse' ? p.z - 2.4 : p.z), left: 3 }); }
     function hintNow() {
-      if (!moved && !coarse && !met.size) { hint.textContent = 'W A S D to walk, drag to look around, E to say hello, Q for your things'; return; }
+      if (!moved && !coarse && !met.size) { hint.textContent = 'W A S D to walk, drag to look around, E to say hello, B to bet, Q for your things'; return; }
       const of = kind => [...met].filter(k => k.startsWith(kind)).length, fans = of('fan') + of('other');
       hint.textContent = `Met: ${of('horse')} of 6 horses, ${fans} of ${24 + crowd.length} fans`;
     }
@@ -266,10 +277,10 @@
       ride() { if (!you.riding) ride(); },
       /** Something done by someone else (toys3d.js). */
       did: d => toys.did(d),
-      /** Escape: closes what lies open, or lets go of the mouse. True if there was anything. */
-      back() { if (bag) { shutBag(); return true; } if (document.pointerLockElement === canvas) { document.exitPointerLock(); return true; } return performance.now() - freed < 400; /* the same Escape that has just let go of the mouse */ },
+      /** Closes the bag, if it is open. True if it was. */
+      back() { if (!bag) return false; shutBag(); return true; },
       close() {
-        over = true; removeEventListener('keydown', key); removeEventListener('keyup', keyUp); removeEventListener('pointerup', mouseUp); document.removeEventListener('pointerlockchange', lockChange); unlisten(); shutBag(); if (document.pointerLockElement === canvas) document.exitPointerLock(); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart, company, join, bagButton, aim, using]) e.remove(); toys.close(); people.close(); mirror.close();
+        over = true; removeEventListener('keydown', key); removeEventListener('keyup', keyUp); for (const [on, what, f] of listeners) on.removeEventListener(what, f); unlisten(); shutBag(); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart, company, join, bagButton, aim, using]) e.remove(); toys.close(); people.close(); mirror.close();
         scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss();
       },
       you, people, toys, mirror, course, show, scene, camera, renderer, get here() { return here; }, get level() { return level; }, get crowd() { return crowd; },

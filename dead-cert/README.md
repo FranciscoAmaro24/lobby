@@ -61,7 +61,7 @@ A race with 50 carrots or more on it that ends in a profit gives one thing you d
 clothes, or a thing to put down. The longer the odds of the bet that came in, the rarer. The first is always a tool. They are kept in the account as
 `dead-cert.prizes.v1`; two devices' prizes are joined. Like other progress it is what the page says it is: prizes are worth no carrots.
 
-In 3D, `Things` (Q) opens the bag. F, a click, or the `Use` button uses what is in your hand; 1 to 8 change it; G or the right button leaves what the
+In 3D, `Things` (Q) opens the bag. A click or a tap uses what is in your hand on what is under the pointer, and so does F; `Use` does it straight ahead; 1 to 8 change it; G or the right button leaves what the
 beam holds hanging in the air. Things can be stacked, stood on, tied to balloons and blown up, and people can be knocked over for a moment, though not in the
 cart and not twice in a row. Nothing gets onto the track, and the race does not notice.
 
