@@ -1,10 +1,10 @@
-/* Neighstradamus, the wizard horse: advice on the race about to be run. He goes by what anyone could work out from the card (prices,
+/* Bobaki, the wizard horse: advice on the race about to be run. He goes by what anyone could work out from the card (prices,
    quirks, footing and gravestones) and by how races work (race.js). The result is already in the seed, but he never looks at it.
    Wizard.advice(horses, graves, prices) -> what he has to say, the most important first. No DOM. */
 (root => {
   'use strict';
   const inNode = typeof module !== 'undefined' && module.exports, { fill } = inNode ? require('./horses.js') : root.Horses, { FENCES } = inNode ? require('./race.js') : root.Race;
-  const NAME = 'Neighstradamus';
+  const NAME = 'Bobaki';
   /** What a quirk means for whoever bets or cheers. */
   const QUIRKS = {
     mummy: 'Your voice counts double for {name}. If you mean to cheer at all, cheer for {him}.',
