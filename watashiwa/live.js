@@ -2,7 +2,7 @@
    five times a second while you move, and draws them in the world; fights between players are passed to the game (app.js).
    Live.connect({ world, free(), on: { fight, ask, out, result, over } }) -> { answer(n, reading), decline(), dressed(), close() }. */
 (root => {
-  const EVERY = 200, STILL = 2000, PING = 25_000, SAVED = [2000, 17_000]; // SAVED: when a changed save has reached the site, usually, and at the latest
+  const EVERY = 200, STILL = 20_000, PING = 25_000, SAVED = [2000, 17_000]; // SAVED: when a changed save has reached the site, usually, and at the latest
 
   function connect({ world, free = () => true, on = {} }) {
     let socket = null, wait = 1000, closed = false, stopped = false, timer = 0, ping = 0, dress = [], last = '', lastAt = 0, wasFree = null;
@@ -25,7 +25,7 @@
         setTimeout(open, wait); wait = Math.min(30_000, wait * 2);
       };
     }
-    // Where you are: sent when it changes, and now and then when still, so someone who arrives later sees you.
+    // Where you are: sent when it changes, and now and then when still, in case one was lost. (The site remembers it for those who arrive later.)
     function tell() {
       const now = performance.now(), isFree = !!free();
       if (isFree !== wasFree) { wasFree = isFree; send({ busy: !isFree }); }

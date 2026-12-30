@@ -46,6 +46,7 @@
     ufo() { for (let i = 0; i < 6; i++) tone(500 + (i % 2) * 260, i * 0.2, 0.22, { type: 'sine', volume: 0.14, to: 760 - (i % 2) * 260 }); },
     fall() { tone(900, 0, 1.2, { type: 'sine', volume: 0.16, to: 90 }); burst(1.25, 0.3, { from: 500, volume: 0.4 }); },
     neigh() { for (let i = 0; i < 9; i++) tone(900 - i * 55 + (i % 2) * 130, i * 0.06, 0.08, { type: 'sawtooth', volume: 0.07 }); },
+    snort() { burst(0, 0.16, { from: 900, to: 250, volume: 0.3 }); burst(0.2, 0.3, { from: 700, to: 160, volume: 0.35 }); },
     gasp() { burst(0, 0.5, { from: 500, to: 4000, volume: 0.25 }); },
     thud() { tone(80, 0, 0.3, { type: 'sine', volume: 0.5, to: 35 }); burst(0, 0.12, { from: 700, volume: 0.3 }); },
     boom() { burst(0, 1.8, { from: 3500, to: 40, volume: 1 }); tone(120, 0, 1.2, { type: 'sine', volume: 0.6, to: 28 }); for (let i = 0; i < 14; i++) tone(600 + Math.random() * 1500, 0.25 + i * 0.07, 0.12, { volume: 0.06 }); },

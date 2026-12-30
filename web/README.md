@@ -9,7 +9,7 @@ folders beside this one when the site is built, so a change to an app reaches th
 npm install                    # once: the Claude SDK, the only dependency
 npm test                       # builds, then runs the tests
 node tests/browser.mjs         # the whole site in headless Chrome or Chromium (CHROME=<path> if it is not found)
-                               # or its parts at the same time: node tests/browser.mjs <folder> pages, and watashiwa, phone, races, ads, moreads, offline
+                               # or its parts at the same time: node tests/browser.mjs <folder> pages, and watashiwa, phone, races, yard, ads, moreads, offline
 npm run dev                    # http://127.0.0.1:8810/ with a temporary database
 npm run deploy                 # tests, then puts it online (needs: npx wrangler login)
 ```
@@ -92,6 +92,12 @@ racecourse (`src/purses.js`, `src/track.js`), which does one thing at a time. Ra
 
 The home page asks once per device whether to accept cookies (`pages/cookies.js`). Both buttons only close it: the one cookie is the one that keeps people signed in, and the pop-up says so.
 
+## How much it downloads
+
+A first visit fetches about 715 kB, and after that only the files that have changed. The build says how much, and stops above 900 kB. The ads'
+voices (0.9 MB) are kept one by one as they are first heard, and Dead Cert's 3D is drawn by code, 75 kB of it, with nothing else to fetch. `LATER` in `build.mjs`
+is for whatever else is large and seldom used.
+
 ## Without a connection
 
 After one visit while signed in, the whole site opens without a connection, on a computer or a phone, at the same address. The home page says when
@@ -114,7 +120,7 @@ To try it: `npm run dev`, open the page, stop the server, reload.
 
 The limit that matters is 100,000 requests a day to the worker (D1: 5 million rows read and 100,000 written a day; R2: a million
 writes a month). Every page, file and save is a request, because the worker checks the sign-in first. So browsers keep scripts
-and styles for a week (`build.mjs` puts a hash in their address), practice is sent at most every 15 seconds, and an open
+and styles for a week (`build.mjs` puts a hash in their address), practice is sent at most every 15 seconds (a lot of it less often, about 1 kB a second at most), and an open
 notebook has one live connection instead of asking for changes. If that fails, it asks every 15 to 60 seconds, and stops after 5
 minutes without anyone there.
 

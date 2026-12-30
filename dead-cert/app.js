@@ -27,7 +27,15 @@
   /** Does something that takes or gives carrots in a race alone, and puts it in the purse. The race names it, so two devices that finish the same one are paid once. */
   function pay(what, f) { const before = alone.carrots, out = f(); purse.add(what, alone.carrots - before); keep(); return out; }
   const raceId = part => `${alone.seed}:${alone.races}:${part}`;
-  const scene = window.Scene.create($('course'));
+  // The races are drawn from the side (scene.js), and in 3D for whoever walks around (walk3d.js), which hears the same.
+  const flat = window.Scene.create($('course')); let walk = null, feelings = [];
+  const both = name => (...what) => { flat[name](...what); walk?.[name](...what); };
+  const scene = {
+    say: both('say'), explode: both('explode'), hush: both('hush'), bury: both('bury'), dust: both('dust'),
+    set(...what) { flat.set(...what); feelings = what[0].map(() => ({})); if (walk) arrive(); },
+    mood(i, change) { Object.assign(feelings[i], change); flat.mood(i, change); walk?.mood(i, change); },
+    frame(dt, v) { (walk || flat).frame(dt, v); },
+  };
 
   let now = null;         // the race on the card: { seed, horses, graves, prices, into }
   let bets = [];          // the slip
@@ -82,8 +90,11 @@
     $('race-name').textContent = `Race ${save.races + 1}`;
     const n = now.graves.length;
     $('going').textContent = `700 metres, 5 fences${n ? `, ${n} ${n === 1 ? 'gravestone' : 'gravestones'}` : ', no gravestones yet'}`;
-    $('runners').replaceChildren(...now.horses.map((h, i) => {
-      const q = QUIRK.get(h.quirk), picture = el('canvas', { width: 184, height: 160 }), stones = now.graves.filter(g => g.lane === i).length;
+    $('runners').replaceChildren(...now.horses.map((_, i) => runner(i))); walk?.refresh();
+  }
+  /** All there is to know about a horse, and the bets on it: on the card, and in front of its stall in 3D. */
+  function runner(i, tag = 'li') {
+    const h = now.horses[i], q = QUIRK.get(h.quirk), picture = el('canvas', { width: 184, height: 160 }), stones = now.graves.filter(g => g.lane === i).length;
       picture.setAttribute('aria-hidden', 'true'); window.Scene.portrait(picture, h);
       const about = el('p', {}, el('b', { textContent: q.label }), `. ${h.parent ? `Child of ${h.parent}, who died here.` : q.text}`);
       const on = shared ? house.players.flatMap(p => p.bets.filter(b => b.i === i && p.id !== house.you).map(b => `${p.name} (${KIND[b.kind]})`)) : [];
@@ -98,8 +109,7 @@
         b.addEventListener('click', () => toggle(i, kind));
         return b;
       }));
-      return el('li', {}, picture, el('div', {}, el('h3', { textContent: `${h.number}. ${h.name}` }), about), el('dl', { className: 'stats' }, el('dt', { textContent: 'Speed' }), pips(h.speed), el('dt', { textContent: 'Footing' }), pips(h.footing)), prices);
-    }));
+      return el(tag, { className: 'runner' }, picture, el('div', {}, el('h3', { textContent: `${h.number}. ${h.name}` }), about), el('dl', { className: 'stats' }, el('dt', { textContent: 'Speed' }), pips(h.speed), el('dt', { textContent: 'Footing' }), pips(h.footing)), prices);
   }
   const stake = () => { const n = Math.floor(Number($('stake').value)); return Number.isFinite(n) ? n : 0; };
   let slipError = '';
@@ -149,8 +159,8 @@
     $('log').replaceChildren(); show('live'); drawControls();
     $('my-bets').replaceChildren(...bets.map(b => el('li', { textContent: `${carrots(b.stake)} on ${now.horses[b.i].name}: ${KIND[b.kind]} at ${times(b.pays)}` })));
     banner('To the start'); Sound.play('bugle');
-    $('stage').scrollIntoView({ block: 'start' });
-    if (view.mine >= 0) $('cheer').focus({ preventScroll: true });
+    if (!walk) $('stage').scrollIntoView({ block: 'start' });
+    if (view.mine >= 0 && !walk) $('cheer').focus({ preventScroll: true });
   }
   /** How many cheers you have left in this race. */
   const cheersLeft = () => (shared ? Race.CHEERS - Math.max(asked, house.cheers.filter(c => c.by === house.you).length) : race.cheers);
@@ -378,6 +388,34 @@
     requestAnimationFrame(frame);
   }
 
+  // ---------- walking around in 3D ----------
+  /** The place as it is now: also half way through a race, with those who have died in it. */
+  function arrive() {
+    const buried = Object.entries(view.stops).filter(([i]) => !now.graves.some(g => g.lane === Number(i) && g.x === view.stops[i])).map(([i, x]) => ({ name: now.horses[i].name, lane: Number(i), x }));
+    walk.set(now.horses, [...now.graves, ...buried], now.seed % 3, { seed: now.seed, fallen: save.fallen, hall: save.hall });
+    feelings.forEach((f, i) => walk.mood(i, f));
+  }
+  const loadScript = src => new Promise((ok, no) => { const s = el('script', { src, async: false, onload: ok, onerror: () => { s.remove(); no(new Error(src)); } }); document.body.append(s); });
+  let coming = false;
+  async function comeIn() {
+    if (coming) return;
+    if (walk) return leave();
+    coming = true; $('walk-says').hidden = false; $('walk-says').textContent = 'Opening the gate';
+    try {
+      if (!window.Walk3D) for (const src of $('walk').dataset.scripts.split(' ')) await loadScript(src);
+      document.body.classList.add('walking'); $('walk').textContent = 'Back to the card';
+      walk = window.Walk3D.create($('stage'), { horse: i => runner(i, 'div'), act: name => { Sound.wake(); if (name === 'pat') Sound.play('snort'); }, closed: () => { leave(); $('walk-says').hidden = false; $('walk-says').textContent = 'The 3D view stopped. The races go on here.'; } });
+      arrive(); $('walk-says').hidden = true; $('walk').blur();
+    } catch (e) {
+      console.warn(e); leave(); $('walk-says').hidden = false;
+      $('walk-says').textContent = window.Walk3D ? 'This browser cannot show 3D.' : 'The 3D view could not be loaded. Check the connection and try again.';
+    }
+    coming = false;
+  }
+  function leave() { walk?.close(); walk = null; delete view.visitor; document.body.classList.remove('walking'); $('walk').textContent = 'Walk around in 3D'; $('walk-says').hidden = true; }
+  $('walk').addEventListener('click', comeIn);
+  addEventListener('keydown', e => { if (e.key === 'Escape' && walk) { leave(); $('walk').focus(); } });
+
   $('together').textContent = shared ? 'Race alone' : 'Race together';
   $('together').addEventListener('click', () => { location.hash = shared ? '' : 'together'; });
   addEventListener('hashchange', () => { if ((location.hash === '#together') !== shared) location.reload(); });
@@ -392,5 +430,5 @@
     newRace(); showResult({ horses: r.horses, order: r.order, deaths: r.deaths, into, away: true, ...sums });
   } else newRace();
   requestAnimationFrame(frame);
-  window.DeadCert = { get save() { return save; }, get house() { return house; }, get steps() { return steps; }, scene, tick, get mode() { return mode; }, get race() { return race; }, get now() { return now; }, get view() { return view; } };
+  window.DeadCert = { get save() { return save; }, get house() { return house; }, get steps() { return steps; }, scene, tick, get mode() { return mode; }, get walk() { return walk; }, get race() { return race; }, get now() { return now; }, get view() { return view; } };
 })();

@@ -37,6 +37,19 @@ and cheers always give the same one, so every page runs it, and so does the site
 long a funeral takes. A page that was away runs on quickly to where the others are. **A change to `race.js`, `horses.js` or `clock.js` reaches pages
 only when they are reloaded, so an open page may show another race than the one paid out until then.**
 
+## In 3D
+
+"Walk around in 3D" goes behind the races: the horses in their stables, their families in the stand, two dozen other fans, the cemetery and
+the jars. Stand in front of anyone to read about them; a horse can be stroked and bet on there. The race that runs is the same one, and the
+families' stand can be ridden along with it. W A S D or the arrows walk, dragging looks around, E does what the panel offers, Escape goes
+back; a phone has a joystick. It is drawn by code alone, with no models or pictures to fetch, and nothing of it is loaded before it is opened.
+
+- `walk3d.js`: the visitor, and what is said about whoever they stand in front of. It answers the same calls as `scene.js`, so `app.js` tells both the same.
+- `course3d.js`: the place, and where one can walk. `show3d.js`: the race, deaths and funerals. `horse3d.js`: horses, hats and props. `kit3d.js`: what they share.
+- The controls are Watashiwa's (`watashiwa/input.js`).
+
+A new quirk or hat needs its looks in `horse3d.js` as well as in `draw.js`.
+
 ## Files
 
 - `horses.js`: names, quirks, families and random numbers from a seed. To add a quirk, add it to `QUIRKS`, and its looks to `draw.js`.

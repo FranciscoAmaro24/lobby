@@ -68,7 +68,8 @@
   /** What to send: this page's copy, joined with anything another device saved while this page was open. */
   const outgoing = k => window.LobbyMerge.merge(k, parse(store.getItem(k)), state[k].theirs);
 
-  const GAP = 15_000;
+  // At most one save every GAP, and a large one less often, since all of it is sent each time: about 1 kB a second at most.
+  const GAP = 15_000, gapOf = k => Math.min(120_000, Math.max(GAP, store.getItem(k)?.length || 0));
   function later(k, ms) { clearTimeout(state[k].timer); state[k].timer = setTimeout(() => send(k), ms); }
   async function send(k) {
     const s = state[k];
@@ -82,7 +83,7 @@
       if (status === 200) {
         setBase(k, data.version);
         s.wait = 5000;
-        if (s.writes === writes) { store.removeItem(DIRTY + k); say(''); drawMeter(data.score); } else later(k, GAP);
+        if (s.writes === writes) { store.removeItem(DIRTY + k); say(''); drawMeter(data.score); } else later(k, gapOf(k));
       } else if (status === 409) {
         s.theirs = window.LobbyMerge.merge(k, data.value, s.theirs);
         setBase(k, data.version);
@@ -103,8 +104,8 @@
     if (this !== store || !KEYS.includes(k)) return;
     state[k].writes++;
     put(DIRTY + k, '1');
-    // Soon after a quiet time; during practice, at most one request every GAP.
-    later(k, Math.max(800, state[k].sent + GAP - Date.now()));
+    // Soon after a quiet time; during practice, at most one request every gapOf.
+    later(k, Math.max(800, state[k].sent + gapOf(k) - Date.now()));
   };
   // Leaving for another tab or app may be the last thing this page notices.
   document.addEventListener('visibilitychange', () => { if (document.hidden) KEYS.forEach(send); });
