@@ -337,6 +337,7 @@
   function drawTable() {
     const { players, card, closes, lost } = house, waitingFor = players.filter(p => p.here && !p.ready).map(p => (p.id === house.you ? 'you' : p.name)), secs = closes === null ? 0 : Math.max(0, Math.ceil((closes - performance.now()) / 1000));
     const text = lost ? 'The connection was lost. Trying again.' : closes === null ? 'The race starts when everyone here is ready, or 30 seconds after the first.' : `Starts in ${secs} seconds, or when ${waitingFor.join(' and ')} ${waitingFor.length === 1 && waitingFor[0] !== 'you' ? 'is' : 'are'} ready.`;
+    $('table').classList.toggle('idle', closes === null && !lost); // nothing to hurry for: not worth the room while walking around
     $('table').hidden = Boolean(card.running) && !lost; // during a race the cheer button matters more
     if ($('table-says').textContent !== text) $('table-says').textContent = text;
     $('players').replaceChildren(...players.map(p => el('li', { className: p.id === house.you ? 'you' : '' }, el('b', { textContent: p.name }), ` ${carrots(p.carrots)}`,
@@ -366,6 +367,7 @@
       }
       if (what === 'lost' && mode === 'card' && now) drawSlip();
       if (house.card) drawTable(); else if (what === 'lost') $('table-says').textContent = 'The others cannot be reached without a connection. Trying again; you can race alone meanwhile.';
+      if (what === 'card') backIn();
     });
     setInterval(() => { if (house.card && house.closes !== null) drawTable(); }, 500);
   }
@@ -395,6 +397,15 @@
     walk.set(now.horses, [...now.graves, ...buried], now.seed % 3, { seed: now.seed, fallen: save.fallen, hall: save.hall });
     feelings.forEach((f, i) => walk.mood(i, f));
   }
+  /** Someone else at the shared course: their carrots, and what they have on this race. */
+  function about(name) {
+    const p = house?.players.find(q => q.name === name); if (!p) return el('p', { textContent: 'Looking around.' });
+    return el('p', { textContent: `Has ${carrots(p.carrots)}. ${p.bets.length ? `On this race: ${p.bets.map(b => `${b.stake} on ${now.horses[b.i].name} (${KIND[b.kind]})`).join(', ')}.` : 'Nothing on this race.'}` });
+  }
+  /** From walking around alone to the shared course, and straight in again there. */
+  const INSIDE = 'dead-cert.walk';
+  function together() { try { sessionStorage.setItem(INSIDE, '1'); } catch { /* then one goes in by hand */ } location.hash = 'together'; }
+  function backIn() { try { if (!sessionStorage.getItem(INSIDE)) return; sessionStorage.removeItem(INSIDE); } catch { return; } comeIn(); }
   const loadScript = src => new Promise((ok, no) => { const s = el('script', { src, async: false, onload: ok, onerror: () => { s.remove(); no(new Error(src)); } }); document.body.append(s); });
   let coming = false;
   async function comeIn() {
@@ -404,7 +415,7 @@
     try {
       if (!window.Walk3D) for (const src of $('walk').dataset.scripts.split(' ')) await loadScript(src);
       document.body.classList.add('walking'); $('walk').textContent = 'Back to the card';
-      walk = window.Walk3D.create($('stage'), { horse: i => runner(i, 'div'), act: name => { Sound.wake(); if (name === 'pat') Sound.play('snort'); }, closed: () => { leave(); $('walk-says').hidden = false; $('walk-says').textContent = 'The 3D view stopped. The races go on here.'; } });
+      walk = window.Walk3D.create($('stage'), { horse: i => runner(i, 'div'), house: () => house, me: () => window.Lobby?.name || house?.me?.name || 'you', person: about, join: together, act: name => { Sound.wake(); if (name === 'pat') Sound.play('snort'); }, closed: () => { leave(); $('walk-says').hidden = false; $('walk-says').textContent = 'The 3D view stopped. The races go on here.'; } });
       arrive(); $('walk-says').hidden = true; $('walk').blur();
     } catch (e) {
       console.warn(e); leave(); $('walk-says').hidden = false;

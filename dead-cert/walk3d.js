@@ -4,7 +4,7 @@
 (root => {
   'use strict';
   const T = root.THREE, { pick, random, mix, fill, COATS, NAMES } = root.Horses, Words = root.Words;
-  const EYE = 1.7, SPEED = 5, SLOW = 1 / 24, FAR = 70, HOP = 4.2, BODY = 1.55, OWN_WAY = 3, DECK = 1.25, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: its floor, the place at its rail, a family's part of it, and how far to keep from a post
+  const EYE = 1.7, SPEED = 5, SLOW = 1 / 24, FAR = 70, HOP = 4.2, BODY = 1.55, OWN_WAY = 3, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: the place at its rail, a family's part of it, and how far to keep from a post
     GRAVITY = 13;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
@@ -20,19 +20,22 @@
 
   /**
    * box: the element to fill. on: { horse(i) -> an element with all there is to know and the bets, epitaph(name) -> text or null,
-   * family(i) -> the horse, act(name) for sounds, closed() }.
+   * family(i) -> the horse, act(name) for sounds, closed(), house() -> the shared course or null when alone, me() -> your name,
+   * person(name) -> what is known of them, join() to go to the shared course }.
    */
   function create(box, on) {
-    const canvas = el('canvas', { id: 'yard' }), bubbles = el('div', { className: 'bubbles' }), panel = el('section', { className: 'found', hidden: true }), hint = el('p', { className: 'met' }), cart = el('button', { type: 'button', className: 'cart', textContent: 'Get in the cart' });
+    const canvas = el('canvas', { id: 'yard' }), bubbles = el('div', { className: 'bubbles' }), panel = el('section', { className: 'found', hidden: true }), hint = el('p', { className: 'met' }), cart = el('button', { type: 'button', className: 'cart', textContent: 'Get in the cart' }), company = el('p', { className: 'company' }), join = el('button', { type: 'button', className: 'join', textContent: 'Walk with others' });
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'The racecourse in 3D. What you stand in front of is described in words.');
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }); // throws where there is no 3D
     const coarse = matchMedia('(pointer: coarse)').matches, shadows = !coarse;
     let ratio = Math.min(root.devicePixelRatio || 1, coarse ? 1.25 : 1.5), slow = 0, W = 0, H = 0;
     renderer.shadowMap.enabled = shadows;
-    box.append(canvas, bubbles, panel, hint, cart);
+    box.append(canvas, bubbles, panel, hint, cart, company, join); join.hidden = Boolean(on.house()); join.addEventListener('click', on.join);
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, 0.1, 1200);
     const course = root.Course3D.create(scene, { sky: 0, shadows }), show = root.Show3D.create(scene, course, { calm: calm.matches });
     const you = { x: course.start.x, z: course.start.z, yaw: course.start.yaw, tilt: 0, up: 0, rise: 0, riding: false, bob: 0 };
+    const people = root.People3D.create(scene, course, on), mirror = root.People3D.mirror(scene, course.mirror, { sharp: coarse ? 0.7 : 1, smooth: coarse ? 0 : 4 });
+    if (on.house()) { const beside = course.block(you.x + (Math.random() - 0.5) * 4, you.z + (Math.random() - 0.5) * 4, 0.4); you.x = beside.x; you.z = beside.z; } // not all on one spot
     const input = root.Input.attach(box, { turnKeys: false, typing: () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) });
     let t = 0, seed = 0, horses = [], crowd = [], stones = [], extras = [], here = null, met = new Set(), says = [], over = false, racing = false, moved = false, looked = 0;
 
@@ -59,8 +62,9 @@
       for (const h of show.horses) if (h.home) { const d = course.stalls[h.i].door; list.push({ key: `horse ${h.i}`, kind: 'horse', i: h.i, x: d.x, z: d.z, reach: 3 }); }
       for (const f of show.fans) { if (!f.group.visible) continue; f.group.getWorldPosition(place); if (Math.abs(place.x - you.x) < 7) list.push({ key: `fan ${f.i} ${f.k}`, kind: 'fan', fan: f, x: place.x, z: place.z, reach: 4.6 }); }
       for (const c of crowd) list.push({ key: `other ${c.name}`, kind: 'other', other: c, x: c.x, z: c.z, reach: 3 });
+      for (const o of people.others) if (o.group.visible) { const p = o.group.position; list.push({ key: `person ${o.tab}`, kind: 'person', person: o, x: p.x, z: p.z, reach: 3.4 }); }
       stones.forEach((s, k) => list.push({ key: `stone ${k}`, kind: 'stone', stone: s, x: s.x, z: s.z, reach: 2 }));
-      for (const s of course.spots) list.push({ key: s.title, kind: 'spot', spot: s, x: s.x, z: s.z, reach: s.r, low: 1.5 });
+      for (const s of course.spots) list.push({ key: s.title, kind: s.mirror ? 'mirror' : 'spot', spot: s, x: s.x, z: s.z, reach: s.r, low: 1.5 });
       return list;
     }
     /** The nearest, and rather what you look at than what is behind you. The one shown now is not dropped for nothing. */
@@ -81,7 +85,9 @@
     function look(p) {
       here = p; action = null; panel.hidden = !p; if (!p) return panel.replaceChildren();
       met.add(p.key); hintNow(); const parts = [];
-      if (p.kind === 'horse') { const h = horses[p.i]; parts.push(on.horse(p.i)); action = ['Stroke', () => { show.pat(p.i); on.act('pat'); say3(p.key, fill(pick(Math.random, Words.pats), h), p); }]; }
+      if (p.kind === 'person') { parts.push(el('h3', { textContent: p.person.name }), on.person(p.person.name)); action = ['Wave', () => people.wave()]; }
+      else if (p.kind === 'mirror') { parts.push(el('h3', { textContent: 'Mirror' }), el('p', { className: 'chat', textContent: p.spot.text })); action = ['Turn round', () => people.spin()]; }
+      else if (p.kind === 'horse') { const h = horses[p.i]; parts.push(on.horse(p.i)); action = ['Stroke', () => { show.pat(p.i); on.act('pat'); say3(p.key, fill(pick(Math.random, Words.pats), h), p); }]; }
       else if (p.kind === 'fan') {
         const { member, i, k } = p.fan, h = horses[i];
         parts.push(el('h3', { textContent: fill(`{name}'s ${member.role}`, h) }), el('p', { textContent: fill(Words.families[member.role] || Words.families.cousin, h) }));
@@ -91,6 +97,7 @@
       else parts.push(el('h3', { textContent: p.spot.title }), el('p', { textContent: p.spot.text }));
       const does = [];
       if (action) does.push(button(coarse ? action[0] : `${action[0]} (E)`, action[1]));
+      if (p.kind === 'mirror') does.push(el('a', { href: '/faces/', textContent: 'Change your face' }));
       if (does.length) parts.push(el('p', { className: 'does' }, ...does));
       panel.replaceChildren(...parts);
     }
@@ -99,6 +106,11 @@
       if (!moved && !coarse && !met.size) { hint.textContent = 'W A S D to walk, drag to look around, E to say hello'; return; }
       const of = kind => [...met].filter(k => k.startsWith(kind)).length, fans = of('fan') + of('other');
       hint.textContent = `Met: ${of('horse')} of 6 horses, ${fans} of ${24 + crowd.length} fans`;
+    }
+    /** Who else is here, in a line at the top. */
+    function companyNow() {
+      const house = on.house(), names = [...new Set(people.others.map(o => o.name))], text = !house ? '' : house.lost ? 'The others cannot be reached. Trying again.' : names.length ? `Here with you: ${names.slice(0, 4).join(', ')}${names.length > 4 ? ` and ${names.length - 4} more` : ''}` : 'Nobody else is walking around yet';
+      company.hidden = !text; if (company.textContent !== text) company.textContent = text;
     }
     /** A place at the rail of the cart, never with a post before your eyes: those stand between the boxes. way: which side of one to come out, 0 for the nearest. */
     function seat(at, way = 0) {
@@ -109,7 +121,8 @@
     /** Into the families' cart, which goes along with the race, or out of it. It can be done from anywhere. */
     function ride() {
       you.riding = !you.riding; you.up = you.rise = 0;
-      if (you.riding) { you.yaw = Math.PI; you.tilt = -0.08; const at = you.x - course.stand.group.position.x; you.slide = seat(at > 0 && at < course.stand.width ? at : course.stand.width / 2 + BOX / 2); looked = 0; } else { you.z = -11; const free = course.block(you.x, you.z, 0.4); you.x = free.x; you.z = free.z; you.yaw = Math.PI; }
+      if (you.riding) { you.yaw = Math.PI; you.tilt = -0.08; const at = you.x - course.stand.group.position.x; you.slide = seat(at > 0 && at < course.stand.width ? at : BOX * (1.5 + Math.floor(Math.random() * 4)) + (Math.random() - 0.5) * 3); // somewhere near the middle, and not all in one place
+        looked = 0; } else { you.z = -11; const free = course.block(you.x, you.z, 0.4); you.x = free.x; you.z = free.z; you.yaw = Math.PI; }
       cart.textContent = you.riding ? 'Get out of the cart' : 'Get in the cart'; look(null);
     }
     cart.addEventListener('click', () => { ride(); cart.blur(); });
@@ -156,7 +169,7 @@
       for (let k = used; k < spoken.length; k++) spoken[k].hidden = true;
     }
 
-    let check = 0, seen = null;
+    let check = 0, seen = null, drawn = 0;
     function frame(dt, view) {
       if (over) return; t += dt; resize(); walk(dt);
       // The page hands over the same view each time; who is looking goes with it.
@@ -169,11 +182,11 @@
         c.model.pose({ t: t + c.beat, look: Math.max(-0.9, Math.min(0.9, side)), bow: Math.max(0, Math.sin(t * 0.4 + c.beat)) * 0.15, mouth: here?.other === c && says.some(s => s.key === here.key) && Math.sin(t * 12) > 0, joy: racing && c.kind === 'rail' ? 0.6 : 0 });
       }
       const sway = calm.matches ? 0 : Math.sin(you.bob) * 0.035, jolt = calm.matches ? 0 : (show.shake || 0) * 0.12;
-      camera.position.set(you.x + (Math.random() - 0.5) * jolt, EYE + you.up + sway + (you.riding ? DECK : 0) + (Math.random() - 0.5) * jolt, you.z);
-      camera.rotation.set(you.tilt, you.yaw, 0, 'YXZ'); camera.updateMatrixWorld();
-      if ((check -= dt) < 0) { check = 0.15; const p = findHere(); if (p?.key !== here?.key) look(p); }
+      camera.position.set(you.x + (Math.random() - 0.5) * jolt, EYE + you.up + sway + (you.riding ? course.stand.floor : 0) + (Math.random() - 0.5) * jolt, you.z);
+      camera.rotation.set(you.tilt, you.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); people.frame(dt, you);
+      if ((check -= dt) < 0) { check = 0.15; const p = findHere(); if (p?.key !== here?.key) look(p); companyNow(); }
       canvas.style.filter = show.dim > 0.01 ? `brightness(${(1 - 0.45 * show.dim).toFixed(2)}) saturate(${(1 - 0.3 * show.dim).toFixed(2)})` : '';
-      renderer.render(scene, camera); drawSpeech(dt);
+      if (drawn++) mirror.draw(renderer, camera, people.show); renderer.render(scene, camera); drawSpeech(dt);
       // A phone that cannot keep up gets fewer dots, and then no shadows.
       slow = slow * 0.97 + (dt > SLOW ? 0.03 : 0); if (slow > 0.7 && ratio > 0.6) { ratio *= 0.8; slow = 0; W = 0; if (ratio < 1) renderer.shadowMap.enabled = false; }
     }
@@ -183,13 +196,13 @@
       say: (...a) => show.say(...a), explode: (...a) => show.explode(...a), hush: () => show.hush(), bury: g => show.bury(g), dust: (...a) => show.dust(...a),
       seat, mood: (i, change) => show.mood(i, change),
       /** The prices or the bets have changed. */
-      refresh() { if (here?.kind === 'horse') look(here); },
+      refresh() { if (here?.kind === 'horse' || here?.kind === 'person') look(here); },
       ride() { if (!you.riding) ride(); },
       close() {
-        over = true; removeEventListener('keydown', key); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart]) e.remove();
+        over = true; removeEventListener('keydown', key); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart, company, join]) e.remove(); people.close(); mirror.close();
         scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss();
       },
-      you, course, show, scene, camera, renderer, get here() { return here; }, get crowd() { return crowd; },
+      you, people, mirror, course, show, scene, camera, renderer, get here() { return here; }, get crowd() { return crowd; },
     };
   }
   root.Walk3D = { create };

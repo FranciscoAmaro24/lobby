@@ -13,6 +13,7 @@
   const YARD = { x0: -69.5, x1: 45, z0: -59.5, z1: -10.6 }, PATH = { x0: 30, x1: 728, z0: -15.7, z1: -10.6 }, HOME = { x0: 690, x1: 728, z0: -36, z1: -10.6 };
   const STABLE = { x: -28, z: -39.5, back: -44, front: -36, stall: 4 }, SHED = { x: 14, z: -49.3, w: 8, d: 5.4 }, RING = { x: 24, z: -32, r: 8 };
   const TABLES = [[-52, -27], [-44.6, -25.4], [-56.4, -20.6]], BENCHES = [90, 190, 290, 390, 490, 590], QUEUE = [38.2, 41.6];
+  const MIRROR = { x: -36, z: -22.5, turn: -0.716, wide: 1.7, high: 2.3 }; // turn: its rotation.y, for glass that faces +z; it looks at whoever comes in
   const facing = (x, z, tx, tz) => Math.atan2(z - tz, tx - x);
   const rect = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 }), round = (x, z, r) => ({ x, z, r });
 
@@ -26,7 +27,7 @@
     rect(28, 37.2, -54, -47), rect(37.2, 42.4, -53, -47.8), round(RING.x, RING.z, RING.r + 0.25), // the vet, his coffins, the ring
     rect(12, 17, -20.2, -16), rect(-61.3, -55.7, -33.4, -29.6), rect(36, 43.8, -29.2, -25.4), // bets, sandwiches, toilets
     ...TABLES.map(([x, z]) => rect(x - 1, x + 1, z - 0.95, z + 0.95)), ...QUEUE.map(x => rect(x + 0.95, x + 1.05, -23.6, -18.6)),
-    round(-2, -27, 1.35), round(-40.6, -22.6, 0.15), round(-29.6, -14, 0.15), round(4, -14.6, 0.15), // the oak with its bench, the signpost, lamps
+    round(-2, -27, 1.35), round(-40.6, -22.6, 0.15), round(MIRROR.x, MIRROR.z, 0.9), round(-29.6, -14, 0.15), round(4, -14.6, 0.15), // the oak with its bench, the signpost, lamps
     ...BENCHES.map(x => rect(x - 1, x + 1, -15.7, -15)),
     rect(703, 709.4, -17.6, -17.4), rect(714.6, 721, -17.6, -17.4), rect(703, 703.2, -33, -17.4), rect(720.8, 721, -33, -17.4), rect(703, 721, -33, -32.8), rect(708.6, 715.4, -28, -25), // the winners' ring and its steps
   ];
@@ -46,6 +47,7 @@
   /** Up to 30 jars, on three shelves; the first ones are at eye height. */
   const jars = n => Array.from({ length: Math.min(n, 30) }, (_, i) => ({ x: SHED.x + ((i % 10) - 4.5) * 0.7, y: [1.5, 0.8, 2.2][Math.floor(i / 10)], z: -51.4 }));
   const spots = [
+    { x: MIRROR.x + Math.sin(MIRROR.turn) * 1.6, z: MIRROR.z + Math.cos(MIRROR.turn) * 1.6, r: 2.6, title: 'Mirror', text: 'For straightening a hat before a race, or a face after one. The horses do not like what they see.', mirror: true },
     { x: -1, z: -37.6, r: 2.2, title: 'Tack room', text: 'Six saddles, five bridles and one very small bicycle. Nobody will say whose it is.' },
     { x: -36, z: -38.6, r: 2.6, title: 'The muck heap', text: 'Do not climb. Kevin climbed. We do not have a Kevin any more, but the roses are lovely.' },
     { x: 24, z: -22.6, r: 3, title: 'Parade ring', text: 'Horses walk in circles here, so that you can say "good legs" to a stranger. The hedge horse has never lost.' },
@@ -65,7 +67,7 @@
   /** Where family member k of box i stands, in the stand's own space (its x is 0 at the left end, z 0 in the middle). */
   const place = (i, k) => ({ x: i * BOX + 0.95 + k * 1.37, y: DECK, z: -0.35, yaw: OUT });
   const start = { x: -42, z: -15.6, yaw: -1.03 }, laneZ = i => i * LANE;
-  const plan = { YARD, PATH, HOME, walls, stalls, crowd, spots, start, graves, jars, laneZ, place };
+  const plan = { MIRROR, YARD, PATH, HOME, walls, stalls, crowd, spots, start, graves, jars, laneZ, place };
 
   const held = (v, a, b) => (v < a ? a : v > b ? b : v);
   /** Keeps a walker of radius r on the walkable part and out of the walls. It moves them to the nearest free place, a few times over, as a corner is two walls. */
@@ -528,7 +530,7 @@
 
     let clock = 0;
     return {
-      laneZ, start, stalls, crowd, graves, jars, spots, stand: { group: stand, place, width: BOX * 6 }, sky, block,
+      laneZ, start, mirror: MIRROR, stalls, crowd, graves, jars, spots, stand: { group: stand, place, width: BOX * 6, floor: DECK }, sky, block,
       setHorses(horses) { field = horses; sad.fill(false); paintBoards(); paintAwnings(); },
       mourn(i, on) { if (sad[i] === Boolean(on)) return; sad[i] = Boolean(on); paintBoards(); paintAwnings(); },
       frame(dt, { t, x } = {}) {

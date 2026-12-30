@@ -113,10 +113,12 @@ body.walking > header, body.walking .lobby-bar, .walking #course, .walking #log,
 .bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .bubbles p { position: absolute; left: 0; top: 0; margin: 0; padding: 5px 10px; width: max-content; max-width: min(280px, 80vw); background: #fff; color: #17171c; border: 2px solid #17171c; font-weight: 700; font-size: 15px; }
 .met { position: absolute; left: 8px; top: 8px; margin: 0; padding: 6px 10px; background: rgba(23, 23, 28, .8); color: #fff; font-size: 14px; pointer-events: none; }
+.company { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); margin: 0; padding: 6px 10px; background: rgba(23, 23, 28, .8); color: #fff; font-size: 14px; pointer-events: none; }
+.join { position: absolute; left: 190px; bottom: 8px; z-index: 2; padding: 11px 16px; background: #fbfbf8; color: #17171c; border-color: #17171c; font-weight: 650; }
 .cart { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 11px 16px; background: #fbfbf8; color: #17171c; border-color: #17171c; font-weight: 650; }
-@media (pointer: coarse) { .cart { left: 20px; bottom: 144px; } }
+@media (pointer: coarse) { .cart { left: 20px; bottom: 144px; } .join { left: 20px; bottom: 196px; } }
 .found { position: absolute; left: 8px; top: 48px; width: min(330px, calc(100% - 16px)); max-height: calc(100% - 250px); overflow: auto; padding: 12px 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--ink); z-index: 2; }
-.found p { margin: 6px 0 0; } .found .does { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.found p { margin: 6px 0 0; } .found .does { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; } .found .does a { padding: 8px; } .walking #table.idle { display: none; }
 .found .runner { display: block; } .found .runner canvas { display: none; } .found .prices { margin-top: 8px; }
 .walking #card, .walking #live, .walking #result, .walking #table { position: fixed; z-index: 6; right: 8px; margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--ink); max-width: min(360px, calc(100vw - 16px)); }
 .walking #card, .walking #live { bottom: 8px; } .walking #live:has(#cheer[hidden]):has(#flower[hidden]) #cheer-note { margin: 0; }
@@ -124,7 +126,7 @@ body.walking > header, body.walking .lobby-bar, .walking #course, .walking #log,
 .walking #slip { position: static; margin: 0; padding: 0; background: none; } .walking #controls { margin: 0; }
 @media (max-width: 700px) {
   .walking #card, .walking #live { left: 148px; right: 8px; bottom: 20px; padding: 8px; } .walking .chips, .walking .stake label { display: none; }
-  .found { max-height: 42%; top: 48px; font-size: 15px; } .met { font-size: 13px; }
+  .found { max-height: 42%; top: 48px; font-size: 15px; } .met { font-size: 13px; } .walking #slip-says { flex-basis: 100%; } .found .chat { display: none; } .company { left: 8px; top: 48px; transform: none; font-size: 13px; } .found:has(~ .company:not([hidden])) { top: 84px; }
   .walking #result { top: auto; bottom: 8px; max-height: 60%; }
   .walking #table { top: auto; bottom: 200px; left: 8px; font-size: 14px; } .walking #banner { top: 48px; }
 }
