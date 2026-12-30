@@ -39,14 +39,19 @@ only when they are reloaded, so an open page may show another race than the one 
 
 ## In 3D
 
-"Walk around in 3D" goes behind the races: the horses in their stables, their families in the stand, two dozen other fans, the cemetery and
+"Visit the stables" goes behind the races: the horses in their stables, their families in the stand, two dozen other fans, the cemetery and
 the jars. Stand in front of anyone to read about them; a horse can be stroked and bet on there. The race that runs is the same one, and the
 families' stand is a cart that keeps up with it: "Get in the cart" works from anywhere. W A S D or the arrows walk, dragging looks around, E does what the panel offers, Escape goes
-back; a phone has a joystick. It is drawn by code alone, with no models or pictures to fetch, and nothing of it is loaded before it is opened.
+back; a phone has a joystick. It is drawn by code alone, with no models or pictures to fetch but people's faces, and nothing of it is loaded before it is opened.
 
 - `walk3d.js`: the visitor, and what is said about whoever they stand in front of. It answers the same calls as `scene.js`, so `app.js` tells both the same.
 - `course3d.js`: the place, and where one can walk. `show3d.js`: the race, deaths and funerals. `horse3d.js`: horses, hats and props. `kit3d.js`: what they share.
-- The controls are Watashiwa's (`watashiwa/input.js`).
+- `people3d.js`: the people walking around, and the mirror by the entrance, where you can see yourself.
+- `wizard.js`: what the wizard by the path says about the next race: half of it sound, from the prices, quirks and gravestones, a quarter wrong and a quarter useless, in no order and without a warning. He never knows the result.
+- The controls are Watashiwa's (`watashiwa/input.js`), and so are the figures (`watashiwa/models.js`), with the face each person made in Faces.
+
+At the shared course everyone who walks around sees the others there, also in the cart; "Walk with others" goes there from a race alone. The site
+passes on where they are (five times a second at most, nothing while they stand still) only to those who are in 3D, and keeps none of it.
 
 A new quirk or hat needs its looks in `horse3d.js` as well as in `draw.js`.
 

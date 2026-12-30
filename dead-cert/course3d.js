@@ -13,6 +13,8 @@
   const YARD = { x0: -69.5, x1: 45, z0: -59.5, z1: -10.6 }, PATH = { x0: 30, x1: 728, z0: -15.7, z1: -10.6 }, HOME = { x0: 690, x1: 728, z0: -36, z1: -10.6 };
   const STABLE = { x: -28, z: -39.5, back: -44, front: -36, stall: 4 }, SHED = { x: 14, z: -49.3, w: 8, d: 5.4 }, RING = { x: 24, z: -32, r: 8 };
   const TABLES = [[-52, -27], [-44.6, -25.4], [-56.4, -20.6]], BENCHES = [90, 190, 290, 390, 490, 590], QUEUE = [38.2, 41.6];
+  const MIRROR = { x: -36, z: -22.5, turn: -0.716, wide: 1.7, high: 2.3 }; // turn: its rotation.y, for glass that faces +z; it looks at whoever comes in
+  const WIZARD = { x: -9.5, z: -20.5 }; // his table is in front of him, on the side people come from
   const facing = (x, z, tx, tz) => Math.atan2(z - tz, tx - x);
   const rect = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 }), round = (x, z, r) => ({ x, z, r });
 
@@ -26,7 +28,7 @@
     rect(28, 37.2, -54, -47), rect(37.2, 42.4, -53, -47.8), round(RING.x, RING.z, RING.r + 0.25), // the vet, his coffins, the ring
     rect(12, 17, -20.2, -16), rect(-61.3, -55.7, -33.4, -29.6), rect(36, 43.8, -29.2, -25.4), // bets, sandwiches, toilets
     ...TABLES.map(([x, z]) => rect(x - 1, x + 1, z - 0.95, z + 0.95)), ...QUEUE.map(x => rect(x + 0.95, x + 1.05, -23.6, -18.6)),
-    round(-2, -27, 1.35), round(-40.6, -22.6, 0.15), round(-29.6, -14, 0.15), round(4, -14.6, 0.15), // the oak with its bench, the signpost, lamps
+    round(-2, -27, 1.35), round(-40.6, -22.6, 0.15), round(MIRROR.x, MIRROR.z, 0.9), round(WIZARD.x - 1.9, WIZARD.z + 0.5, 0.5), round(-29.6, -14, 0.15), round(4, -14.6, 0.15), // the oak with its bench, the signpost, lamps
     ...BENCHES.map(x => rect(x - 1, x + 1, -15.7, -15)),
     rect(703, 709.4, -17.6, -17.4), rect(714.6, 721, -17.6, -17.4), rect(703, 703.2, -33, -17.4), rect(720.8, 721, -33, -17.4), rect(703, 721, -33, -32.8), rect(708.6, 715.4, -28, -25), // the winners' ring and its steps
   ];
@@ -37,6 +39,7 @@
     seat('queue', 40.9, -23.2, 40.9, -28), seat('queue', 40.9, -20.4, 40.9, -28),
     seat('rail', -8, -12, -8, 0), seat('rail', 8, -12, 9, 0), seat('rail', 24, -12, 23, 0), seat('rail', 60, -12, 61, 0), seat('rail', 696, -12, 698, 0),
     seat('stall', -20, -33.6, -20, -40), seat('stall', -4.2, -33.8, -6, -40), around(2.5), around(1.1), around(-0.2), seat('yard', -26, -20.5, -20, -21), seat('yard', -22.6, -20.5, -28, -20),
+    seat('wizard', WIZARD.x, WIZARD.z, WIZARD.x - 1.9, WIZARD.z + 0.5), // the last, so that the others stay who they are
   ];
   /** Up to 40 graves, the first ones nearest the arch, all looking at whoever comes in. */
   function graves(n) {
@@ -46,6 +49,7 @@
   /** Up to 30 jars, on three shelves; the first ones are at eye height. */
   const jars = n => Array.from({ length: Math.min(n, 30) }, (_, i) => ({ x: SHED.x + ((i % 10) - 4.5) * 0.7, y: [1.5, 0.8, 2.2][Math.floor(i / 10)], z: -51.4 }));
   const spots = [
+    { x: MIRROR.x + Math.sin(MIRROR.turn) * 1.6, z: MIRROR.z + Math.cos(MIRROR.turn) * 1.6, r: 2.6, title: 'Mirror', text: 'For straightening a hat before a race, or a face after one. The horses do not like what they see.', mirror: true },
     { x: -1, z: -37.6, r: 2.2, title: 'Tack room', text: 'Six saddles, five bridles and one very small bicycle. Nobody will say whose it is.' },
     { x: -36, z: -38.6, r: 2.6, title: 'The muck heap', text: 'Do not climb. Kevin climbed. We do not have a Kevin any more, but the roses are lovely.' },
     { x: 24, z: -22.6, r: 3, title: 'Parade ring', text: 'Horses walk in circles here, so that you can say "good legs" to a stranger. The hedge horse has never lost.' },
@@ -65,7 +69,7 @@
   /** Where family member k of box i stands, in the stand's own space (its x is 0 at the left end, z 0 in the middle). */
   const place = (i, k) => ({ x: i * BOX + 0.95 + k * 1.37, y: DECK, z: -0.35, yaw: OUT });
   const start = { x: -42, z: -15.6, yaw: -1.03 }, laneZ = i => i * LANE;
-  const plan = { YARD, PATH, HOME, walls, stalls, crowd, spots, start, graves, jars, laneZ, place };
+  const plan = { MIRROR, YARD, PATH, HOME, walls, stalls, crowd, spots, start, graves, jars, laneZ, place };
 
   const held = (v, a, b) => (v < a ? a : v > b ? b : v);
   /** Keeps a walker of radius r on the walkable part and out of the walls. It moves them to the nearest free place, a few times over, as a corner is two walls. */
@@ -358,6 +362,11 @@
       // The oak with a bench round it.
       { const c = joint(g, [-2, 0, -27]), t = sheet(); post(c, 0.34, 0.6, 3.4, [0, 1.7, 0], '#6d5138', null, 9); for (const [a, l] of [[0.4, 1.7], [2.4, 1.6], [4.4, 1.8]]) limb(c, [0, 2.8, 0], [Math.cos(a) * l, 4.6, Math.sin(a) * l], 0.24, 0.12, '#6d5138', 6); for (const [x, y, z, r] of [[0, 6.3, 0, 2.4], [1.9, 5.2, 0.6, 1.7], [-1.8, 5.3, 0.9, 1.8], [-0.3, 5.1, -1.9, 1.8], [0.7, 5.4, 1.9, 1.5], [0.4, 7.6, -0.3, 1.5]]) t.blob([x, y, z], [r, r * 0.8, r], one(['#4d8a3c', '#5a9a45', '#427a36']), 0.17, 2, 0.5); t.on(c);
         for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU; box(c, [0.42, 0.06, 0.98], [Math.cos(a) * 1.12, 0.46, Math.sin(a) * 1.12], '#a67c4f', [0, -a, 0]); box(c, [0.08, 0.44, 0.08], [Math.cos(a) * 1.16, 0.22, Math.sin(a) * 1.16], DARK); } sign(c, 'LEAN ON ME. I AM A TREE.', [0, 1.7, 0.62], { high: 0.24 }); }
+      { // The wizard's table, with his ball, and a rug with a moon on it.
+        const c = joint(g, [WIZARD.x - 1.9, 0, WIZARD.z + 0.5]); cylinder(c, 0.42, 0.06, [0, 0.86, 0], '#33308c', 14); post(c, 0.4, 0.46, 0.5, [0, 0.6, 0], '#3d3aa6', null, 14); cylinder(c, 0.05, 0.4, [0, 0.2, 0], '#5a4632', 6);
+        cylinder(c, 0.11, 0.07, [0, 0.92, 0], '#c9a23a', 10); ball(c, [0.17, 0.17, 0.17], [0, 1.1, 0], K.glow('#b9a7ff'), null, 12);
+        cylinder(c, 1.9, 0.02, [1.7, 0.012, -0.45], '#4a2f7d', 22); cylinder(c, 0.62, 0.02, [1.9, 0.018, -0.95], '#f4c61e', 16); cylinder(c, 0.56, 0.02, [2.12, 0.024, -0.86], '#4a2f7d', 16);
+      }
       // The trough and the pump.
       { const c = joint(g, [-17, 0, -25.95]); for (const [size, where] of [[[2.6, 0.6, 0.12], [0, 0.3, 0.5]], [[2.6, 0.6, 0.12], [0, 0.3, -0.5]], [[0.12, 0.6, 1.1], [1.25, 0.3, 0]], [[0.12, 0.6, 1.1], [-1.25, 0.3, 0]]]) box(c, size, where, '#a39a8c'); box(c, [2.4, 0.04, 0.9], [0, 0.48, 0], '#6fa9c2'); cylinder(c, 0.1, 1.5, [-0.6, 0.75, -0.62], '#2f5d50', 8); ball(c, [0.14, 0.1, 0.14], [-0.6, 1.52, -0.62], '#2f5d50', null, 8); limb(c, [-0.6, 1.2, -0.62], [-0.6, 1.1, -0.15], 0.05, 0.05, '#2f5d50', 6); limb(c, [-0.6, 1.45, -0.7], [-0.6, 0.85, -1.05], 0.025, 0.025, '#2f5d50', 5); ball(c, [0.14, 0.09, 0.1], [0.5, 0.52, 0.1], '#f4c61e', null, 8); ball(c, [0.08, 0.08, 0.07], [0.61, 0.63, 0.1], '#f4c61e', null, 7); post(c, 0.005, 0.035, 0.08, [0.71, 0.62, 0.1], '#ee7a1d', [0, 0, -Math.PI / 2], 5); bucket(c, 1.0, 0.95, '#b9bec4'); }
       for (const [x, z, a] of [[-11, -29.6, 0.3], [-9.3, -30.6, 1.2]]) { const c = joint(g, [x, 0.85, z]); c.rotation.set(Math.PI / 2, 0, a); cylinder(c, 0.85, 1.2, [0, 0, 0], '#d2ae54', 26); for (const y of [-0.61, 0.61]) for (const r of [0.66, 0.44, 0.22]) { cylinder(c, r, 0.02, [0, y + Math.sign(y) * (0.7 - r) * 0.03, 0], r === 0.44 ? '#b8933f' : '#e3c674', 22); } for (const y of [-0.35, 0, 0.35]) cylinder(c, 0.86, 0.04, [0, y, 0], '#f0e6c8', 26); }
@@ -528,7 +537,7 @@
 
     let clock = 0;
     return {
-      laneZ, start, stalls, crowd, graves, jars, spots, stand: { group: stand, place, width: BOX * 6 }, sky, block,
+      laneZ, start, mirror: MIRROR, stalls, crowd, graves, jars, spots, stand: { group: stand, place, width: BOX * 6, floor: DECK }, sky, block,
       setHorses(horses) { field = horses; sad.fill(false); paintBoards(); paintAwnings(); },
       mourn(i, on) { if (sad[i] === Boolean(on)) return; sad[i] = Boolean(on); paintBoards(); paintAwnings(); },
       frame(dt, { t, x } = {}) {

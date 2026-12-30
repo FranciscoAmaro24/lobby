@@ -1,6 +1,7 @@
 /** Dead Cert together: a Durable Object with one racecourse for everyone. It keeps the horses, the graves and everybody's
  *  carrots, also those for races alone, drinks and ads (purses.js), takes the bets, and says when a race starts and who cheered when. The race itself is not sent: the same
  *  horses, seed and cheers always give the same one, so each page runs it for itself, and this object does too, to pay out.
+ *  It also passes on where those who walk around in 3D are, to each other only; that is not kept.
  *  Only the worker can reach it, so it trusts what the worker says about who is connecting. Everything is in its storage
  *  and it waits with alarms, so Cloudflare may put it to sleep, or lose it, in the middle of a race. */
 import Race from '../../dead-cert/race.js';
@@ -10,8 +11,15 @@ import Words from '../../dead-cert/words.js';
 import { Problem } from './http.js';
 import { act, add, seat } from './purses.js';
 
-const MAX_OPEN = 60, MAX_EACH = 4, CLOSE = 30_000, SLACK = 300;
+const MAX_OPEN = 60, MAX_EACH = 4, CLOSE = 30_000, SLACK = 300, FAR = 1000;
 const whole = (n, least, most) => Number.isSafeInteger(n) && n >= least && n <= most;
+
+const near = (n, most) => (typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= most ? Math.round(n * 100) / 100 : null);
+/** Where someone says they are in the 3D place, or null if it makes no sense. In the cart, x is how far along it. */
+function placeOf(a) {
+  const at = { x: near(a?.x, FAR), z: near(a?.z, FAR), yaw: near(a?.yaw, 10), up: near(a?.up, 10) };
+  return Object.values(at).includes(null) ? null : { ...at, moving: a.moving === true, cart: a.cart === true };
+}
 
 export class Track {
   /** The time; the tests have their own. */
@@ -40,7 +48,7 @@ export class Track {
     if (pathname === '/purse') return this.purse(await request.json());
     if (pathname === '/leave') {
       const name = await request.text();
-      for (const s of this.state.getWebSockets()) if (this.me(s)?.name === name) try { s.close(1008, 'account deleted'); } catch { /* already closed */ }
+      for (const s of this.state.getWebSockets()) if (this.me(s)?.name === name) try { this.away(s); s.close(1008, 'account deleted'); } catch { /* already closed */ }
       for (const [id, p] of Object.entries(this.table.purses)) if (p.name === name) { delete this.table.purses[id]; delete this.table.race.bets[id]; delete this.table.race.ready[id]; }
       await this.keep(); this.everyone(this.players());
       return new Response('ok');
@@ -48,7 +56,7 @@ export class Track {
     const open = this.state.getWebSockets(), who = JSON.parse(decodeURIComponent(request.headers.get('X-Player')));
     if (open.length >= MAX_OPEN || open.filter(s => this.me(s)?.id === who.id).length >= MAX_EACH) return new Response('too many open games', { status: 429 });
     const { 0: client, 1: server } = new WebSocketPair();
-    this.state.acceptWebSocket(server); server.serializeAttachment({ id: who.id, name: who.name, flowers: 0 });
+    this.state.acceptWebSocket(server); server.serializeAttachment({ id: who.id, name: who.name, flowers: 0, tab: crypto.randomUUID().slice(0, 8), at: null });
     seat(this.table.purses, who);
     await this.keep();
     this.send(server, { you: who.id, ...this.card() });
@@ -74,6 +82,21 @@ export class Track {
   everyone(data, but) { for (const s of this.state.getWebSockets()) if (s !== but) this.send(s, data); }
   here(but) { return new Set(this.state.getWebSockets().filter(s => s !== but).map(s => this.me(s)?.id).filter(id => this.table.purses[id])); }
 
+  // ---------- walking around in 3D ----------
+  /** Only those in the 3D place hear of the others there: the rest do not pay for it. */
+  walkers(data, but) { for (const s of this.state.getWebSockets()) if (s !== but && this.me(s)?.at) this.send(s, data); }
+  seen({ tab, name, at }) { return { tab, name, ...at }; }
+  walk(socket, me, said) {
+    if (said === null) return this.away(socket);
+    const at = placeOf(said); if (!at) return;
+    if (!me.at) this.send(socket, { walkers: this.state.getWebSockets().filter(s => s !== socket).map(s => this.me(s)).filter(m => m?.at).map(this.seen) });
+    const now = { ...me, at }; socket.serializeAttachment(now); this.walkers({ moved: this.seen(now) }, socket);
+  }
+  away(socket) {
+    const me = this.me(socket); if (!me?.at) return;
+    socket.serializeAttachment({ ...me, at: null }); this.walkers({ left: me.tab }, socket);
+  }
+
   // ---------- what the pages are told ----------
   /** Everyone at the course, and whoever has left but bet on this race; the richest first. */
   players(but) {
@@ -92,6 +115,8 @@ export class Track {
     let said; try { said = typeof text === 'string' && text.length < 2000 && JSON.parse(text); } catch { return; }
     const me = this.me(socket), purse = this.table.purses[me?.id], { race } = this.table;
     if (!said || typeof said !== 'object' || !purse) return;
+    if (said.at !== undefined) return this.walk(socket, me, said.at);
+    if (said.wave === true) { if (me.at) this.walkers({ wave: me.tab }, socket); return; }
     if (race.started !== null) {
       if (said.cheer === true) return this.cheer(me);
       if (said.flower === true && me.flowers < 40) { socket.serializeAttachment({ ...me, flowers: me.flowers + 1 }); this.everyone({ flower: true }, socket); }
@@ -174,6 +199,7 @@ export class Track {
   }
 
   async webSocketClose(socket) {
+    this.away(socket);
     try { socket.close(); } catch { /* already closed */ }
     if (this.table.race.started === null && await this.settleReady(socket)) return;
     await this.keep(); this.everyone(this.players(socket), socket);

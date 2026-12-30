@@ -72,3 +72,16 @@ test('carrots behind the stables, only for those with none; and a removed person
   assert.equal(a.row('amy').carrots, 0); await a.say({ beg: true }); assert.equal(a.row('amy').carrots, 200); await a.say({ beg: true }); assert.equal(a.row('amy').carrots, 200);
   await env.TRACK.getByName().fetch(new Request('https://track/leave', { method: 'POST', body: 'amy' })); assert.ok(!b.all('players').at(-1).some(p => p.name === 'amy'));
 });
+test('those who walk around in 3D see each other, and nobody else is told', async () => {
+  const env = environment(), a = await sit(env, 'amy'), b = await sit(env, 'bob'), c = await sit(env, 'cat'), at = { x: -40.123, z: -15, yaw: 1, up: 0, moving: true, cart: false };
+  await a.say({ at }); assert.deepEqual(a.all('walkers'), [[]]); assert.equal(b.all('moved').length, 0);
+  await b.say({ at: { ...at, x: 5, cart: true, name: 'amy', tab: 'x' } }); assert.equal(b.all('walkers')[0].length, 1); assert.equal(b.all('walkers')[0][0].name, 'amy'); assert.equal(b.all('walkers')[0][0].x, -40.12);
+  const seen = a.all('moved'); assert.equal(seen.length, 1); assert.equal(seen[0].name, 'bob'); assert.equal(seen[0].cart, true); assert.notEqual(seen[0].tab, 'x');
+  for (const bad of [{ ...at, x: 1e9 }, { ...at, z: 'a' }, { x: 1 }, 5, [], true]) await b.say({ at: bad }); assert.equal(a.all('moved').length, 1, 'nonsense is not passed on');
+  await b.say({ wave: true }); await c.say({ wave: true }); assert.deepEqual(a.all('wave'), [seen[0].tab]);
+  // A race makes no difference, and their place is still known after it starts.
+  for (const p of [a, b, c]) await p.say({ ready: true }); assert.equal(a.all('off').length, 1); await b.say({ at }); assert.equal(a.all('moved').length, 2);
+  await b.say({ at: null }); assert.deepEqual(a.all('left'), [seen[0].tab]); await a.say({ at }); assert.equal(b.all('moved').length, 0, 'out of the 3D place, nothing more is heard');
+  await b.say({ at }); await b.leave(); assert.equal(a.all('left').length, 2);
+  assert.ok(!c.heard.some(h => h.moved || h.walkers || h.left || h.wave));
+});

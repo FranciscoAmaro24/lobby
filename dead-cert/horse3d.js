@@ -157,6 +157,13 @@
     },
     bonnet(g, n) { K.ball(g, [0.2, 0.16, 0.19], [-0.05, 0.0, 0], '#cfd8ee', null, n); surf(g, n > 9 ? 2 : 1, n, (u, v) => { const a = (v - 0.5) * 3.9, r = lerp(0.155, 0.24, u); return [0.0 + u * 0.13, -0.01 + cos(a) * r, sin(a) * r]; }, (u, v) => ((v * n) % 2 < 1 ? '#ffffff' : '#e6ecfb'), { both: true, crisp: true }); if (n > 9) for (const s of SIDES) lock(g, [0.04, -0.08, s * 0.19], [0.03, -0.26, s * 0.19], [0.05, -0.4, s * 0.02], 0.025, '#e0567f', 4); },
     party(g, n) { surf(g, 4, n, (u, v) => [cos(v * TAU) * lerp(0.002, 0.14, u) + 0.02 * (1 - u), 0.38 * (1 - u), sin(v * TAU) * lerp(0.002, 0.14, u)], (u, v) => ((u * 4 + v * 4) % 2 < 1 ? '#e8a020' : '#fff6df'), { round: true, crisp: true }); K.ball(g, [0.045, 0.045, 0.045], [0.02, 0.38, 0], '#d3222a', null, n > 9 ? 8 : 5); },
+    /** A tall hat that has been sat on, and the beard that goes with it. */
+    wizard(g, n) {
+      const blue = '#33308c', gold = '#f4c61e'; K.post(g, 0.27, 0.27, 0.02, [0, 0.015, 0], blue, null, n); K.post(g, 0.148, 0.152, 0.045, [0, 0.045, 0], gold, null, n);
+      K.limb(g, [0, 0.05, 0], [-0.03, 0.36, 0], 0.145, 0.075, blue, n); K.limb(g, [-0.03, 0.35, 0], [-0.13, 0.58, 0.02], 0.076, 0.012, blue, n);
+      for (const [x, y, z] of [[0.09, 0.18, 0.09], [0.1, 0.17, -0.08], [0.02, 0.27, 0.105], [0.05, 0.31, -0.08], [-0.09, 0.2, 0.09], [-0.08, 0.2, -0.1]]) K.box(g, [0.035, 0.035, 0.035], [x, y, z], gold, [0.8, 0.6, 0.8]);
+      for (const [x, y, z, r] of [[0.26, -0.42, 0, 0.13], [0.25, -0.55, 0.05, 0.11], [0.25, -0.57, -0.05, 0.11], [0.23, -0.7, 0, 0.09], [0.21, -0.85, 0.01, 0.055]]) K.ball(g, [r * 0.8, r * 1.5, r], [x, y, z], '#f3f1ea', null, 8);
+    },
     propeller(g, n) { surf(g, n > 9 ? 4 : 3, 12, (u, v) => { const a = u * PI / 2; return [cos(v * TAU) * sin(a) * 0.16, cos(a) * 0.15, sin(v * TAU) * sin(a) * 0.155]; }, (u, v) => ['#d3222a', '#f4c61e', '#1f4fb4'][Math.floor(v * 6) % 3], { round: true, crisp: true }); K.ball(g, [0.1, 0.014, 0.1], [0.15, 0.01, 0], '#d3222a', [0, 0, -0.1], n > 9 ? 10 : 6); K.post(g, 0.01, 0.01, 0.08, [0, 0.18, 0], '#333333', null, 4); const b = bone(g, [0, 0.21, 0]); for (const s of SIDES) K.ball(b, [0.11, 0.01, 0.035], [s * 0.1, 0, 0], '#1f4fb4', [s * 0.5, 0, 0], n > 9 ? 7 : 5); return b; },
     priest(g, n) { K.post(g, 0.24, 0.24, 0.02, [0, 0.015, 0], '#1d1d22', null, n); K.post(g, 0.125, 0.135, 0.25, [0, 0.14, 0], '#1d1d22', null, n); K.post(g, 0.138, 0.14, 0.03, [0, 0.045, 0], '#5a3a7a', null, n); },
   };

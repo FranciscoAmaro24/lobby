@@ -1199,6 +1199,9 @@ try {
       const yaw = await p.run(`${w}.you.yaw`); for (const k of ['q', 'e']) { const code = `Key${k.toUpperCase()}`; await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k }); await wait(250); await p.on('Input.dispatchKeyEvent', { type: 'keyUp', code, key: k }); assert.equal(await p.run(`${w}.you.yaw`), yaw, k); }
       const unmet = await p.run(`(async () => { const w = ${w}, missed = []; for (const c of w.crowd) { let ok = false; for (let k = 0; k < 8 && !ok; k++) { const a = c.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.7; Object.assign(w.you, { x: c.x + Math.cos(a) * 2.4, z: c.z - Math.sin(a) * 2.4, yaw: a + Math.PI / 2 }); const end = performance.now() + 2500, was = w.renderer.info.render.frame; while (performance.now() < end && (w.renderer.info.render.frame < was + 5 || performance.now() < end - 2150)) { await new Promise(r => setTimeout(r, 30)); if (w.here?.other === c) { ok = true; break; } } } if (!ok) missed.push(c.name + ' at the ' + c.kind); } return missed; })()`);
       assert.deepEqual(unmet, [], 'every fan can be met'); await picture('fan');
+      // The wizard: advice on this race, a piece at a time.
+      await p.run(`(c => Object.assign(${w}.you, { x: c.x - 3.1, z: c.z + 1.7, yaw: Math.atan2(-3.1, 1.7), tilt: 0 }))(${w}.crowd.find(c => c.kind === 'wizard'))`); await p.until(`${w}.here?.other?.kind === 'wizard'`, 'the wizard');
+      const tip = `document.querySelector('.found .tip').textContent`, first = await p.run(tip); const tips = [first]; for (let k = 0; k < 7; k++) { await p.run(`document.querySelector('.found .does button').click()`); tips.push(await p.run(tip)); } assert.equal(new Set(tips).size, 8); assert.ok(await p.run(`${JSON.stringify(tips)}.some(t => ${D}.now.horses.some(h => t.includes(h.name)))`), tips.join(' ')); await wait(500); await picture('wizard');
       await p.run(`(s => Object.assign(${w}.you, { x: s.x + 9, z: -11, yaw: Math.PI }))(${w}.course.stand.group.position)`); await p.until(`${w}.here?.kind === 'fan'`, 'a family'); await picture('family');
       await p.run(`Object.assign(${w}.you, { x: -40, z: -20 }); document.querySelector('.cart').click()`); // from anywhere
       await p.run(`document.getElementById('start').click()`); assert.equal(await p.run(`${D}.save.carrots`), before - 50);
@@ -1211,6 +1214,37 @@ try {
       await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape' }); await p.until(`!${w} && !document.getElementById('yard') && document.getElementById('course').checkVisibility()`, 'out again');
     }));
     step('Dead Cert in 3D: horses, fans, bets and a race from the stand, on a computer and a phone, and nothing fetched before');
+  }
+  if (part === 'all' || part === 'yard') {
+    // The same place with two people in it, on a computer and a phone: each sees the other, with their face, walking, in the cart and gone again; and yourself in the mirror.
+    const a = await device(), b = await device(), D = 'window.DeadCert', w = `${D}.walk`, wait = ms => new Promise(r => setTimeout(r, ms));
+    const picture = async (d, what) => { if (shots) writeFileSync(join(shots, `yard-${what}.png`), Buffer.from((await d.on('Page.captureScreenshot')).data, 'base64')); }, put = (d, x, z, yaw) => d.run(`Object.assign(${w}.you, { x: ${x}, z: ${z}, yaw: ${yaw}, tilt: 0 })`);
+    await a.on('Emulation.setDeviceMetricsOverride', { width: 1000, height: 640, deviceScaleFactor: 1, mobile: false }); await b.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true }); await b.on('Emulation.setTouchEmulationEnabled', { enabled: true });
+    await Promise.all([[a, 'eva'], [b, 'fred']].map(async ([d, name]) => {
+      await d.on('Emulation.setFocusEmulationEnabled', { enabled: true }); await d.go(`/dev/sign-in?user=${name}`); await d.go('/dead-cert/', `document.querySelector('#runners button:not(:disabled)')`);
+      await d.run(`document.getElementById('walk').click()`); await d.until(`Boolean(${w}?.people.me)`, 'yourself'); assert.equal(await d.run(`${w}.people.others.length`), 0);
+      await d.run(`window.__old = true; document.querySelector('.join').click()`); await d.until(`!window.__old && Boolean(${w}?.people.me)`, 'in again at the shared course'); assert.ok(await d.run(`document.querySelector('.join').hidden`));
+    }));
+    await a.until(`${w}.people.others[0]?.name === 'fred'`, 'the other on the computer'); await b.until(`${w}.people.others[0]?.name === 'eva'`, 'the other on the phone');
+    await a.until(`/^Here with you: fred$/.test(document.querySelector('.company').textContent)`);
+    // Face to face, and a wave.
+    await put(b, -46, -14, -Math.PI / 2); await put(a, -43, -14, Math.PI / 2); await a.until(`${w}.here?.kind === 'person' && document.querySelector('.found h3').textContent === 'fred' && /carrots/.test(document.querySelector('.found p').textContent)`, 'who it is'); await b.until(`${w}.here?.person?.name === 'eva'`); await wait(700);
+    await a.run(`[...document.querySelectorAll('.found button')].find(b => /^Wave/.test(b.textContent)).click()`); await b.until(`${D}.house.walkers.values().next().value.waved`, 'the wave'); await wait(300); await picture(a, 'met'); await picture(b, 'met-phone');
+    // Standing still costs nothing.
+    await wait(800); const sent = await b.run(`(() => { window.__heard = 0; const h = ${D}.house, was = h.send; h.send = m => { if (m.at) window.__heard++; was(m); }; return 0; })()`); await wait(1500); assert.equal(await b.run('window.__heard'), sent, 'nothing is sent while standing still');
+    // The mirror: you are in it, and out of the picture itself; far away it is not drawn.
+    for (const [d, name] of [[a, 'mirror'], [b, 'mirror-phone']]) {
+      await d.run(`(m => Object.assign(${w}.you, { x: m.x + Math.sin(m.turn) * 2.3, z: m.z + Math.cos(m.turn) * 2.3, yaw: m.turn, tilt: -0.1 }))(${w}.course.mirror)`); await d.until(`${w}.here?.kind === 'mirror'`, 'the mirror'); await wait(700);
+      assert.equal(await d.run(`${w}.mirror.glass.material.uniforms.on.value`), 1); assert.equal(await d.run(`${w}.people.me.group.visible`), false); await picture(d, name);
+    }
+    await a.run(`[...document.querySelectorAll('.found button')].find(b => /^Turn/.test(b.textContent)).click()`); await wait(2000); await picture(a, 'mirror-back');
+    await put(a, 0, -20, 0); await a.until(`${w}.mirror.glass.material.uniforms.on.value === 0`, 'no mirror from afar');
+    // Both in the cart, wherever it is on each screen.
+    for (const d of [a, b]) await d.run(`document.querySelector('.cart').click()`); await a.run(`${w}.you.slide = 21; ${w}.you.yaw = Math.PI / 2 + 0.3`); await b.run(`${w}.you.slide = 17`);
+    await a.until(`(o => o.cart && Math.abs(o.group.position.x - ${w}.course.stand.group.position.x - 17) < 0.1 && o.group.position.y > 1)(${w}.people.others[0])`, 'the other in the cart'); await wait(500); await picture(a, 'cart-both');
+    const drawn = await b.run(`${w}.renderer.info.render.calls`); assert.ok(drawn < 150, `${drawn} things drawn`);
+    await b.run(`document.getElementById('walk').click()`); await a.until(`${w}.people.others.length === 0`, 'gone again'); await a.until(`/^Nobody else/.test(document.querySelector('.company').textContent)`);
+    step('Dead Cert in 3D together: others with their own faces, a wave, the cart, and yourself in the mirror');
   }
   if (part === 'all' || part === 'phone') {
     const q = await device(), wait = ms => new Promise(r => setTimeout(r, ms));
