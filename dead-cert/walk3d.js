@@ -32,7 +32,7 @@
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, 0.1, 1200);
     const course = root.Course3D.create(scene, { sky: 0, shadows }), show = root.Show3D.create(scene, course, { calm: calm.matches });
     const you = { x: course.start.x, z: course.start.z, yaw: course.start.yaw, tilt: 0, up: 0, rise: 0, riding: false, bob: 0 };
-    const input = root.Input.attach(box, { typing: () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) });
+    const input = root.Input.attach(box, { turnKeys: false, typing: () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) });
     let t = 0, seed = 0, horses = [], crowd = [], stones = [], extras = [], here = null, met = new Set(), says = [], over = false, racing = false, moved = false, looked = 0;
 
     // ---------- who and what is here ----------
