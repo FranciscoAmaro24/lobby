@@ -3,7 +3,7 @@
 Run it after changing or adding a line. It needs Node, macOS (afconvert) and Piper, and fetches the voices it uses, once:
 
     python3 -m venv ~/.cache/lobby-voices/venv && ~/.cache/lobby-voices/venv/bin/pip install piper-tts
-    ~/.cache/lobby-voices/venv/bin/python ads/voices.py
+    ~/.cache/lobby-voices/venv/bin/python ads/voices.py              # or only some: ads/voices.py goldbarren judo
 
 The voices are free to use: Bryce and John are in the public domain, Joe and Thorsten (German) are CC0.
 In `speak`, [[...]] is how something sounds, in phonetic letters. End it with a full stop: they read other marks out loud.
@@ -25,7 +25,7 @@ RATE = 22050
 NARRATOR, FRIEND, CROWD = 'en_US-bryce-medium', 'en_US-john-medium', ('en_US-joe-medium', 'en_US-john-medium', 'en_US-joe-medium')
 GERMAN, MOODS = 'de_DE-thorsten_emotional-medium', {'amused': 0, 'angry': 1, 'neutral': 4, 'surprised': 6}
 # How slowly each mood is spoken, and how much deeper it is made.
-GERMAN_STYLE = {'neutral': (1.05, 0.86), 'surprised': (1.1, 0.86), 'angry': (1.25, 0.74), 'amused': (1.05, 0.86)}
+GERMAN_STYLE = {'neutral': (1.1, 0.96), 'surprised': (1.15, 0.96), 'angry': (1.3, 0.84), 'amused': (1.1, 0.96)}
 loaded = {}
 
 
@@ -72,9 +72,12 @@ def lines():
 
 def main():
     OUT.mkdir(exist_ok=True)
-    listed, late = {}, []
+    file, only = OUT / 'voices.json', sys.argv[1:]
+    listed, late = json.loads(file.read_text()) if only else {}, []
     with tempfile.TemporaryDirectory() as tmp:
         for ad, spoken in lines().items():
+            if only and ad not in only:
+                continue
             listed[ad] = []
             for i, line in enumerate(spoken):
                 sound, room = record(line), line['to'] - line['at']
@@ -92,7 +95,7 @@ def main():
                     w.writeframes((sound * 32767).astype('<i2').tobytes())
                 subprocess.run(['afconvert', '-f', 'm4af', '-d', 'aac', '-b', '48000', wav, OUT / f'{ad}-{i}.m4a'], check=True)
                 listed[ad].append({'say': line['say'], 'seconds': seconds})
-    (OUT / 'voices.json').write_text(json.dumps(listed, ensure_ascii=False, indent=1) + '\n')
+    file.write_text(json.dumps(listed, ensure_ascii=False, indent=1) + '\n')
     if late:
         sys.exit('Too long for their place:\n' + '\n'.join(late))
 
