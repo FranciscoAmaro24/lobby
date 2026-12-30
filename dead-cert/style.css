@@ -147,8 +147,8 @@ body.walking > header, body.walking .lobby-bar, .walking #course, .walking #log,
 /* Betting while walking around: the prices of all six, in short, over the slip. */
 #board { display: none; } .walking #board { display: block; font-weight: 650; border-color: var(--ink); }
 .betting #runners { max-height: calc(100vh - 290px); max-height: calc(100dvh - 290px); overflow: auto; overscroll-behavior: contain; margin-bottom: 10px; border: 0; }
-.betting #runners li { display: grid; grid-template-columns: minmax(0, 1fr) 222px; gap: 8px; padding: 3px 0; } .betting #runners canvas, .betting #runners p, .betting #runners .stats { display: none; }
-.betting #runners h3 { font-size: 15px; line-height: 1.2; } .betting #runners .prices { grid-column: auto; gap: 4px; } .betting #runners .prices button { min-height: 40px; padding: 2px 0; } .betting #runners .prices span { font-size: 12px; letter-spacing: -.01em; } .betting #runners .prices b { font-size: 15px; }
+.betting #runners li { display: grid; grid-template-columns: 42px minmax(0, 1fr) 194px; gap: 6px; padding: 3px 0; } .betting #runners canvas { width: 42px; height: 37px; } .betting #runners p, .betting #runners .stats { display: none; }
+.betting #runners h3 { font-size: 14px; line-height: 1.2; } .betting #runners .prices { grid-column: auto; gap: 4px; } .betting #runners .prices button { min-height: 40px; padding: 2px 0; } .betting #runners .prices span { font-size: 11.5px; letter-spacing: -.02em; } .betting #runners .prices b { font-size: 15px; }
 @media (max-width: 700px) { .walking.betting #card { left: 8px; } .walking.betting .chips { display: flex; } .betting #runners { max-height: 53vh; } }
 @media (pointer: coarse) and (max-width: 700px) { .cart, .join { left: 8px; width: 134px; padding: 11px 4px; font-size: 14px; } .cart { bottom: 144px; } .join { bottom: 194px; } }
 .betting #slip { gap: 8px 10px; } .betting #slip-says { order: 1; flex-basis: 100%; } .betting #board, .betting #beg, .betting #start { order: 2; }
