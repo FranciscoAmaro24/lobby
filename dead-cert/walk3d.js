@@ -71,12 +71,12 @@
     let pressed = null;
     const pointAt = e => { const r = canvas.getBoundingClientRect(); toys.point({ x: (e.clientX - r.left) / r.width * 2 - 1, y: 1 - (e.clientY - r.top) / r.height * 2 }); aim.style.visibility = 'hidden'; }, noPoint = () => { toys.point(null); aim.style.visibility = ''; };
     const pointerDown = e => {
-      if (!toys.held) return; if (e.button === 2) return void toys.freeze(); if (e.button || !e.isPrimary) return;
-      pressed = { x: e.clientX, y: e.clientY, still: true }; if (e.pointerType === 'mouse') { pointAt(e); if (toys.lasts) toys.press(true); }
+      if (!toys.held) return; if (e.button === 2) return void toys.freeze(); if (e.button || pressed) return;
+      pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, still: true }; if (e.pointerType === 'mouse') { pointAt(e); if (toys.lasts) toys.press(true); }
     };
-    const pointerMove = e => { if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > CLICK) pressed.still = false; if (e.pointerType === 'mouse') { if (e.target === canvas) pointAt(e); else if (!pressed) noPoint(); } };
+    const pointerMove = e => { if (pressed?.id === e.pointerId && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > CLICK) pressed.still = false; if (e.pointerType === 'mouse') { if (e.target === canvas) pointAt(e); else if (!pressed) noPoint(); } };
     const pointerUp = e => {
-      if (!pressed) return; const { still } = pressed; pressed = null; if (e.pointerType === 'mouse') toys.press(false);
+      if (pressed?.id !== e.pointerId) return; const { still } = pressed; pressed = null; if (e.pointerType === 'mouse') toys.press(false);
       if (still && e.type === 'pointerup' && !(toys.lasts && e.pointerType === 'mouse')) { pointAt(e); toys.use(); if (e.pointerType !== 'mouse') noPoint(); }
     };
     const menu = e => { if (toys.held) e.preventDefault(); }, listeners = [[canvas, 'pointerdown', pointerDown], [root, 'pointermove', pointerMove], [root, 'pointerup', pointerUp], [root, 'pointercancel', pointerUp], [canvas, 'contextmenu', menu]];
