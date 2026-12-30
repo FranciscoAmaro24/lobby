@@ -7,7 +7,7 @@
   function connect(on) {
     let socket = null, wait = 1000, closed = false, begun = 0;
     const house = {
-      you: null, card: null, players: [], closes: null, cheers: [], lost: false, walkers: new Map(), session: 0,
+      you: null, card: null, players: [], closes: null, cheers: [], lost: false, walkers: new Map(), session: 0, tab: null,
       get me() { return house.players.find(p => p.id === house.you); },
       /** How long the race has been going, in seconds. */
       elapsed: () => (performance.now() - begun) / 1000,
@@ -30,6 +30,8 @@
         if (m.flower) on('flower');
         if (m.walkers) house.walkers = new Map(m.walkers.map(w => [w.tab, w]));
         if (m.moved) house.walkers.set(m.moved.tab, { ...house.walkers.get(m.moved.tab), ...m.moved });
+        if (m.tab) house.tab = m.tab;
+        if (m.did) on('did', m.did);
         if (m.left) house.walkers.delete(m.left);
         if (m.wave && house.walkers.has(m.wave)) house.walkers.get(m.wave).waved = performance.now();
         if (m.players) on('players');

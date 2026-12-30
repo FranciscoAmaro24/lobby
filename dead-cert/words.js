@@ -74,6 +74,8 @@
     bios: ['Came for the hats. Stayed because the gate was locked.', 'Has a system. The system is shouting.', 'Used to race. Now has knees and opinions.', 'Is only here until the rain stops. It is not raining.', 'Has not looked at the track once.',
       'Says {he} knew the winner before {he} was famous, and before {he} was confetti.', 'Bet on a gravestone, for the safety.', 'Is saving this place for someone. It has been three years.', 'Thinks this is an airport.', 'Collects horseshoes. Do not ask from where.'],
     pats: ['{name} leans on you. {He} is very heavy.', '{name} ate your sleeve.', '{name} says nothing, but warmly.', '{name} would like you to know {he} is ready.', '{name} smells of hay and nerves.', '{name} closes {his} eyes. Please don\'t stop.'],
+    /** From a fan or a horse that was hit with something. */
+    ouch: ['OW', 'RUDE', 'MY HAT', 'WHAT WAS THAT FOR', 'I SAW THAT', 'NOT THE FACE', 'I WILL REMEMBER THIS', 'I HAVE A LAWYER', 'AGAIN'],
     /** The other fans, by where they stand. */
     fans: {
       wizard: ['The crystal is warm. Someone sat on it.', 'I knew you would come. I say that to everyone.', 'Do not touch the ball. It is a paperweight, but a good one.'],

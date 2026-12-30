@@ -85,3 +85,10 @@ test('those who walk around in 3D see each other, and nobody else is told', asyn
   await b.say({ at }); await b.leave(); assert.equal(a.all('left').length, 2);
   assert.ok(!c.heard.some(h => h.moved || h.walkers || h.left || h.wave));
 });
+test('what someone wears is seen, and what they do with a tool is passed on, to those who are there', async () => {
+  const env = environment(), a = await sit(env, 'amy'), b = await sit(env, 'bob'), c = await sit(env, 'cat'), at = { x: 0, z: -20, yaw: 0, up: 0 }, toy = { id: 'x-1', kind: 'duck', p: [0, 1, -20], v: [0, 0, 0], a: [0, 0, 0], w: [0, 0, 0] };
+  await a.say({ do: { toy } }); await a.say({ at, worn: { hat: 'bucket', face: 'bucket', tool: 'nope' } }); await b.say({ at }); assert.deepEqual(b.all('walkers')[0][0].worn, { hat: 'bucket' }); await a.say({ at: { ...at, x: 1 } }); assert.deepEqual(b.all('moved')[0].worn, { hat: 'bucket' }, 'still on');
+  await a.say({ do: { toy } }); await a.say({ do: { toy: { ...toy, kind: 'bomb' } } }); const did = b.all('did'); assert.equal(did.length, 1); assert.equal(did[0].toy.kind, 'duck'); assert.equal(did[0].by, a.all('tab')[0]);
+  await b.say({ do: { hit: { to: a.all('tab')[0], v: [1, 2, 3] } } }); assert.deepEqual(a.all('did')[0].hit.v, [1, 2, 3]); assert.equal(c.all('did').length, 0);
+  for (let k = 0; k < 90; k++) await a.say({ do: { toy } }); assert.ok(b.all('did').length <= 41, 'not without end'); now += 2000; const heard = b.all('did').length; await a.say({ do: { toy } }); assert.equal(b.all('did').length, heard + 1);
+});

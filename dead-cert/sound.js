@@ -51,6 +51,11 @@
     thud() { tone(80, 0, 0.3, { type: 'sine', volume: 0.5, to: 35 }); burst(0, 0.12, { from: 700, volume: 0.3 }); },
     boom() { burst(0, 1.8, { from: 3500, to: 40, volume: 1 }); tone(120, 0, 1.2, { type: 'sine', volume: 0.6, to: 28 }); for (let i = 0; i < 14; i++) tone(600 + Math.random() * 1500, 0.25 + i * 0.07, 0.12, { volume: 0.06 }); },
     horn() { tone(330, 0, 0.55, { type: 'sawtooth', volume: 0.09 }); tone(415, 0, 0.55, { type: 'sawtooth', volume: 0.08 }); },
+    gong() { for (const [f, v] of [[523, 0.14], [1319, 0.08], [2217, 0.05]]) tone(f, 0, 0.9, { type: 'triangle', volume: v, to: f * 0.985 }); burst(0, 0.06, { from: 5000, volume: 0.3 }); },
+    knock() { tone(170, 0, 0.09, { type: 'square', volume: 0.09, to: 70 }); burst(0, 0.07, { from: 1400, volume: 0.22 }); },
+    boing() { for (let i = 0; i < 5; i++) tone(260 + (i % 2) * 190 - i * 18, i * 0.055, 0.07, { type: 'triangle', volume: 0.14, to: 420 - (i % 2) * 170 }); },
+    pop() { burst(0, 0.08, { from: 6000, to: 700, volume: 0.5 }); tone(420, 0, 0.09, { type: 'sine', volume: 0.2, to: 1100 }); },
+    wind() { burst(0, 0.22, { from: 1500, to: 900, volume: 0.13 }); },
     flower() { tone(880, 0, 0.12, { type: 'sine', volume: 0.08, to: 1175 }); },
     coins() { for (let i = 0; i < 8; i++) tone(1050 + i * 90, i * 0.06, 0.1, { type: 'square', volume: 0.04 }); },
     /** Chopin's, for organ and horse. */

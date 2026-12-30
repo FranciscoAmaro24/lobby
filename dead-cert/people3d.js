@@ -3,7 +3,7 @@
    Where the others are comes from the site (together.js), and where you are goes back to it, only while it changes. */
 (root => {
   'use strict';
-  const T = root.THREE, K = root.Kit3D, EVERY = 0.2, WAVE = 1.6, SPIN = 4, CLOSE = 0.7, FAR = 140, OFF = 14; // OFF: further than this from where they should be, they are put there at once
+  const T = root.THREE, K = root.Kit3D, EVERY = 0.2, WAVE = 1.6, SPIN = 4, SWING = 0.3, LABEL = 2.25, CLOSE = 0.7, FAR = 140, OFF = 14; // OFF: further than this from where they should be, they are put there at once
   const two = n => Math.round(n * 100) / 100, short = a => Math.atan2(Math.sin(a), Math.cos(a));
 
   /** A figure with a face. It looks towards +z, and its feet are at 0. */
@@ -14,24 +14,32 @@
     const front = new T.Mesh(new T.PlaneGeometry(0.62, 0.62), m.front); front.position.z = 0.3115; front.visible = false; front.userData.own = true;
     for (const p of parts) { p.userData.keep = true; K.fuse(p); } K.fuse(m.inner); m.head.add(front);
     root.FaceTexture.make(face, name).then(map => { m.front.map = map; m.front.needsUpdate = true; front.visible = true; }).catch(() => {}); // else a head without freckles
-    let stride = 0, waving = 0;
+    let stride = 0, waving = 0, swinging = 0, fallen = 0, lay = false, on = '{}';
     return {
       group: m.group,
       wave() { waving = WAVE; },
+      /** What they do with what is in their hand. */
+      swing() { swinging = SWING; },
+      /** worn: { slot: id } (prizes.js), looked at only when it is something else than before. */
+      wear(worn = {}) { const now = JSON.stringify(worn); if (now !== on) { on = now; root.Gear3D.wear(m, worn); } },
       /** tilt: how far they look up. */
-      pose(dt, { moving = false, tilt = 0 } = {}) {
+      pose(dt, { moving = false, tilt = 0, down = false } = {}) {
         if (moving) stride += dt; m.animate(stride, moving); m.head.rotation.x = -tilt * 0.7;
         waving = Math.max(0, waving - dt); const [, arm] = m.arms; arm.rotation.z = waving ? 2.6 + Math.sin(waving * 14) * 0.35 : 0; if (waving) arm.rotation.x = 0;
+        // Whatever is in the hand is held out in front, and swung from above.
+        swinging = Math.max(0, swinging - dt); if (m.holds) { m.arms[0].rotation.x = -1.45 - tilt - Math.sin(swinging / SWING * Math.PI) * 1.1; m.arms[0].rotation.z = 0; }
+        // Knocked over: flat on the back, arms out.
+        fallen += ((down ? 1 : 0) - fallen) * Math.min(1, dt * 9); if (fallen < 0.01) fallen = 0; m.inner.rotation.x = -fallen * 1.5; if (fallen) { m.inner.position.y = fallen * 0.25; for (const [k, a] of m.arms.entries()) a.rotation.z = (k ? 1 : -1) * fallen * 1.3; } else if (lay) m.inner.position.y = 0; lay = fallen > 0;
       },
     };
   }
   function nameOver(group, name) {
     const board = K.sign(group, name, [0, 0, 0], { high: 0.24, most: 2.4, back: '#17171c', ink: '#ffffff', weight: 700 }), { map } = board.material, { width, height } = board.geometry.parameters;
     board.removeFromParent(); board.geometry.dispose(); board.material.dispose();
-    const s = new T.Sprite(new T.SpriteMaterial({ map })); s.scale.set(width, height, 1); s.position.y = 2.25; s.userData.own = true; group.add(s);
+    const s = new T.Sprite(new T.SpriteMaterial({ map })); s.scale.set(width, height, 1); s.position.y = LABEL; s.userData.own = true; group.add(s); return s;
   }
 
-  /** on: { house() -> the shared course (together.js), or null when alone; me() -> your name }. */
+  /** on: { house() -> the shared course (together.js), or null when alone; me() -> your name; worn() -> what you have on }. */
   function create(scene, course, on) {
     const others = new Map(), asked = new Set(); let faces = new Map(), known = false, me = null, spin = 0, wait = 0, last = '', session = -1, moving = false, over = false;
     async function load() {
@@ -50,7 +58,7 @@
         // Someone who joined the lobby after the faces were fetched: once more, for each name.
         if (!faces.has(to.name) && !asked.has(to.name)) { asked.add(to.name); known = false; load(); return; }
         let o = others.get(tab);
-        if (!o) { o = { tab, name: to.name, ...figure(to.name, faces.get(to.name)), x: to.x, z: to.z, yaw: to.yaw, up: to.up, cart: to.cart, waved: to.waved, to, from: to, age: 0, span: EVERY }; nameOver(o.group, to.name); scene.add(o.group); others.set(tab, o); }
+        if (!o) { o = { tab, name: to.name, ...figure(to.name, faces.get(to.name)), x: to.x, z: to.z, yaw: to.yaw, up: to.up, cart: to.cart, waved: to.waved, to, from: to, age: 0, span: EVERY }; o.label = nameOver(o.group, to.name); scene.add(o.group); others.set(tab, o); }
         // At an even pace from where they are to where they now say they are, in the time there is between two messages.
         if (o.to !== to) {
           if (o.cart !== to.cart || Math.hypot(to.x - o.x, to.z - o.z) > OFF) Object.assign(o, { x: to.x, z: to.z, up: to.up, cart: to.cart });
@@ -59,15 +67,15 @@
         o.age += dt; const k = Math.min(1, o.age / o.span), { from } = o; for (const a of ['x', 'z', 'up']) o[a] = from[a] + (to[a] - from[a]) * k; o.yaw = from.yaw + short(to.yaw - from.yaw) * k;
         if (o.waved !== to.waved) { o.waved = to.waved; o.wave(); }
         o.group.position.set(o.x + (o.cart ? cartX() : 0), o.up + (o.cart ? course.stand.floor : 0), o.z); o.group.rotation.y = o.yaw + Math.PI;
-        o.pose(dt, { moving: to.moving });
+        o.wear(to.worn); o.label.position.y = LABEL + (to.worn?.hat ? 0.6 : 0); o.pose(dt, { moving: to.moving, down: to.down });
       }
     }
     /** Tells the site where you are, five times a second at most, and nothing while you stand still. */
     function tell(dt, you) {
       const house = on.house(); if (!house || house.lost || !house.session || (wait -= dt) > 0) return; wait = EVERY;
-      const at = { x: two(you.riding ? you.slide : you.x), z: two(you.z), yaw: Math.round(short(you.yaw) * 10) / 10, up: two(you.up), moving, cart: you.riding }, text = JSON.stringify(at);
+      const at = { x: two(you.riding ? you.slide : you.x), z: two(you.z), yaw: Math.round(short(you.yaw) * 10) / 10, up: two(you.up), moving, cart: you.riding, ...(you.down > 0 ? { down: true } : {}) }, worn = on.worn(), text = JSON.stringify([at, worn]);
       if (text === last && session === house.session) return;
-      last = text; session = house.session; house.send({ at });
+      last = text; session = house.session; house.send({ at, worn });
     }
     let was = { x: 0, z: 0 };
     return {
@@ -76,7 +84,7 @@
         follow(dt); tell(dt, you);
         for (const o of others.values()) { const p = o.group.position, far = Math.hypot(p.x - you.x, p.z - you.z); o.group.visible = far > CLOSE && far < FAR; }
         if (!me) return;
-        spin = Math.max(0, spin - dt); const turn = spin / SPIN; me.pose(dt, { moving, tilt: spin ? 0 : you.tilt });
+        spin = Math.max(0, spin - dt); const turn = spin / SPIN; me.wear(on.worn()); me.pose(dt, { moving: moving && !you.down, tilt: spin ? 0 : you.tilt, down: you.down > 0 });
         me.group.position.set(you.x, you.up + (you.riding ? course.stand.floor : 0), you.z); me.group.rotation.y = you.yaw + Math.PI + turn * Math.PI * 2;
       },
       /** You are seen in the mirror only: your eyes are inside your own head. */

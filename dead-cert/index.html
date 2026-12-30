@@ -22,7 +22,7 @@
 <main id="races">
   <div id="stage">
     <canvas id="course" role="img" aria-label="The racecourse. What happens is told in words below."></canvas>
-    <button type="button" id="walk" data-scripts="/vendor/three.js /faces/face.js /watashiwa/input.js /watashiwa/faces.js /watashiwa/models.js kit3d.js horse3d.js course3d.js show3d.js people3d.js wizard.js walk3d.js">Visit the stables</button>
+    <button type="button" id="walk" data-scripts="/vendor/three.js /faces/face.js /watashiwa/input.js /watashiwa/faces.js /watashiwa/models.js kit3d.js horse3d.js course3d.js show3d.js gear3d.js people3d.js toys.js toys3d.js wizard.js walk3d.js">Visit the stables</button>
     <p id="walk-says" role="status" hidden></p>
     <p id="banner" hidden></p>
     <div id="service" hidden><p class="small">In memory of</p><p class="who"></p><p class="line" role="status"></p></div>
@@ -36,12 +36,13 @@
     <div id="slip">
       <div class="stake"><label for="stake">Carrots per bet</label><input id="stake" type="number" inputmode="numeric" min="1" step="1" value="50">
         <span class="chips"><button type="button" data-stake="10">10</button><button type="button" data-stake="50">50</button><button type="button" data-stake="250">250</button><button type="button" data-stake="all">All of it</button></span></div>
+      <button type="button" id="board" aria-expanded="false" aria-controls="runners">Place bets</button>
       <p id="slip-says" role="status"></p>
       <button type="button" id="beg" hidden></button>
       <button type="button" id="start" class="primary"></button>
     </div>
     <p id="earn-line" hidden><button type="button" id="earn"></button> <span id="earn-says" role="status"></span></p>
-    <p class="rules">Tap a price to bet, and again to take it back. The stake comes back times the price: <b>Win</b> if it finishes first, <b>Top 2</b> if it finishes first or second, <b>Funeral</b> if it dies on the way. Carrots are pretend money; they cannot be bought or cashed in. They are the same ones alone and together, and buy your friends a drink on the <a href="/drinks/">Drinks</a> page.</p>
+    <p class="rules">Tap a price to bet, and again to take it back. The stake comes back times the price: <b>Win</b> if it finishes first, <b>Top 2</b> if it finishes first or second, <b>Funeral</b> if it dies on the way. Come out ahead with 50 carrots or more on the race, and there is a prize in your winnings: something to wear, to hold or to put down behind the stables. Carrots are pretend money; they cannot be bought or cashed in. They are the same ones alone and together, and buy your friends a drink on the <a href="/drinks/">Drinks</a> page.</p>
   </section>
 
   <section id="live" hidden>
@@ -68,6 +69,8 @@
 <script src="together.js"></script>
 <script src="words.js"></script>
 <script src="sound.js"></script>
+<script src="prizes.js"></script>
+<script src="bag.js"></script>
 <script src="draw.js"></script>
 <script src="scene.js"></script>
 <script src="app.js"></script>
