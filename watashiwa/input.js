@@ -47,7 +47,7 @@
    */
   function attach(element, { typing = () => false, turnKeys = true } = {}) {
     const held = new Set(), doc = element.ownerDocument, win = doc.defaultView;
-    let before = null, look = 0, tilt = 0, stick = null, dragging = null, tapped = false;
+    let before = null, look = 0, tilt = 0, stick = null, looking = null, tapped = false;
     const down = e => {
       if (typing() || !WALKING.has(e.code) || (!turnKeys && /^Key[QE]$/.test(e.code)) || e.metaKey || e.ctrlKey) return;
       if (e.code === 'Space' && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return; // Space still presses buttons
@@ -62,28 +62,31 @@
     element.append(pad);
     const place = (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; };
     pad.addEventListener('pointerdown', e => {
-      pad.setPointerCapture(e.pointerId); dragging = 'stick'; e.preventDefault();
+      if (stick) return; // one finger at a time
+      pad.setPointerCapture(e.pointerId); e.preventDefault();
       const move = ev => {
+        if (ev.pointerId !== e.pointerId) return;
         const r = pad.getBoundingClientRect(), half = r.width / 2;
         const dx = clamp(ev.clientX - r.left - half, -half, half), dy = clamp(ev.clientY - r.top - half, -half, half);
         stick = { x: dx / half, y: -dy / half }; place(dx, dy);
       };
       move(e);
-      const stop = () => { stick = null; dragging = null; place(0, 0); pad.removeEventListener('pointermove', move); };
-      pad.addEventListener('pointermove', move); pad.addEventListener('pointerup', stop, { once: true }); pad.addEventListener('pointercancel', stop, { once: true });
+      const ends = ['pointerup', 'pointercancel'], stop = ev => { if (ev.pointerId !== e.pointerId) return; stick = null; place(0, 0); pad.removeEventListener('pointermove', move); for (const t of ends) pad.removeEventListener(t, stop); };
+      pad.addEventListener('pointermove', move); for (const t of ends) pad.addEventListener(t, stop);
     });
     const wheel = e => { if (e.deltaY && !e.ctrlKey && !typing()) tapped = true; };
     // Dragging anywhere else turns the camera; while the page has the mouse locked (app.js), moving it is enough.
+    // looking: the one pointer that does; the finger on the joystick, or a third one, must not turn the view as well.
     let lastX = null, lastY = 0;
-    const turnDown = e => { if (e.target === element || e.target.tagName === 'CANVAS') { lastX = e.clientX; lastY = e.clientY; dragging = 'look'; } };
+    const turnDown = e => { if (looking !== null) return; if (e.target === element || e.target.tagName === 'CANVAS') { lastX = e.clientX; lastY = e.clientY; looking = e.pointerId; } };
     const turnMove = e => {
       if (doc.pointerLockElement) { look += e.movementX * LOCKED; tilt += e.movementY * LOCKED; lastX = null; return; }
-      if (dragging === 'look' && lastX !== null) { look += (e.clientX - lastX) * DRAG; tilt += (e.clientY - lastY) * DRAG; lastX = e.clientX; lastY = e.clientY; }
+      if (e.pointerId === looking && lastX !== null) { look += (e.clientX - lastX) * DRAG; tilt += (e.clientY - lastY) * DRAG; lastX = e.clientX; lastY = e.clientY; }
     };
-    const turnUp = () => { if (dragging === 'look') dragging = null; lastX = null; };
+    const turnUp = e => { if (e.pointerId === looking) looking = lastX = null; };
     win.addEventListener('keydown', down); win.addEventListener('keyup', up); win.addEventListener('blur', clear);
     win.addEventListener('wheel', wheel, { passive: true });
-    element.addEventListener('pointerdown', turnDown); win.addEventListener('pointermove', turnMove); win.addEventListener('pointerup', turnUp);
+    element.addEventListener('pointerdown', turnDown); win.addEventListener('pointermove', turnMove); win.addEventListener('pointerup', turnUp); win.addEventListener('pointercancel', turnUp);
     return {
       read() {
         if (typing()) held.clear();
@@ -98,7 +101,7 @@
       detach() {
         win.removeEventListener('keydown', down); win.removeEventListener('keyup', up); win.removeEventListener('blur', clear);
         win.removeEventListener('wheel', wheel);
-        element.removeEventListener('pointerdown', turnDown); win.removeEventListener('pointermove', turnMove); win.removeEventListener('pointerup', turnUp);
+        element.removeEventListener('pointerdown', turnDown); win.removeEventListener('pointermove', turnMove); win.removeEventListener('pointerup', turnUp); win.removeEventListener('pointercancel', turnUp);
         pad.remove();
       },
     };

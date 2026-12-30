@@ -1199,6 +1199,14 @@ try {
       await p.run(`document.querySelector('#runners [data-bet="3 place"]').click()`); await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape' }); assert.ok(await p.run(`!document.querySelector('#runners [data-bet]').checkVisibility() && Boolean(${w})`), 'closed, and still here');
       // A walk on real keys, and a wall in the way.
       const at = `[${w}.you.x, ${w}.you.z].join()`, was = await p.run(at); await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyD', key: 'd' }); await p.until(`${at} !== '${was}'`, 'a step'); await p.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyD', key: 'd' });
+      // Two thumbs: the one on the joystick walks and never turns the view, whatever the other does; the other turns it by as much as it moves.
+      if (phone) {
+        const pad = await p.run(`(r => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 }))(document.querySelector('.joystick').getBoundingClientRect())`), touch = (type, ...points) => p.on('Input.dispatchTouchEvent', { type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })) }), view = async () => { await wait(120); return JSON.parse(await p.run(`JSON.stringify([${w}.you.yaw, ${w}.you.tilt, ${w}.you.x, ${w}.you.z])`)); };
+        await p.run(`Object.assign(${w}.you, { x: -36, z: -16, yaw: 0.4, tilt: 0 })`); const v0 = await view(); await touch('touchStart', [1, pad.x, pad.y]); await touch('touchStart', [1, pad.x, pad.y], [2, 250, 250]);
+        for (let k = 1; k <= 5; k++) await touch('touchMove', [1, pad.x + k, pad.y - k * 8], [2, 250, 250]); const v1 = await view(); assert.ok(Math.hypot(v1[2] - v0[2], v1[3] - v0[3]) > 0.1, 'it walks'); assert.deepEqual(v1.slice(0, 2), v0.slice(0, 2), 'and looks where it looked');
+        await touch('touchMove', [1, pad.x + 5, pad.y - 40], [2, 290, 250]); const v2 = await view(); assert.ok(Math.abs(v2[0] - v1[0] + 0.24) < 0.03 && Math.abs(v2[1]) < 0.01, `turned by the other thumb only: ${v2}`);
+        await touch('touchEnd', [1, pad.x + 5, pad.y - 40]); await wait(300); await touch('touchMove', [2, 270, 250]); const v3 = await view(), v4 = await view(); assert.ok(Math.abs(v3[0] - v2[0] - 0.12) < 0.03, 'still turning when the first is lifted'); assert.deepEqual(v3, v4, `and standing still: ${v3} ${v4}`); await touch('touchEnd');
+      }
       // Another fan, and the families, on whose stand one can go along.
       // Q and E do not turn the view: E is for saying hello.
       const yaw = await p.run(`${w}.you.yaw`); for (const k of ['q', 'q', 'e']) { const code = `Key${k.toUpperCase()}`; await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k }); await wait(250); await p.on('Input.dispatchKeyEvent', { type: 'keyUp', code, key: k }); assert.equal(await p.run(`${w}.you.yaw`), yaw, k); }
