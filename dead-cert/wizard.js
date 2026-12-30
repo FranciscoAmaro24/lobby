@@ -1,9 +1,11 @@
 /* Bobaki, the wizard horse: advice on the race about to be run. He goes by what anyone could work out from the card (prices,
    quirks, footing and gravestones) and by how races work (race.js). The result is already in the seed, but he never looks at it.
-   Wizard.advice(horses, graves, prices) -> what he has to say, the most important first. No DOM. */
+   Not all of it is any good: among the sound advice for each race there is some that is wrong, and some that is no use, all said in
+   the same voice. Wizard.advice(horses, graves, prices) -> what he has to say, always the same for the same race;
+   Wizard.reading(...) -> the same as { text, kind: 'sound' | 'wrong' | 'useless' }, for the tests. No DOM. */
 (root => {
   'use strict';
-  const inNode = typeof module !== 'undefined' && module.exports, { fill } = inNode ? require('./horses.js') : root.Horses, { FENCES } = inNode ? require('./race.js') : root.Race;
+  const inNode = typeof module !== 'undefined' && module.exports, { fill, mix, random } = inNode ? require('./horses.js') : root.Horses, { FENCES } = inNode ? require('./race.js') : root.Race;
   const NAME = 'Bobaki';
   /** What a quirk means for whoever bets or cheers. */
   const QUIRKS = {
@@ -22,7 +24,33 @@
   const TOLD = ['mummy', 'ghost', 'revenge', 'rocket', 'skates', 'blind', 'dreamer', 'old', 'coat', 'beans', 'unicorn']; // the most useful first
   const lowest = (prices, kind) => prices.reduce((a, p, i) => (p[kind] && (a < 0 || p[kind] < prices[a][kind]) ? i : a), -1);
 
-  function advice(horses, graves, prices) {
+  /** Of no use to anyone, whatever the race. */
+  const USELESS = [
+    'The winner will be the horse that finishes first. Write that down.', 'I see a horse. It has four legs. More will come to me.', 'The race will be over sooner than the one after it.',
+    '{name} is thinking about hay. So is everyone else. So am I.', 'Beware of a stranger. I cannot say which. You do not know them.', 'Six will start. Fewer may agree that it was a good idea.',
+    'The number three is strong today. It is always between two and four.', '{name} will either win or not. I have never been wrong about this.', 'You will lose something soon. It may be a sock.',
+    'The grass is green. If it turns another colour, come back at once.', 'I had a vision about {name}, and then I woke up and it was Tuesday.', 'Bet with your heart, or with your head. The hooves are taken.',
+  ];
+  const SOUND = 4, WRONG = 2, IDLE = 2; // how many of each, for one race
+  /** Said with confidence, against what the card says. outsider: the least likely to win; safe: the least likely to die; first: the favourite. */
+  const wrong = { // each of them about a horse
+    outsider: ['{name} cannot lose today. I have seen it. The price is a mistake, so hurry.', 'Everybody has overlooked {name}. There is no reason for that but envy.'],
+    safe: ['I hear an organ, and it is playing for {name}. Bet on the funeral.', 'Say goodbye to {name} while you can. The crystal went black, and it was not the batteries.'],
+    first: ['Keep away from {name}. The prices love {him}, and prices know nothing about horses.', '{name} is the favourite only because of the hair.'],
+    any: ['Cheer for {name} early, and right before every fence. It calms {him}.', '{name} has only four jumps today. The rest have been cancelled.', 'It is a lucky lane that {name} has. Lanes are everything. Ignore the horse.'],
+  };
+
+  function reading(horses, graves, prices) {
+    let seed = 11; for (const c of horses.map(h => h.name).join('|')) seed = mix(seed, c.codePointAt(0));
+    const rng = random(seed), take = (list, n) => { const from = [...list], out = []; while (out.length < n && from.length) out.push(from.splice(Math.floor(rng() * from.length), 1)[0]); return out; }, anyone = () => Math.floor(rng() * horses.length);
+    const most = value => prices.reduce((a, p, i) => (value(p) > value(prices[a]) ? i : a), 0), about = { outsider: most(p => p.win), safe: most(p => p.funeral || Infinity), first: most(p => -p.win), any: anyone() };
+    const as = kind => text => ({ kind, text }), lies = take(Object.keys(wrong), WRONG).map(who => fill(take(wrong[who], 1)[0], horses[about[who]]));
+    const all = [...take(sound(horses, graves, prices), SOUND).map(as('sound')), ...lies.map(as('wrong')), ...take(USELESS, IDLE).map(t => fill(t, horses[anyone()])).map(as('useless'))];
+    return take(all, all.length); // in no order, so that where it comes gives nothing away
+  }
+  const advice = (...race) => reading(...race).map(r => r.text);
+
+  function sound(horses, graves, prices) {
     const says = [], add = (text, i) => says.push(i === undefined ? text : fill(text, horses[i]));
     const [first, second] = prices.map((_, i) => i).sort((a, b) => prices[a].win - prices[b].win), gap = prices[second].win / prices[first].win, doomed = lowest(prices, 'funeral');
     if (gap > 1.5) add(`The mist is clear for once: {name} stands well above the rest. It will not pay much, and it can still go wrong.`, first);
@@ -39,6 +67,6 @@
     add('The bookmaker keeps a tenth of everything, on every horse alike. No bet here is a bargain. Stake what you would not miss.');
     return says;
   }
-  const api = { NAME, QUIRKS, advice };
+  const api = { NAME, QUIRKS, USELESS, WRONG: wrong, sound, reading, advice };
   if (inNode) module.exports = api; else root.Wizard = api;
 })(typeof window !== 'undefined' ? window : globalThis);

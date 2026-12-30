@@ -1201,7 +1201,7 @@ try {
       assert.deepEqual(unmet, [], 'every fan can be met'); await picture('fan');
       // The wizard: advice on this race, a piece at a time.
       await p.run(`(c => Object.assign(${w}.you, { x: c.x - 3.1, z: c.z + 1.7, yaw: Math.atan2(-3.1, 1.7), tilt: 0 }))(${w}.crowd.find(c => c.kind === 'wizard'))`); await p.until(`${w}.here?.other?.kind === 'wizard'`, 'the wizard');
-      const tip = `document.querySelector('.found .tip').textContent`, first = await p.run(tip); assert.ok(await p.run(`${D}.now.horses.some(h => ${tip}.includes(h.name))`), first); await p.run(`document.querySelector('.found .does button').click()`); assert.notEqual(await p.run(tip), first); await wait(500); await picture('wizard');
+      const tip = `document.querySelector('.found .tip').textContent`, first = await p.run(tip); const tips = [first]; for (let k = 0; k < 7; k++) { await p.run(`document.querySelector('.found .does button').click()`); tips.push(await p.run(tip)); } assert.equal(new Set(tips).size, 8); assert.ok(await p.run(`${JSON.stringify(tips)}.some(t => ${D}.now.horses.some(h => t.includes(h.name)))`), tips.join(' ')); await wait(500); await picture('wizard');
       await p.run(`(s => Object.assign(${w}.you, { x: s.x + 9, z: -11, yaw: Math.PI }))(${w}.course.stand.group.position)`); await p.until(`${w}.here?.kind === 'fan'`, 'a family'); await picture('family');
       await p.run(`Object.assign(${w}.you, { x: -40, z: -20 }); document.querySelector('.cart').click()`); // from anywhere
       await p.run(`document.getElementById('start').click()`); assert.equal(await p.run(`${D}.save.carrots`), before - 50);
