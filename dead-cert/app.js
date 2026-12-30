@@ -386,7 +386,7 @@
   function frame(at) {
     // Looking at the cemetery, or at another tab, stops the race: nobody misses a funeral.
     const dt = Math.min(0.05, Math.max(0, (at - last) / 1000)); last = at;
-    if (!$('races').hidden && now) { if (shared) keepUp(dt); else tick(dt); scene.frame(dt, view); }
+    if (!$('races').hidden && now) { if (shared) keepUp(dt); else tick(dt); view.late = mode === 'race' && !race.over ? Math.min(owed, Race.STEP) : 0; scene.frame(dt, view); }
     requestAnimationFrame(frame);
   }
 
@@ -423,7 +423,7 @@
     }
     coming = false;
   }
-  function leave() { walk?.close(); walk = null; delete view.visitor; document.body.classList.remove('walking'); $('walk').textContent = 'Walk around in 3D'; $('walk-says').hidden = true; }
+  function leave() { walk?.close(); walk = null; delete view.visitor; document.body.classList.remove('walking'); $('walk').textContent = 'Visit the stables'; $('walk-says').hidden = true; }
   $('walk').addEventListener('click', comeIn);
   addEventListener('keydown', e => { if (e.key === 'Escape' && walk) { leave(); $('walk').focus(); } });
 

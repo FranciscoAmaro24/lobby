@@ -4,8 +4,11 @@
 (root => {
   'use strict';
   const T = root.THREE, { pick, random, mix, fill, COATS, NAMES } = root.Horses, Words = root.Words;
-  const EYE = 1.7, SPEED = 5, SLOW = 1 / 24, FAR = 70, HOP = 4.2, BODY = 1.55, OWN_WAY = 3, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: the place at its rail, a family's part of it, and how far to keep from a post
+  const EYE = 1.7, SPEED = 5, SMOOTH = 1 / 48, QUICK = 14, FAR = 70, // QUICK: how soon you are at full speed
+     HOP = 4.2, BODY = 1.55, OWN_WAY = 3, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: the place at its rail, a family's part of it, and how far to keep from a post
     GRAVITY = 13;
+  /** What is given up, bit by bit, when frames come too late: dots, and how often the shadows are drawn anew (every so many frames; 0 for no shadows). */
+  const LEVELS = [{ dots: 1, shade: 2 }, { dots: 0.8, shade: 4 }, { dots: 0.62, shade: 4 }, { dots: 0.62, shade: 0 }, { dots: 0.45, shade: 0 }];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 
@@ -28,13 +31,13 @@
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'The racecourse in 3D. What you stand in front of is described in words.');
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }); // throws where there is no 3D
     const coarse = matchMedia('(pointer: coarse)').matches, shadows = !coarse;
-    let ratio = Math.min(root.devicePixelRatio || 1, coarse ? 1.25 : 1.5), slow = 0, W = 0, H = 0;
-    renderer.shadowMap.enabled = shadows;
+    const most = Math.min(root.devicePixelRatio || 1, coarse ? 1.25 : 1.5); let level = 0, W = 0, H = 0;
+    renderer.shadowMap.enabled = shadows; renderer.shadowMap.autoUpdate = false;
     box.append(canvas, bubbles, panel, hint, cart, company, join); join.hidden = Boolean(on.house()); join.addEventListener('click', on.join);
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, 0.1, 1200);
     const course = root.Course3D.create(scene, { sky: 0, shadows }), show = root.Show3D.create(scene, course, { calm: calm.matches });
-    const you = { x: course.start.x, z: course.start.z, yaw: course.start.yaw, tilt: 0, up: 0, rise: 0, riding: false, bob: 0 };
-    const people = root.People3D.create(scene, course, on), mirror = root.People3D.mirror(scene, course.mirror, { sharp: coarse ? 0.7 : 1, smooth: coarse ? 0 : 4 });
+    const you = { x: course.start.x, z: course.start.z, yaw: course.start.yaw, tilt: 0, up: 0, rise: 0, riding: false, bob: 0 }, pace = { x: 0, y: 0 };
+    const people = root.People3D.create(scene, course, on), mirror = root.People3D.mirror(scene, course.mirror, { sharp: coarse ? 0.7 : 0.85, smooth: coarse ? 0 : 4 });
     if (on.house()) { const beside = course.block(you.x + (Math.random() - 0.5) * 4, you.z + (Math.random() - 0.5) * 4, 0.4); you.x = beside.x; you.z = beside.z; } // not all on one spot
     const input = root.Input.attach(box, { turnKeys: false, typing: () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) });
     let t = 0, seed = 0, horses = [], crowd = [], stones = [], extras = [], here = null, met = new Set(), says = [], over = false, racing = false, moved = false, looked = 0;
@@ -132,8 +135,10 @@
     // ---------- moving ----------
     function walk(dt) {
       const c = input.read(); you.yaw -= c.look + c.turn * 2 * dt; you.tilt = Math.max(-0.9, Math.min(0.9, you.tilt - (c.tilt || 0)));
-      const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), go = Math.min(1, Math.hypot(c.move.x, c.move.y));
-      const dx = (cos * c.move.x - sin * c.move.y) * SPEED * dt, dz = (-sin * c.move.x - cos * c.move.y) * SPEED * dt;
+      // Off and to a stop in a few frames, not in one.
+      const soon = 1 - Math.exp(-dt * QUICK); for (const a of ['x', 'y']) { pace[a] += (c.move[a] - pace[a]) * soon; if (!c.move[a] && Math.abs(pace[a]) < 0.01) pace[a] = 0; }
+      const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), go = Math.min(1, Math.hypot(pace.x, pace.y));
+      const dx = (cos * pace.x - sin * pace.y) * SPEED * dt, dz = (-sin * pace.x - cos * pace.y) * SPEED * dt;
       if (c.look || c.tilt || c.turn) looked = OWN_WAY; else looked -= dt;
       if (you.riding) { // along the rail inside the cart, and no further
         // Your eyes follow the race, unless you have just looked elsewhere yourself.
@@ -155,7 +160,7 @@
     }
     function resize() {
       const w = box.clientWidth, h = box.clientHeight; if (w === W && h === H) return;
-      W = w; H = h; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.fov = w < h ? 74 : 62; camera.updateProjectionMatrix();
+      W = w; H = h; renderer.setPixelRatio(most * LEVELS[level].dots); renderer.setSize(w, h, false); camera.aspect = w / Math.max(1, h); camera.fov = w < h ? 74 : 62; camera.updateProjectionMatrix();
     }
     const spoken = [];
     function drawSpeech(dt) {
@@ -169,6 +174,17 @@
       for (let k = used; k < spoken.length; k++) spoken[k].hidden = true;
     }
 
+    // ---------- keeping up ----------
+    const suns = []; scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) suns.push(o); });
+    let mean = 0, rest = 2, first = 0, given = false, slowFor = 0, before = 0; // rest: seconds before it is judged (again)
+    function setLevel(n) { level = n; W = 0; for (const s of suns) s.castShadow = LEVELS[n].shade > 0; mean = 0; rest = 1.5; }
+    /** late: the seconds since the last frame. If giving things up does not help at all, the screen itself is this slow (a phone saving its battery), and all of it comes back. */
+    function keepUp(late) {
+      if (given || late > 0.25) return; if (rest > 0) { rest -= late; return; }
+      mean = mean ? mean + (late - mean) * 0.03 : late; if ((mean > SMOOTH ? slowFor += late : slowFor = 0) < 1) return; slowFor = 0;
+      if (!level) first = mean;
+      if (level < LEVELS.length - 1) setLevel(level + 1); else { given = true; if (mean > first * 0.85) setLevel(0); }
+    }
     let check = 0, seen = null, drawn = 0;
     function frame(dt, view) {
       if (over) return; t += dt; resize(); walk(dt);
@@ -186,9 +202,9 @@
       camera.rotation.set(you.tilt, you.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); people.frame(dt, you);
       if ((check -= dt) < 0) { check = 0.15; const p = findHere(); if (p?.key !== here?.key) look(p); companyNow(); }
       canvas.style.filter = show.dim > 0.01 ? `brightness(${(1 - 0.45 * show.dim).toFixed(2)}) saturate(${(1 - 0.3 * show.dim).toFixed(2)})` : '';
+      const { shade } = LEVELS[level]; renderer.shadowMap.needsUpdate = shade > 0 && drawn % shade === 0;
       if (drawn++) mirror.draw(renderer, camera, people.show); renderer.render(scene, camera); drawSpeech(dt);
-      // A phone that cannot keep up gets fewer dots, and then no shadows.
-      slow = slow * 0.97 + (dt > SLOW ? 0.03 : 0); if (slow > 0.7 && ratio > 0.6) { ratio *= 0.8; slow = 0; W = 0; if (ratio < 1) renderer.shadowMap.enabled = false; }
+      const at = performance.now(); if (before) keepUp((at - before) / 1000); before = at;
     }
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); on.closed(); });
     return {
@@ -202,7 +218,7 @@
         over = true; removeEventListener('keydown', key); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart, company, join]) e.remove(); people.close(); mirror.close();
         scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss();
       },
-      you, people, mirror, course, show, scene, camera, renderer, get here() { return here; }, get crowd() { return crowd; },
+      you, people, mirror, course, show, scene, camera, renderer, get here() { return here; }, get level() { return level; }, get crowd() { return crowd; },
     };
   }
   root.Walk3D = { create };

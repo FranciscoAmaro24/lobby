@@ -4,7 +4,7 @@
 (root => {
   'use strict';
   const T = root.THREE, { mat, glow, solid, box, joint, fuse, remove } = root.Kit3D, { LENGTH, FENCES, LEAP } = root.Race;
-  const TAU = Math.PI * 2, UP = new T.Vector3(0, 1, 0), FAR = 130, FASTEST = 34, FIRST = 2, NORTH = Math.PI / 2; // FIRST: where the stand's left end is parked. NORTH: turned to the path and the stand, where people look from
+  const TAU = Math.PI * 2, UP = new T.Vector3(0, 1, 0), FAR = 130, SEEN = 300, FASTEST = 34, FIRST = 2, NORTH = Math.PI / 2; // FIRST: where the stand's left end is parked. NORTH: turned to the path and the stand, where people look from
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, ease = t => { const k = clamp(t, 0, 1); return k * k * (3 - 2 * k); };
   /** The way to face to look along (x, z). A model faces +x when it is not turned. */
   const facing = (x, z) => Math.atan2(-z, x);
@@ -68,9 +68,9 @@
     function use(name, data) { const p = props[name] || (props[name] = Horse3D.prop(name, data)); if (!p.parent) stage.add(p); p.visible = true; return p; }
     function forget(name) { if (props[name]) { remove(props[name]); delete props[name]; } }
 
-    const fences = many(scene, parts(Horse3D.prop('fence')), FENCES.length * 6);
-    FENCES.forEach((x, f) => { for (let i = 0; i < 6; i++) for (const m of fences) m.setMatrixAt(f * 6 + i, M.makeTranslation(x, 0, course.laneZ(i))); });
-    for (const m of fences) { m.count = FENCES.length * 6; m.visible = m.receiveShadow = true; }
+    // One row of six for each place, so that only the rows one can see are drawn.
+    const fence = parts(Horse3D.prop('fence')), fences = FENCES.map(x => ({ x, meshes: many(scene, fence, 6) }));
+    for (const { x, meshes } of fences) for (const m of meshes) { for (let i = 0; i < 6; i++) m.setMatrixAt(i, M.makeTranslation(x, 0, course.laneZ(i))); m.count = 6; m.visible = m.receiveShadow = m.frustumCulled = true; m.computeBoundingSphere(); }
 
     // ---------- bits that fly ----------
     const round = () => new T.IcosahedronGeometry(1, 1), plain = m => [{ geometry: m[0], material: m[1] }];
@@ -252,7 +252,7 @@
       else {
         h.home = false;
         // The race moves in steps of a thirtieth of a second. Between them the horse runs on by itself, so it does not jerk.
-        const was = h.x; if (!h.seen || Math.abs(r.x - h.x) > 4) { h.x = r.x; h.seen = true; h.go = view.frozen || view.race.over ? 0 : clamp(Math.abs(r.v) / 18, 0, 1.15); } else { if (!view.frozen && !view.race.over && (r.state === 'running' || r.state === 'home')) h.x += r.v * dt; h.x += (r.x - h.x) * Math.min(1, dt * 12); h.stride += Math.abs(h.x - was) * 0.95; }
+        const was = h.x; if (!h.seen || Math.abs(r.x - h.x) > 4) { h.x = r.x; h.seen = true; h.go = view.frozen || view.race.over ? 0 : clamp(Math.abs(r.v) / 18, 0, 1.15); } else { if (!view.frozen && !view.race.over && (r.state === 'running' || r.state === 'home')) h.x += r.v * dt; h.x += (r.x + (r.state === 'running' || r.state === 'home' ? r.v * (view.late || 0) : 0) - h.x) * Math.min(1, dt * 12); h.stride += Math.abs(h.x - was) * 0.95; }
         // To the place of its grave it tumbles, or skids before it is hit, so that a crater does not slide along. A saucer or a hole takes it where it is.
         if (d) o = dying(h, d.k, SKID[d.how] === 0 ? r.x : lerp(r.x, d.spot, ease(d.k / (SKID[d.how] || 0.7))), course.laneZ(h.i), d.how, before && before.i === h.i);
         // It lies there until the coffin has landed on it.
@@ -269,7 +269,7 @@
     function drawStand(view, dt) {
       const race = view.race; let lead = 0, z = 0;
       if (race) {
-        for (const r of race.runners) if (r.state !== 'dead' && r.state !== 'exploded' && r.x >= lead) { lead = r.x; z = course.laneZ(horses[race.runners.indexOf(r)].i); }
+        for (const r of race.runners) if (r.state !== 'dead' && r.state !== 'exploded' && r.x + r.v * (view.late || 0) >= lead) { lead = r.x + r.v * (view.late || 0); z = course.laneZ(horses[race.runners.indexOf(r)].i); }
         if (race.order.length) { lead = LENGTH + 4; z = course.laneZ(race.order[0]); } const e = view.death || view.funeral; if (view.focus !== undefined) lead = view.focus; if (e) { lead = e.spot; z = course.laneZ(e.i); }
         lead = Math.min(lead, LENGTH + 4); api.focus.x = pinned ? api.focus.x + clamp((lead - api.focus.x) * Math.min(1, dt * 6), -90 * dt, 90 * dt) : lead; api.focus.z = pinned ? api.focus.z + (z - api.focus.z) * Math.min(1, dt * 2) : z;
       } else { const a = course.stalls[2], b = course.stalls[3]; api.focus.x = (a.x + b.x) / 2; api.focus.z = (a.z + b.z) / 2; }
@@ -335,7 +335,7 @@
     function hush() { speech.length = 0; }
     function pat(i) { if (horses[i]?.home) horses[i].stroked = 1.5; }
 
-    /** view: as for scene.js, and { visitor: { x, z } }, where the person stands. */
+    /** view: as for scene.js, and { visitor: { x, z } }, where the person stands, and late: the seconds since the race's last step. */
     function frame(dt, view) {
       if (!field) return; t += dt; n++; shades = streaks = 0; if (!last) last = { landed: 0, funeral: null, gone: -1, dt: 0, dim: 0 }; last.dt = dt; last.dim = view.dim;
       for (const name in props) props[name].visible = false; for (const name in pits) pits[name].visible = false; bolt.visible = warm.visible = false; if (priest) priest.group.visible = false; if (angel) angel.group.visible = false; if (burnt) burnt.group.visible = false;
@@ -347,6 +347,7 @@
         const r = view.race?.runners[i], sad = b.dead || Boolean(stops && stops[i] !== undefined); if (sad !== b.mourned) course.mourn(i, b.mourned = sad); b.burst = Math.max(0, b.burst - dt);
         const aim = sad || view.funeral || view.death?.i === i ? 0 : b.burst > 0 || r?.state === 'exploded' ? 1 : view.death ? 0.1 : b.hope; b.joy += (aim - b.joy) * Math.min(1, dt * 5);
       });
+      const from = view.visitor?.x ?? api.focus.x; for (const { x, meshes } of fences) for (const m of meshes) m.visible = Math.abs(x - from) < SEEN;
       drawStand(view, dt); for (const h of horses) drawHorse(h, view, dt); for (const f of fans) drawFan(f, view); if (view.funeral) drawFuneral(view.funeral);
       const won = view.race?.order.length ? view.race.order[0] : -1; shoes.visible = won >= 0; if (won >= 0) { shoes.position.set(LENGTH, 0, course.laneZ(won)); if (Math.random() < 0.25) puff(LENGTH + spread(1.6), 0.15, course.laneZ(won) + spread(0.6), '#8b8680', 0.8); }
       moveBits(view.frozen ? dt * 0.5 : dt); if (bits.shade) done(bits.shade.meshes, shades); if (bits.streak) done(bits.streak.meshes, streaks);

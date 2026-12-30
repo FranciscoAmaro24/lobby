@@ -39,7 +39,7 @@ only when they are reloaded, so an open page may show another race than the one 
 
 ## In 3D
 
-"Walk around in 3D" goes behind the races: the horses in their stables, their families in the stand, two dozen other fans, the cemetery and
+"Visit the stables" goes behind the races: the horses in their stables, their families in the stand, two dozen other fans, the cemetery and
 the jars. Stand in front of anyone to read about them; a horse can be stroked and bet on there. The race that runs is the same one, and the
 families' stand is a cart that keeps up with it: "Get in the cart" works from anywhere. W A S D or the arrows walk, dragging looks around, E does what the panel offers, Escape goes
 back; a phone has a joystick. It is drawn by code alone, with no models or pictures to fetch but people's faces, and nothing of it is loaded before it is opened.
