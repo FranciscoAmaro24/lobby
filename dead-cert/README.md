@@ -41,7 +41,7 @@ only when they are reloaded, so an open page may show another race than the one 
 
 "Walk around in 3D" goes behind the races: the horses in their stables, their families in the stand, two dozen other fans, the cemetery and
 the jars. Stand in front of anyone to read about them; a horse can be stroked and bet on there. The race that runs is the same one, and the
-families' stand can be ridden along with it. W A S D or the arrows walk, dragging looks around, E does what the panel offers, Escape goes
+families' stand is a cart that keeps up with it: "Get in the cart" works from anywhere. W A S D or the arrows walk, dragging looks around, E does what the panel offers, Escape goes
 back; a phone has a joystick. It is drawn by code alone, with no models or pictures to fetch, and nothing of it is loaded before it is opened.
 
 - `walk3d.js`: the visitor, and what is said about whoever they stand in front of. It answers the same calls as `scene.js`, so `app.js` tells both the same.

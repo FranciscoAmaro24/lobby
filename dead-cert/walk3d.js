@@ -4,7 +4,8 @@
 (root => {
   'use strict';
   const T = root.THREE, { pick, random, mix, fill, COATS, NAMES } = root.Horses, Words = root.Words;
-  const EYE = 1.7, SPEED = 5, SLOW = 1 / 24, FAR = 70, HOP = 4.2, BODY = 1.55, OWN_WAY = 3, GRAVITY = 13;
+  const EYE = 1.7, SPEED = 5, SLOW = 1 / 24, FAR = 70, HOP = 4.2, BODY = 1.55, OWN_WAY = 3, DECK = 1.25, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: its floor, the place at its rail, a family's part of it, and how far to keep from a post
+    GRAVITY = 13;
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 
@@ -22,13 +23,13 @@
    * family(i) -> the horse, act(name) for sounds, closed() }.
    */
   function create(box, on) {
-    const canvas = el('canvas', { id: 'yard' }), bubbles = el('div', { className: 'bubbles' }), panel = el('section', { className: 'found', hidden: true }), hint = el('p', { className: 'met' });
+    const canvas = el('canvas', { id: 'yard' }), bubbles = el('div', { className: 'bubbles' }), panel = el('section', { className: 'found', hidden: true }), hint = el('p', { className: 'met' }), cart = el('button', { type: 'button', className: 'cart', textContent: 'Get in the cart' });
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'The racecourse in 3D. What you stand in front of is described in words.');
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }); // throws where there is no 3D
     const coarse = matchMedia('(pointer: coarse)').matches, shadows = !coarse;
     let ratio = Math.min(root.devicePixelRatio || 1, coarse ? 1.25 : 1.5), slow = 0, W = 0, H = 0;
     renderer.shadowMap.enabled = shadows;
-    box.append(canvas, bubbles, panel, hint);
+    box.append(canvas, bubbles, panel, hint, cart);
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, 0.1, 1200);
     const course = root.Course3D.create(scene, { sky: 0, shadows }), show = root.Show3D.create(scene, course, { calm: calm.matches });
     const you = { x: course.start.x, z: course.start.z, yaw: course.start.yaw, tilt: 0, up: 0, rise: 0, riding: false, bob: 0 };
@@ -54,7 +55,7 @@
     /** Everything you could be standing in front of: { key, x, z, reach }. */
     function near() {
       const list = [];
-      if (you.riding) { list.push({ key: 'stand', kind: 'stand', x: you.x, z: you.z, reach: 99, low: 40 }); }
+      if (you.riding && racing) return list; // nothing in front of the race
       for (const h of show.horses) if (h.home) { const d = course.stalls[h.i].door; list.push({ key: `horse ${h.i}`, kind: 'horse', i: h.i, x: d.x, z: d.z, reach: 3 }); }
       for (const f of show.fans) { if (!f.group.visible) continue; f.group.getWorldPosition(place); if (Math.abs(place.x - you.x) < 7) list.push({ key: `fan ${f.i} ${f.k}`, kind: 'fan', fan: f, x: place.x, z: place.z, reach: 4.6 }); }
       for (const c of crowd) list.push({ key: `other ${c.name}`, kind: 'other', other: c, x: c.x, z: c.z, reach: 3 });
@@ -87,11 +88,9 @@
         action = you.riding ? null : ['Talk', () => show.say(i, fill(pick(Math.random, k === 1 ? Words.cheer.child : [...(Words.cheer[member.role] || []), ...Words.cheer.any]), h).toUpperCase(), 2.4)];
       } else if (p.kind === 'other') { parts.push(el('h3', { textContent: p.other.name }), el('p', { textContent: fill(pick(random(mix(seed, p.other.name.length, p.other.next)), Words.bios), p.other) })); action = ['Talk', () => { const c = p.other; say3(p.key, fill(c.lines[c.next++ % c.lines.length], c), p); }]; }
       else if (p.kind === 'stone') parts.push(el('h3', { textContent: p.stone.name }), el('p', {}, el('q', { textContent: p.stone.words })), el('p', { textContent: `Race ${p.stone.race}, ${Words.how[p.stone.how] || 'the track'}` }));
-      else if (p.kind === 'spot') parts.push(el('h3', { textContent: p.spot.title }), el('p', { textContent: p.spot.text }));
-      else parts.push(el('p', { textContent: 'You are in the stand with the families. It keeps up with the race.' }));
+      else parts.push(el('h3', { textContent: p.spot.title }), el('p', { textContent: p.spot.text }));
       const does = [];
       if (action) does.push(button(coarse ? action[0] : `${action[0]} (E)`, action[1]));
-      if (you.riding) does.push(button('Get off', ride)); else if (p.kind === 'fan') does.push(button('Get on the stand', ride));
       if (does.length) parts.push(el('p', { className: 'does' }, ...does));
       panel.replaceChildren(...parts);
     }
@@ -101,12 +100,19 @@
       const of = kind => [...met].filter(k => k.startsWith(kind)).length, fans = of('fan') + of('other');
       hint.textContent = `Met: ${of('horse')} of 6 horses, ${fans} of ${24 + crowd.length} fans`;
     }
-    /** Onto the families' stand, which goes along with the race, or off it. */
+    /** A place at the rail of the cart, never with a post before your eyes: those stand between the boxes. way: which side of one to come out, 0 for the nearest. */
+    function seat(at, way = 0) {
+      const x = Math.max(POST, Math.min(course.stand.width - POST, at)), post = Math.round(x / BOX) * BOX, off = x - post;
+      if (Math.abs(off) >= POST) return x;
+      return post + (post <= 0 ? 1 : post >= course.stand.width ? -1 : Math.sign(way || off || 1)) * POST;
+    }
+    /** Into the families' cart, which goes along with the race, or out of it. It can be done from anywhere. */
     function ride() {
       you.riding = !you.riding; you.up = you.rise = 0;
-      if (you.riding) { you.yaw = Math.PI; you.tilt = -0.08; you.slide = Math.min(course.stand.width - 1, Math.max(1, you.x - course.stand.group.position.x)); } else { you.z = -11; const free = course.block(you.x, you.z, 0.4); you.x = free.x; you.z = free.z; you.yaw = Math.PI; }
-      look(null);
+      if (you.riding) { you.yaw = Math.PI; you.tilt = -0.08; const at = you.x - course.stand.group.position.x; you.slide = seat(at > 0 && at < course.stand.width ? at : course.stand.width / 2 + BOX / 2); looked = 0; } else { you.z = -11; const free = course.block(you.x, you.z, 0.4); you.x = free.x; you.z = free.z; you.yaw = Math.PI; }
+      cart.textContent = you.riding ? 'Get out of the cart' : 'Get in the cart'; look(null);
     }
+    cart.addEventListener('click', () => { ride(); cart.blur(); });
     const key = e => { if (e.code === 'KeyE' && !e.repeat && action && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) action[1](); };
     addEventListener('keydown', key);
 
@@ -116,13 +122,13 @@
       const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), go = Math.min(1, Math.hypot(c.move.x, c.move.y));
       const dx = (cos * c.move.x - sin * c.move.y) * SPEED * dt, dz = (-sin * c.move.x - cos * c.move.y) * SPEED * dt;
       if (c.look || c.tilt || c.turn) looked = OWN_WAY; else looked -= dt;
-      if (you.riding) { // along the front of the stand, and no further
+      if (you.riding) { // along the rail inside the cart, and no further
         // Your eyes follow the race, unless you have just looked elsewhere yourself.
         if (racing && looked < 0 && show.focus) {
           const want = Math.atan2(-(show.focus.x - you.x), -(show.focus.z - you.z)), turn = Math.atan2(Math.sin(want - you.yaw), Math.cos(want - you.yaw)), k = Math.min(1, dt * 3);
           you.yaw += turn * k; you.tilt += (-0.12 - you.tilt) * k;
         }
-        you.slide = Math.min(course.stand.width - 1, Math.max(1, you.slide + dx)); you.x = course.stand.group.position.x + you.slide; you.z = course.stand.group.position.z + 2; return;
+        you.slide = seat(you.slide + dx, dx); you.x = course.stand.group.position.x + you.slide; you.z = course.stand.group.position.z + INSIDE; return;
       }
       let x = you.x + dx, z = you.z + dz;
       for (const o of crowd) { // round the other fans, whose heads stick out in front
@@ -163,7 +169,7 @@
         c.model.pose({ t: t + c.beat, look: Math.max(-0.9, Math.min(0.9, side)), bow: Math.max(0, Math.sin(t * 0.4 + c.beat)) * 0.15, mouth: here?.other === c && says.some(s => s.key === here.key) && Math.sin(t * 12) > 0, joy: racing && c.kind === 'rail' ? 0.6 : 0 });
       }
       const sway = calm.matches ? 0 : Math.sin(you.bob) * 0.035, jolt = calm.matches ? 0 : (show.shake || 0) * 0.12;
-      camera.position.set(you.x + (Math.random() - 0.5) * jolt, EYE + you.up + sway + (you.riding ? 1.35 : 0) + (Math.random() - 0.5) * jolt, you.z);
+      camera.position.set(you.x + (Math.random() - 0.5) * jolt, EYE + you.up + sway + (you.riding ? DECK : 0) + (Math.random() - 0.5) * jolt, you.z);
       camera.rotation.set(you.tilt, you.yaw, 0, 'YXZ'); camera.updateMatrixWorld();
       if ((check -= dt) < 0) { check = 0.15; const p = findHere(); if (p?.key !== here?.key) look(p); }
       canvas.style.filter = show.dim > 0.01 ? `brightness(${(1 - 0.45 * show.dim).toFixed(2)}) saturate(${(1 - 0.3 * show.dim).toFixed(2)})` : '';
@@ -175,12 +181,12 @@
     return {
       set, frame,
       say: (...a) => show.say(...a), explode: (...a) => show.explode(...a), hush: () => show.hush(), bury: g => show.bury(g), dust: (...a) => show.dust(...a),
-      mood: (i, change) => show.mood(i, change),
+      seat, mood: (i, change) => show.mood(i, change),
       /** The prices or the bets have changed. */
       refresh() { if (here?.kind === 'horse') look(here); },
       ride() { if (!you.riding) ride(); },
       close() {
-        over = true; removeEventListener('keydown', key); input.detach(); for (const e of [canvas, bubbles, panel, hint]) e.remove();
+        over = true; removeEventListener('keydown', key); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart]) e.remove();
         scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss();
       },
       you, course, show, scene, camera, renderer, get here() { return here; }, get crowd() { return crowd; },
