@@ -10,7 +10,7 @@ npm install                    # once: the Claude SDK, the only dependency
 npm test                       # builds, then runs the tests
 node tests/browser.mjs         # the whole site in headless Chrome or Chromium (CHROME=<path> if it is not found)
                                # or its parts at the same time: node tests/browser.mjs <folder> pages, and watashiwa, phone, races, yard, ads, moreads, offline
-npm run dev                    # http://127.0.0.1:8810/ with a temporary database
+npm run dev                    # http://127.0.0.1:8810/ with a temporary database: sign in as kiko, ann or ben, without a password
 npm run deploy                 # tests, then puts it online (needs: npx wrangler login)
 ```
 
