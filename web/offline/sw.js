@@ -1,8 +1,8 @@
 /* The site without a connection. The build puts FILES (every page and file, with a hash of each) and outbox.js in front of
    this and serves it as /sw.js. A file is asked for again only when its hash changes. What the lobby says is in outbox.js. */
-/* global FILES, Outbox */
+/* global FILES, LATER, Outbox */
 const SITE = 'files', PICTURES = 'pictures', MOST_PICTURES = 300, SLOW = 4000, WAIT = 10_000;
-const keyOf = path => `${path}?v=${FILES[path]}`;
+const keyOf = path => `${path}?v=${FILES[path] || LATER[path]}`;
 
 // ---------- what is kept between visits ----------
 let open = null;
@@ -44,7 +44,7 @@ async function fill() {
   await Promise.all(Array.from({ length: 6 }, next));
 }
 async function tidy() {
-  const cache = await caches.open(SITE), now = new Set(Object.keys(FILES).map(p => new URL(keyOf(p), location.origin).href));
+  const cache = await caches.open(SITE), now = new Set([...Object.keys(FILES), ...Object.keys(LATER)].map(p => new URL(keyOf(p), location.origin).href));
   for (const r of await cache.keys()) if (!now.has(r.url)) await cache.delete(r);
   await self.clients.claim(); await say({ ready: true });
 }
@@ -64,6 +64,13 @@ async function page(request, path) {
   try { return await Promise.race([asked, late.then(f => f || asked)]); } catch {
     return (await file(path)) || new Response('<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Lobby</title><p>This page needs a connection. <a href="/">Back to the lobby</a></p>', { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
   }
+}
+/** Kept from the first time it is used, and then never fetched again until it changes. */
+async function later(request, path) {
+  const cache = await caches.open(SITE), have = await cache.match(keyOf(path)); if (have) return have;
+  const r = await fetch(request);
+  if (r.ok && !r.redirected) await cache.put(keyOf(path), r.clone());
+  return r;
 }
 async function picture(request) {
   const cache = await caches.open(PICTURES);
@@ -87,6 +94,7 @@ self.addEventListener('fetch', e => {
   if (/^\/api\/(photos|images)\/[^/]+$/.test(path)) return e.respondWith(picture(request));
   if (path.startsWith('/api/')) return;
   if (request.mode === 'navigate') return e.respondWith(page(request, path));
+  if (LATER[path]) return e.respondWith(later(request, path));
   if (!FILES[path]) return;
   if (url.searchParams.get('v') === FILES[path]) return e.respondWith(file(path).then(f => f || fetch(request)));
   e.respondWith(fetch(request).catch(async err => { const f = await file(path); if (f) return f; throw err; }));

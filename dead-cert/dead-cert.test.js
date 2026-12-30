@@ -115,3 +115,21 @@ test('every line can be filled in, for every way to go and every mood', () => {
   for (const into of Object.keys(Words.into)) assert.ok(Words.explode[into]);
   for (const s of Words.sponsors) { assert.ok(s.text.length <= 16 && s.small.length <= 26, `${s.text} fits its board`); for (const k of ['back', 'ink']) assert.match(s[k], /^#[0-9a-f]{6}$/); }
 });
+
+test('in 3D, everything that can be visited can be walked to, and nobody walks onto the track', () => {
+  const { plan, block } = require('./course3d.js'), key = (x, z) => `${x},${z}`, seen = new Set(), start = [Math.round(plan.start.x), Math.round(plan.start.z)], todo = [start];
+  const free = (x, z) => { const b = block(x, z, 0.4); return Math.hypot(b.x - x, b.z - z) < 0.01; };
+  for (let at; (at = todo.pop());) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const x = at[0] + dx, z = at[1] + dz; if (seen.has(key(x, z)) || !free(x, z) || !free(at[0] + dx / 2, at[1] + dz / 2)) continue;
+    assert.ok(z < -2 && Math.abs(x) < 800, `${x}, ${z} is on the track`); seen.add(key(x, z)); todo.push([x, z]);
+  }
+  const reach = (p, by, what) => { for (let x = Math.floor(p.x - by); x <= p.x + by + 1; x++) for (let z = Math.floor(p.z - by); z <= p.z + by + 1; z++) if (seen.has(key(x, z)) && Math.hypot(x - p.x, z - p.z) <= by) return; assert.fail(`no way to ${what} at ${p.x}, ${p.z}`); };
+  assert.equal(plan.stalls.length, 6); plan.stalls.forEach((s, i) => reach(s.door, 1.5, `stall ${i + 1}`)); plan.crowd.forEach(c => reach(c, 3, `a fan at the ${c.kind}`)); plan.spots.forEach(s => reach(s, s.r, s.title));
+  reach({ x: 715, z: -11 }, 6, 'the finish');
+  // Wherever someone ends up, they are put somewhere they can be, close by.
+  for (let x = -72; x < 47; x += 1.7) for (let z = -62; z < -8; z += 1.7) { const b = block(x, z, 0.4); assert.ok(Math.hypot(b.x - x, b.z - z) < 14 && Number.isFinite(b.x + b.z)); }
+});
+test('every relative and every fan in 3D has something to say', () => {
+  for (const role of ['wife', 'husband', 'child', 'gran', 'grandad', 'mum', 'dad', 'accountant', 'cousin']) assert.ok(Words.families[role]);
+  for (const kind of ['table', 'queue', 'rail', 'stall', 'ring', 'yard', 'any']) assert.ok(Words.fans[kind].length > 1);
+});

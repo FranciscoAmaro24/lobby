@@ -98,3 +98,34 @@ h2 { font-size: 22px; }
 #result .columns:has(> :nth-child(3)) { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 720px) { #result .columns:has(> :nth-child(3)) { grid-template-columns: 1fr; } }
 @media (pointer: coarse) { .rules a { display: inline-block; padding: 8px 0; } }
+
+/* ---------- walking around in 3D ----------
+   The page stays as it is; the stage fills the screen, and only what is of use there lies on top of it. */
+#walk { position: absolute; right: 8px; top: 8px; z-index: 3; border-color: #17171c; background: #fbfbf8; color: #17171c; font-weight: 650; }
+#walk-says { position: absolute; right: 8px; top: 56px; z-index: 3; margin: 0; padding: 6px 12px; background: #17171c; color: #fff; }
+body.walking { overflow: hidden; }
+body.walking > header, body.walking .lobby-bar, .walking #course, .walking #log, .walking #my-bets, .walking #earn-line, .walking .rules, .walking #card .title, .walking #runners, .walking #players { display: none; }
+.walking #stage { position: fixed; inset: 0; margin: 0; z-index: 5; }
+#yard { display: block; width: 100%; height: 100%; touch-action: none; }
+.walking #banner { bottom: auto; top: 12px; } .walking #service { top: 66px; }
+.joystick { position: absolute; left: 20px; bottom: 20px; width: 112px; height: 112px; border: 2px solid rgba(255, 255, 255, .75); background: rgba(20, 20, 28, .3); touch-action: none; z-index: 2; }
+.joystick .knob { position: absolute; left: 36px; top: 36px; width: 38px; height: 38px; background: rgba(255, 255, 255, .85); pointer-events: none; }
+.bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.bubbles p { position: absolute; left: 0; top: 0; margin: 0; padding: 5px 10px; width: max-content; max-width: min(280px, 80vw); background: #fff; color: #17171c; border: 2px solid #17171c; font-weight: 700; font-size: 15px; }
+.met { position: absolute; left: 8px; top: 8px; margin: 0; padding: 6px 10px; background: rgba(23, 23, 28, .8); color: #fff; font-size: 14px; pointer-events: none; }
+.cart { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 11px 16px; background: #fbfbf8; color: #17171c; border-color: #17171c; font-weight: 650; }
+@media (pointer: coarse) { .cart { left: 20px; bottom: 144px; } }
+.found { position: absolute; left: 8px; top: 48px; width: min(330px, calc(100% - 16px)); max-height: calc(100% - 250px); overflow: auto; padding: 12px 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--ink); z-index: 2; }
+.found p { margin: 6px 0 0; } .found .does { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.found .runner { display: block; } .found .runner canvas { display: none; } .found .prices { margin-top: 8px; }
+.walking #card, .walking #live, .walking #result, .walking #table { position: fixed; z-index: 6; right: 8px; margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--ink); max-width: min(360px, calc(100vw - 16px)); }
+.walking #card, .walking #live { bottom: 8px; } .walking #live:has(#cheer[hidden]):has(#flower[hidden]) #cheer-note { margin: 0; }
+.walking #result { top: 56px; bottom: 8px; overflow: auto; } .walking #table { top: 56px; }
+.walking #slip { position: static; margin: 0; padding: 0; background: none; } .walking #controls { margin: 0; }
+@media (max-width: 700px) {
+  .walking #card, .walking #live { left: 148px; right: 8px; bottom: 20px; padding: 8px; } .walking .chips, .walking .stake label { display: none; }
+  .found { max-height: 42%; top: 48px; font-size: 15px; } .met { font-size: 13px; }
+  .walking #result { top: auto; bottom: 8px; max-height: 60%; }
+  .walking #table { top: auto; bottom: 200px; left: 8px; font-size: 14px; } .walking #banner { top: 48px; }
+}
+@media (pointer: fine) { .joystick { display: none; } }

@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { buildSync } from 'esbuild';
 import { ads, SCRIPTS } from '../src/ads.js';
@@ -10,7 +11,7 @@ import { FINGER } from '../src/windows.js';
 
 if (process.platform === 'win32') { console.error(FINGER); process.exit(1); } // Linux and Macs only
 
-const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist');
+const root = fileURLToPath(new URL('..', import.meta.url)), dist = join(root, 'dist'), MOST = 900_000;
 const replaceOnce = (text, from, to, what) => {
   if (text.split(from).length !== 2) throw new Error(`${what}: expected exactly one ${from}`);
   return text.replace(from, () => to);
@@ -61,12 +62,17 @@ for (const name of readdirSync(dist, { recursive: true }).filter(n => n.endsWith
     .replace(/data-scripts="([^"]*)"/g, (_, list) => `data-scripts="${list.split(' ').filter(Boolean).map(ref => stamp(folder, ref)).join(' ')}"`));
 }
 // What the browser keeps to open the site without a connection (offline/sw.js): all of it but /more/, which can be taken away, and the videos.
-const files = {};
+// The ads' voices are more than half of everything, so each is kept once it has been heard (LATER), and no phone fetches them all.
+const files = {}, later = {}; let first = 0;
 for (const entry of readdirSync(dist, { recursive: true, withFileTypes: true })) {
   if (!entry.isFile() || entry.name.startsWith('.')) continue;
   const file = join(entry.parentPath, entry.name), path = `/${relative(dist, file).split(sep).join('/')}`;
   if (/^\/(more|friends\/videos)\//.test(path)) continue;
-  files[path.replace(/(^|\/)index\.html$/, '$1')] = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+  const data = readFileSync(file), hash = createHash('sha256').update(data).digest('hex').slice(0, 12);
+  if (path.startsWith('/friends/voices/')) { later[path] = hash; continue; }
+  files[path.replace(/(^|\/)index\.html$/, '$1')] = hash; first += /\.(png|jpg|m4a|mp4)$/.test(path) ? data.length : gzipSync(data).length;
 }
-writeFileSync(join(dist, 'sw.js'), `const FILES = ${JSON.stringify(files)};\n${['outbox.js', 'sw.js'].map(f => readFileSync(join(root, 'offline', f), 'utf8')).join('\n')}`);
-console.log(`Built ${APPS.length} apps in dist/`);
+writeFileSync(join(dist, 'sw.js'), `const FILES = ${JSON.stringify(files)}, LATER = ${JSON.stringify(later)};\n${['outbox.js', 'sw.js'].map(f => readFileSync(join(root, 'offline', f), 'utf8')).join('\n')}`);
+// Everyone's phone fetches this much once, and after that only what has changed.
+if (first > MOST) throw new Error(`A first visit would take ${Math.round(first / 1000)} kB, more than ${MOST / 1000}. Make something smaller, or keep it only once it is used (LATER).`);
+console.log(`Built ${APPS.length} apps in dist/. A first visit takes ${Math.round(first / 1000)} kB.`);

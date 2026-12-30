@@ -9,7 +9,7 @@ import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | ads | moreads | offline | rest]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | yard | ads | moreads | offline | rest]: without the last word, everything.
 // Each has its own site and browser, so they can run at the same time, which is much quicker. rest is pages and watashiwa in one.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -25,7 +25,7 @@ function sound(rate = 48_000) {
 }
 const CHROMES = ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome-stable', '/usr/bin/google-chrome', '/opt/google/chrome/chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser', '/snap/bin/chromium'];
 const chrome = spawn(process.env.CHROME || CHROMES.find(p => existsSync(p)) || CHROMES[0],
-  ['--headless=new', '--enable-unsafe-swiftshader' /* 3D without a graphics card */, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=AudioServiceSandbox', `--use-file-for-fake-audio-capture=${dir}/said.wav`, '--remote-debugging-port=0', `--user-data-dir=${dir}/profile`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ['--headless=new', '--enable-unsafe-swiftshader' /* 3D without a graphics card */, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--disable-features=AudioServiceSandbox,MacWebContentsOcclusion', '--disable-backgrounding-occluded-windows' /* a covered window feels no taps */, `--use-file-for-fake-audio-capture=${dir}/said.wav`, '--remote-debugging-port=0', `--user-data-dir=${dir}/profile`, '--no-first-run', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
 const problems = [];
 // Never hang without a word, for example when Chrome stops answering.
 const PATIENCE = part === 'all' || part === 'rest' ? 15 : 5; // minutes; 3D without a graphics card is slow
@@ -79,7 +79,8 @@ try {
       on, run, until,
       /** A finger. On Linux a tab behind another feels nothing, and Input.synthesizeTapGesture never becomes a click. */
       async tap(x, y) {
-        await on('Page.bringToFront'); await on('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        // Not Page.bringToFront, which newer versions of Chrome do not answer, and after which they feel nothing.
+        await cdp('Target.activateTarget', { targetId }); await on('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
         await new Promise(r => setTimeout(r, 60)); await on('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       },
       go: async (path, ready) => { await run('window.__old = true'); await on('Page.navigate', { url: SITE + path }); await until(`!window.__old && document.readyState === 'complete' && (${ready || 'true'})`, `${path} ${ready || ''}`); },
@@ -1173,6 +1174,43 @@ try {
     const carrots = await p.run(`${D}.save.carrots`); await p.run(`window.__old = true; document.getElementById('together').click()`); await p.until(`!window.__old && document.querySelector('#runners button:not(:disabled)')`); await p.until(`${D}.save.carrots === ${carrots}`); assert.equal(await p.run(`document.getElementById('race-name').textContent`), 'Race 1');
     await q.until(`document.querySelectorAll('#players li').length === 1`); Track.now = () => Date.now();
     step('Dead Cert together: one card, one race and one result on two screens, with cheers, and back in the middle');
+  }
+  if (part === 'all' || part === 'yard') {
+    // Behind the races, in 3D: nothing of it is fetched before someone goes in; then the horses, the fans, a bet, a race seen from the stand, and out again.
+    await Promise.all([false, true].map(async phone => {
+      const p = await device(), D = 'window.DeadCert', w = `${D}.walk`, name = phone ? 'yard-phone' : 'yard', wait = ms => new Promise(r => setTimeout(r, ms));
+      if (phone) { await p.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true }); await p.on('Emulation.setTouchEmulationEnabled', { enabled: true }); } else await p.on('Emulation.setDeviceMetricsOverride', { width: 1000, height: 640, deviceScaleFactor: 1, mobile: false });
+      await p.on('Emulation.setFocusEmulationEnabled', { enabled: true });
+      const picture = async what => { if (shots) writeFileSync(join(shots, `${name}-${what}.png`), Buffer.from((await p.on('Page.captureScreenshot')).data, 'base64')); };
+      const fetched = `performance.getEntriesByType('resource').filter(r => /three|3d\\.js/.test(r.name)).length`, stand = (x, z, yaw) => p.run(`Object.assign(${w}.you, { x: ${x}, z: ${z}, yaw: ${yaw} })`);
+      await p.go(`/dev/sign-in?user=${phone ? 'cas' : 'dee'}`); await p.go('/dead-cert/', `document.querySelector('#runners button:not(:disabled)')`);
+      assert.equal(await p.run(fetched), 0); await p.run(`document.getElementById('walk').click()`); await p.until(`${w} && ${w}.renderer.info.render.frame > 2`, 'the 3D place'); assert.ok(await p.run(fetched) >= 6);
+      await wait(400); await picture('start');
+      // To the first stall: who lives there, a pat, and a bet, which is the same bet as on the card.
+      await p.run(`(s => Object.assign(${w}.you, { x: s.door.x, z: s.door.z, yaw: 0 }))(${w}.course.stalls[0])`);
+      await p.until(`document.querySelector('.found h3')?.textContent === '1. ' + ${D}.now.horses[0].name`, 'the first horse'); await p.run(`[...document.querySelectorAll('.found button')].find(b => /^Stroke/.test(b.textContent)).click()`);
+      await p.until(`[...document.querySelectorAll('.bubbles p')].some(b => !b.hidden && b.textContent)`, 'something is said'); await picture('horse');
+      const before = Number(await p.run(`${D}.save.carrots`)); await p.run(`document.querySelector('.found [data-bet="0 win"]').click()`);
+      assert.equal(await p.run(`document.querySelector('.found [data-bet="0 win"]').getAttribute('aria-pressed') + document.querySelector('#runners [data-bet="0 win"]').getAttribute('aria-pressed')`), 'truetrue');
+      // A walk on real keys, and a wall in the way.
+      const at = `[${w}.you.x, ${w}.you.z].join()`, was = await p.run(at); await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'KeyD', key: 'd' }); await p.until(`${at} !== '${was}'`, 'a step'); await p.on('Input.dispatchKeyEvent', { type: 'keyUp', code: 'KeyD', key: 'd' });
+      // Another fan, and the families, on whose stand one can go along.
+      // Q and E do not turn the view: E is for saying hello.
+      const yaw = await p.run(`${w}.you.yaw`); for (const k of ['q', 'e']) { const code = `Key${k.toUpperCase()}`; await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code, key: k }); await wait(250); await p.on('Input.dispatchKeyEvent', { type: 'keyUp', code, key: k }); assert.equal(await p.run(`${w}.you.yaw`), yaw, k); }
+      const unmet = await p.run(`(async () => { const w = ${w}, missed = []; for (const c of w.crowd) { let ok = false; for (let k = 0; k < 8 && !ok; k++) { const a = c.yaw + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.7; Object.assign(w.you, { x: c.x + Math.cos(a) * 2.4, z: c.z - Math.sin(a) * 2.4, yaw: a + Math.PI / 2 }); const end = performance.now() + 2500, was = w.renderer.info.render.frame; while (performance.now() < end && (w.renderer.info.render.frame < was + 5 || performance.now() < end - 2150)) { await new Promise(r => setTimeout(r, 30)); if (w.here?.other === c) { ok = true; break; } } } if (!ok) missed.push(c.name + ' at the ' + c.kind); } return missed; })()`);
+      assert.deepEqual(unmet, [], 'every fan can be met'); await picture('fan');
+      await p.run(`(s => Object.assign(${w}.you, { x: s.x + 9, z: -11, yaw: Math.PI }))(${w}.course.stand.group.position)`); await p.until(`${w}.here?.kind === 'fan'`, 'a family'); await picture('family');
+      await p.run(`Object.assign(${w}.you, { x: -40, z: -20 }); document.querySelector('.cart').click()`); // from anywhere
+      await p.run(`document.getElementById('start').click()`); assert.equal(await p.run(`${D}.save.carrots`), before - 50);
+      await p.until(`${D}.steps > 20`, 'the race'); await p.run(`for (let i = 0; i < 200 && ${D}.mode !== 'funeral'; i++) ${D}.tick(0.05)`); await p.until(`Math.abs(${w}.show.focus.x - ${w}.you.x) < 40`, 'the stand keeps up'); await wait(1500);
+      assert.ok(await p.run(`${w}.you.riding && ${w}.show.horses.every(h => !h.home)`), 'the stand goes along'); await picture('race'); assert.ok(await p.run(`(w => { for (const way of [-1, 0, 1]) for (let x = -3; x < 40; x += 0.05) { const at = w.seat(x, way); if (at < 0.8 || at > 35.2 || Math.abs(at - Math.round(at / 6) * 6) < 0.8) return false; } return w.seat(w.you.slide) === w.you.slide; })(${w})`), 'a place in the cart with no post in the way'); assert.ok(await p.run(`document.querySelector('.found').hidden`), 'nothing in front of the race');
+      await p.run(`for (let i = 0; i < 9000 && ${D}.mode !== 'result'; i++) ${D}.tick(0.05)`); await wait(1500); await p.until(`!document.getElementById('result').hidden`); await picture('result');
+      await p.run(`document.querySelector('#result .primary').click()`); await p.until(`${w}.show.horses[0].home`, 'home again'); await p.run(`document.querySelector('.cart').click()`); assert.ok(await p.run(`!${w}.you.riding && ${w}.you.z < -9`));
+      if (phone) assert.deepEqual(await p.run(`[...document.querySelectorAll('button')].filter(b => b.checkVisibility()).filter(b => { const r = b.getBoundingClientRect(); return r.left < 0 || r.right > 376 || r.height < 32; }).map(b => b.textContent)`), [], 'every button is on the screen, and large enough');
+      const held = await p.run(`JSON.stringify([${w}.renderer.info.memory, ${w}.renderer.info.render.calls, ${w}.renderer.info.render.triangles])`); console.log(`    ${name}: ${held}`);
+      await p.on('Input.dispatchKeyEvent', { type: 'keyDown', code: 'Escape', key: 'Escape' }); await p.until(`!${w} && !document.getElementById('yard') && document.getElementById('course').checkVisibility()`, 'out again');
+    }));
+    step('Dead Cert in 3D: horses, fans, bets and a race from the stand, on a computer and a phone, and nothing fetched before');
   }
   if (part === 'all' || part === 'phone') {
     const q = await device(), wait = ms => new Promise(r => setTimeout(r, ms));

@@ -41,15 +41,15 @@
   }
 
   /**
-   * Listens on the page. typing(): true while an answer is being typed, so its letters do not walk.
+   * Listens on the page. turnKeys: whether Q and E turn the view. typing(): true while an answer is being typed, so its letters do not walk.
    * read() gives combine()'s result and look, how far the mouse or a finger turned the view since the last read, in radians
-   * to the right. A notch of the mouse wheel, either way, is a press of the jump.
+   * to the right, and tilt, the same downwards. A notch of the mouse wheel, either way, is a press of the jump.
    */
-  function attach(element, { typing = () => false } = {}) {
+  function attach(element, { typing = () => false, turnKeys = true } = {}) {
     const held = new Set(), doc = element.ownerDocument, win = doc.defaultView;
-    let before = null, look = 0, stick = null, dragging = null, tapped = false;
+    let before = null, look = 0, tilt = 0, stick = null, dragging = null, tapped = false;
     const down = e => {
-      if (typing() || !WALKING.has(e.code) || e.metaKey || e.ctrlKey) return;
+      if (typing() || !WALKING.has(e.code) || (!turnKeys && /^Key[QE]$/.test(e.code)) || e.metaKey || e.ctrlKey) return;
       if (e.code === 'Space' && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(e.target?.tagName)) return; // Space still presses buttons
       held.add(e.code); e.preventDefault();
       if (e.code === 'Space' && !e.repeat) tapped = true; // a quick tap can be over before the next frame reads the keys
@@ -74,11 +74,11 @@
     });
     const wheel = e => { if (e.deltaY && !e.ctrlKey && !typing()) tapped = true; };
     // Dragging anywhere else turns the camera; while the page has the mouse locked (app.js), moving it is enough.
-    let lastX = null;
-    const turnDown = e => { if (e.target === element || e.target.tagName === 'CANVAS') { lastX = e.clientX; dragging = 'look'; } };
+    let lastX = null, lastY = 0;
+    const turnDown = e => { if (e.target === element || e.target.tagName === 'CANVAS') { lastX = e.clientX; lastY = e.clientY; dragging = 'look'; } };
     const turnMove = e => {
-      if (doc.pointerLockElement) { look += e.movementX * LOCKED; lastX = null; return; }
-      if (dragging === 'look' && lastX !== null) { look += (e.clientX - lastX) * DRAG; lastX = e.clientX; }
+      if (doc.pointerLockElement) { look += e.movementX * LOCKED; tilt += e.movementY * LOCKED; lastX = null; return; }
+      if (dragging === 'look' && lastX !== null) { look += (e.clientX - lastX) * DRAG; tilt += (e.clientY - lastY) * DRAG; lastX = e.clientX; lastY = e.clientY; }
     };
     const turnUp = () => { if (dragging === 'look') dragging = null; lastX = null; };
     win.addEventListener('keydown', down); win.addEventListener('keyup', up); win.addEventListener('blur', clear);
@@ -88,9 +88,9 @@
       read() {
         if (typing()) held.clear();
         const pads = win.navigator.getGamepads ? [...win.navigator.getGamepads()] : [];
-        const r = before = { ...combine({ keys: held, pads, stick }, before), look };
+        const r = before = { ...combine({ keys: held, pads, stick }, before), look, tilt };
         if (tapped && !typing()) r.jump = true;
-        look = 0; tapped = false;
+        look = tilt = 0; tapped = false;
         return r;
       },
       /** A jump from the screen's own button. */

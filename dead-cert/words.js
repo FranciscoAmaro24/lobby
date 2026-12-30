@@ -64,7 +64,27 @@
       fence: ['The fence won.', 'It was a small fence.'], piano: ['B flat.', 'Killed by a piano. Forte.'], stone: ['Watch out for this stone.'], ufo: ['Not actually here.'],
       lightning: ['Well done.'], meteor: ['Wrong place. Wrong time. Wrong rock.'], hole: ['Still falling, probably.'],
     },
-    warm: ['Shall we?', 'HELLO {name}!', 'WAVE, EVERYONE!', 'WHERE ARE THE TOILETS?', 'GOOD LUCK, {parent}!', 'NOBODY DIE TODAY!'],
+// ---------- behind the races, in 3D ----------
+    /** What you see of a relative, before they speak. */
+    families: {
+      wife: 'Married to {name}. Has packed a black dress, just in case. Always does.', husband: 'Married to {name}. Cannot watch. Is watching.', child: 'Has been told it is a very long walk {parent} is going on.',
+      gran: 'Has been to four hundred races and two hundred and ten funerals.', grandad: 'Ran here in his day, uphill, both ways round.', mum: 'Would have preferred {name} to be a dentist.',
+      dad: 'Taught {name} everything {he} knows. Is sorry.', accountant: 'Not family. Comes to every race. Asks about the will.', cousin: 'Nobody is sure whose cousin.',
+    },
+    bios: ['Came for the hats. Stayed because the gate was locked.', 'Has a system. The system is shouting.', 'Used to race. Now has knees and opinions.', 'Is only here until the rain stops. It is not raining.', 'Has not looked at the track once.',
+      'Says {he} knew the winner before {he} was famous, and before {he} was confetti.', 'Bet on a gravestone, for the safety.', 'Is saving this place for someone. It has been three years.', 'Thinks this is an airport.', 'Collects horseshoes. Do not ask from where.'],
+    pats: ['{name} leans on you. {He} is very heavy.', '{name} ate your sleeve.', '{name} says nothing, but warmly.', '{name} would like you to know {he} is ready.', '{name} smells of hay and nerves.', '{name} closes {his} eyes. Please don\'t stop.'],
+    /** The other fans, by where they stand. */
+    fans: {
+      any: ['Lovely day for it. For what? Nobody says.', 'I had carrots on the last one. Now I have none and a ladle.', 'Never bet on a horse that waves goodbye.', 'I only come for the funerals. The cake is better.', 'My cousin exploded here. Best day of his life.', 'Which way is the race? No, don\'t tell me.', 'I am the third wheel. Literally, look at the name tag.'],
+      table: ['These sandwiches are from the last funeral. Still good!', 'Sit down. No, not there, that is Gran\'s.', 'We brought a rug. The rug has seen things.'],
+      queue: ['I have been in this queue since the spring.', 'Is this the queue? I just stood behind somebody.', 'There is one door and I have been thinking about it.'],
+      rail: ['You can feel the ground shake! Or it is my legs.', 'RUN! ...Sorry. Practising.', 'From here you can nearly smell the fear.'],
+      stall: ['Stroke the nose, not the back. The back has plans.', 'I tell them all they will win. One in six, I am a prophet.', 'Don\'t look number three in the eye. Or any of them.'],
+      ring: ['They walk in a circle so they learn where the end is.', 'Look at those ankles. No idea what I am looking for.'],
+      yard: ['The vet is very good. The vet has a lot of coffins.', 'Mind the heap. It has been climbed.', 'I clean the stalls. Ask me nothing.'],
+    },
+        warm: ['Shall we?', 'HELLO {name}!', 'WAVE, EVERYONE!', 'WHERE ARE THE TOILETS?', 'GOOD LUCK, {parent}!', 'NOBODY DIE TODAY!'],
     boards: ['HAY NOW', 'GLUE: LET\'S NOT DISCUSS IT', 'NEIGHBOURHOOD WATCH', 'BUDGET COFFINS, SIX SIZES', 'OATS. JUST OATS.', 'THIS FENCE HAS NEVER LOST', 'LIFE INSURANCE: ASK ABOUT HORSES', 'GRAN\'S SANDWICHES (FUNERALS TOO)', 'DO NOT PET THE WINNER'],
     // The lit boards along the far side, as at a football ground: all of them show one, then all the next. None of these companies exist.
     sponsors: [
