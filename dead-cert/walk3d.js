@@ -98,7 +98,7 @@
         action = you.riding ? null : ['Talk', () => show.say(i, fill(pick(Math.random, k === 1 ? Words.cheer.child : [...(Words.cheer[member.role] || []), ...Words.cheer.any]), h).toUpperCase(), 2.4)];
       } else if (p.kind === 'other' && p.other.kind === 'wizard') {
         const tips = on.advice(), w = p.other, k = tips?.length ? told % tips.length : 0;
-        parts.push(el('h3', { textContent: w.name }), el('p', { className: 'chat', textContent: 'Sees all. Has been wrong before, but in a hat.' }));
+        parts.push(el('h3', { textContent: w.name }), el('p', { className: 'chat', textContent: 'Sees all. Some of it is even there.' }));
         parts.push(el('p', { className: 'tip', textContent: racing ? 'Not now. I am watching it happen. I knew it would, whatever it is.' : tips?.length ? tips[k] : 'The mist is thick. Give it a moment.' }));
         if (!racing && tips?.length) action = [`Ask more, ${k + 1} of ${tips.length}`, () => { told++; say3(p.key, w.lines[w.next++ % w.lines.length], p); look(p); }];
       } else if (p.kind === 'other') { parts.push(el('h3', { textContent: p.other.name }), el('p', { textContent: fill(pick(random(mix(seed, p.other.name.length, p.other.next)), Words.bios), p.other) })); action = ['Talk', () => { const c = p.other; say3(p.key, fill(c.lines[c.next++ % c.lines.length], c), p); }]; }

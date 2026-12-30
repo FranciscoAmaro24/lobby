@@ -136,10 +136,21 @@ test('every relative and every fan in 3D has something to say', () => {
 test('the wizard gives advice on every race, from the card alone', () => {
   const Wizard = require('./wizard.js'); for (const { id } of Horses.QUIRKS) assert.ok(id === 'plain' || id === 'zebra' || Wizard.QUIRKS[id], id);
   for (let k = 1; k < 25; k++) {
-    const horses = field(k), graves = k % 3 ? [{ lane: k % 6, x: 300, name: 'A' }, { lane: k % 6, x: 400, name: 'B' }] : [], prices = Race.prices(horses, graves, k, 60), says = Wizard.advice(horses, graves, prices);
+    const horses = field(k), graves = k % 3 ? [{ lane: k % 6, x: 300, name: 'A' }, { lane: k % 6, x: 400, name: 'B' }] : [], prices = Race.prices(horses, graves, k, 60), says = Wizard.sound(horses, graves, prices);
     assert.ok(says.length >= 6 && says.length <= 9, `${says.length}`); for (const t of says) { assert.doesNotMatch(t, /[{}]|undefined|NaN/); assert.ok(t.length < 210, t); }
     const best = prices.reduce((a, p, i) => (p.win < prices[a].win ? i : a), 0); assert.ok(says[0].includes(horses[best].name)); if (graves.length) assert.ok(says.some(t => t.includes('7 of them') && t.includes(horses[k % 6].name)));
   }
+});
+test('some of what the wizard says is wrong and some is useless, for every race, and he does not change his mind', () => {
+  const Wizard = require('./wizard.js'), first = {}, said = new Set();
+  for (let k = 1; k < 200; k++) {
+    const horses = field(k), prices = Race.prices(horses, [], k, 20), says = Wizard.reading(horses, [], prices), count = kind => says.filter(s => s.kind === kind).length;
+    assert.deepEqual([count('sound'), count('wrong'), count('useless')], [4, 2, 2]); assert.equal(new Set(says.map(s => s.text)).size, 8); assert.deepEqual(Wizard.advice(horses, [], prices), says.map(s => s.text)); assert.deepEqual(Wizard.reading(horses, [], prices), says);
+    for (const { text, kind } of says) { assert.doesNotMatch(text, /[{}]|undefined|NaN/); assert.ok(text.length < 210, text); if (kind === 'sound') assert.ok(Wizard.sound(horses, [], prices).includes(text)); else said.add(text.replace(new RegExp(horses.map(h => h.name.replace(/[^\w ]/g, '.')).join('|'), 'g'), '')); }
+    const tout = says.find(s => /cannot lose today/.test(s.text)); if (tout) { const dear = Math.max(...prices.map(p => p.win)); assert.ok(horses.some((h, i) => prices[i].win === dear && tout.text.startsWith(h.name)), 'the outsider'); }
+    first[says[0].kind] = true;
+  }
+  assert.equal(Object.keys(first).length, 3, 'any kind may come first'); assert.ok(said.size >= Wizard.USELESS.length + 8);
 });
 test('what the wizard says about cheering is true: after the last fence it helps, and costs nobody their life', () => {
   const wins = [0, 0, 0], died = [0, 0, 0], last = Race.FENCES.at(-1) + Race.LEAP; // no cheers, cheers after the last fence, cheers from the start
