@@ -55,6 +55,21 @@ passes on where they are (five times a second at most, nothing while they stand 
 
 A new quirk or hat needs its looks in `horse3d.js` as well as in `draw.js`.
 
+## Prizes
+
+A race with 50 carrots or more on it that ends in a profit gives one thing you do not have yet (`prizes.js`): something for your hand, head, face, back or
+clothes, or a thing to put down. The longer the odds of the bet that came in, the rarer. The first is always a tool. They are kept in the account as
+`dead-cert.prizes.v1`; two devices' prizes are joined. Like other progress it is what the page says it is: prizes are worth no carrots.
+
+In 3D, `Things` (Q) opens the bag. F, a click, or the `Use` button uses what is in your hand; 1 to 8 change it; G or the right button leaves what the
+beam holds hanging in the air. Things can be stacked, stood on, tied to balloons and blown up, and people can be knocked over for a moment, though not in the
+cart and not twice in a row. Nothing gets onto the track, and the race does not notice.
+
+- `bag.js`: winning, keeping and wearing them. `gear3d.js`: how they look.
+- `toys.js`: how things fly, bounce, stack and burst, without a screen, and which messages about them make sense.
+- `toys3d.js`: the tools, and telling the others. Every page moves things for itself; whoever touched one last says how it left and where it came to rest. The site
+  passes that on (`track.js`), with a limit for each person, and keeps none of it: your things leave with you.
+
 ## Files
 
 - `horses.js`: names, quirks, families and random numbers from a seed. To add a quirk, add it to `QUIRKS`, and its looks to `draw.js`.

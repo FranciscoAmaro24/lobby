@@ -153,3 +153,34 @@ test('what the wizard says about cheering is true: after the last fence it helps
   }
   assert.ok(wins[1] > wins[0] * 1.05, `wins ${wins}`); assert.ok(died[1] <= died[0] + 3 && died[2] > died[0], `deaths ${died}`);
 });
+
+const Prizes = require('./prizes.js'), Toys = require('./toys.js'), open = { block: (x, z) => ({ x, z }) };
+test('a prize for a real win only, rarer for longer odds, and never twice', () => {
+  const bet = (stake, pays, back) => ({ stake, pays, back });
+  assert.equal(Prizes.worth([bet(100, 3, 300)]), 3); assert.equal(Prizes.worth([bet(100, 3, 0)]), 0); assert.equal(Prizes.worth([bet(10, 3, 30)]), 0); assert.equal(Prizes.worth([bet(100, 2, 200), bet(300, 9, 0)]), 0); assert.equal(Prizes.worth([]), 0);
+  const rng = Horses.random(5), tools = Prizes.ITEMS.filter(x => x.slot === 'tool').map(x => x.id), mean = pays => { let sum = 0; for (let k = 0; k < 3000; k++) sum += Prizes.RARITY.get(Prizes.roll(rng, pays, ['pan']).rarity).rank; return sum / 3000; };
+  for (let k = 0; k < 50; k++) assert.ok(tools.includes(Prizes.roll(rng, 2, []).id)); assert.ok(mean(20) > mean(1.5) + 0.7);
+  const have = []; for (let x; (x = Prizes.roll(rng, 2, have));) { assert.ok(!have.includes(x.id)); have.push(x.id); } assert.equal(have.length, Prizes.ITEMS.length);
+  assert.equal(new Set([...Prizes.ITEMS, ...Prizes.FREE].map(x => x.id)).size, Prizes.ITEMS.length + Prizes.FREE.length); for (const x of [...Prizes.ITEMS, ...Prizes.FREE]) { assert.ok(Prizes.SLOT_IDS.has(x.slot) && Prizes.RARITY.has(x.rarity)); if (x.slot === 'thing') assert.ok(Toys.KINDS[x.id], x.id); }
+  assert.deepEqual(Prizes.load('{"items":{"pan":1,"x":1,"bucket":0},"worn":{"tool":"pan","hat":"bucket","face":"pan"}}').worn, { tool: 'pan' }); assert.deepEqual(Prizes.load('[').items, {}); assert.deepEqual(Prizes.wearable({ hat: 'pan', tool: 'beam', thing: 'duck', constructor: 'pan' }), { tool: 'beam' });
+});
+const settle = (world, seconds = 8) => { const all = []; for (let t = 0; t < seconds; t += 1 / 60) all.push(...world.step(1 / 60)); return all; };
+test('things fall, stack, can be stood on, fly from a blow and come to rest above the ground', () => {
+  const w = Toys.create(open), a = w.put('a-1', 'crate', [0, 3, 0]), b = w.put('a-2', 'crate', [0.1, 6, 0.1]); settle(w);
+  assert.ok(a.still && b.still, 'at rest'); assert.ok(Math.abs(a.p[1] - 0.45) < 0.02, `${a.p}`); assert.ok(Math.abs(b.p[1] - 1.35) < 0.05, `${b.p}`); assert.ok(Math.abs(w.floor(0, 0, 1.6) - 1.8) < 0.06); assert.equal(w.floor(0, 0, 0), 0); assert.equal(w.floor(5, 0, 2), 0);
+  w.hit(a, [9, 4, 0]); settle(w); assert.ok(a.p[0] > 2 && a.still); assert.ok(b.still && b.p[1] < 0.6, 'what stood on it has come down');
+  for (const kind of Object.keys(Toys.KINDS)) { if (Toys.KINDS[kind].shot !== undefined || kind === 'drum') continue; const z = Toys.create(open), t = z.put('k-1', kind, [0, 2, 0], [6, 5, -3], [0.4, 1, 0.3], [5, 2, -6]); settle(z, 20); assert.ok(t.still, `${kind} comes to rest`); assert.ok(Math.abs(t.p[1] - t.half[1]) < 0.02, kind); assert.ok(t.p.every(Number.isFinite)); }
+});
+test('three balloons lift a piano until they burst; a drum goes off when it is dropped, a shot when it touches anything', () => {
+  const w = Toys.create(open), p = w.put('a-1', 'piano', [0, 0.65, 0]); settle(w, 1); for (let k = 0; k < 3; k++) w.balloon(p); settle(w, 5); assert.ok(p.p[1] > 2.5, `${p.p}`); settle(w, 60); assert.ok(p.still && p.p[1] < 1.4);
+  w.put('a-2', 'drum', [9, 0.5, 0]); assert.ok(!settle(w, 2).some(e => e.type === 'bang')); w.put('a-3', 'drum', [9, 8, 9]); assert.ok(settle(w, 3).some(e => e.type === 'bang' && e.toy.id === 'a-3')); assert.ok(!w.all.has('a-3'));
+  w.put('a-4', 'carrot', [-6, 0.6, 0], [25, 0, 0]); assert.ok(settle(w, 1).some(e => e.type === 'bang' && Math.abs(e.toy.p[0]) < 2.2)); const was = p.p[0]; w.boom([p.p[0] - 1, 0, p.p[2]], 16, 6); settle(w); assert.ok(p.p[0] > was + 0.5);
+});
+test('nothing gets onto the track or through a wall, however hard it is thrown', () => {
+  const { block } = require('./course3d.js'), w = Toys.create({ block }), rng = Horses.random(3); for (let k = 0; k < 14; k++) w.put(`a-${k}`, k % 2 ? 'duck' : 'crate', [-20 + k * 2, 2, -20], [(rng() - 0.5) * 80, rng() * 20, (rng() - 0.5) * 80]);
+  for (let t = 0; t < 600; t++) { w.step(1 / 60); for (const o of w.all.values()) assert.ok(o.p[2] < -10 && o.p[2] > -61 && o.p[1] > 0, `${o.p}`); }
+});
+test('only sensible deeds are passed on', () => {
+  const toy = { id: 'ab12-3', kind: 'duck', p: [1.234, 2, 3], v: [0, 0, 0], a: [0, 0, 0], w: [0, 0, 0], held: true, extra: 'x' }, out = Toys.clean({ toy }); assert.deepEqual(out.toy.p, [1.23, 2, 3]); assert.equal(out.toy.extra, undefined); assert.equal(out.toy.held, true);
+  for (const bad of [null, 5, {}, { toy: { ...toy, kind: 'constructor' } }, { toy: { ...toy, id: '../x' } }, { toy: { ...toy, p: [1, 2] } }, { toy: { ...toy, v: [99, 0, 0] } }, { gone: 'x' }, { boom: { p: [0, 0, 0], big: 9 } }, { hit: { to: 5, v: [0, 0, 0] } }]) assert.equal(Toys.clean(bad), null);
+});

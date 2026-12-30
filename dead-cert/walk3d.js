@@ -6,7 +6,7 @@
   const T = root.THREE, { pick, random, mix, fill, COATS, NAMES } = root.Horses, { Words, Wizard } = root;
   const EYE = 1.7, SPEED = 5, SMOOTH = 1 / 48, QUICK = 14, FAR = 70, // QUICK: how soon you are at full speed
      HOP = 4.2, BODY = 1.55, OWN_WAY = 3, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: the place at its rail, a family's part of it, and how far to keep from a post
-    GRAVITY = 13;
+    GRAVITY = 13, LYING = 1.3, HARD = 9.5, SAFE = 1.2, SPRING = 0.82; // LYING: seconds on your back after a knock; HARD: landing this fast knocks you over; SAFE: seconds without another knock; SPRING: of the enormous duck
   /** What is given up, bit by bit, when frames come too late: dots, and how often the shadows are drawn anew (every so many frames; 0 for no shadows). */
   const LEVELS = [{ dots: 1, shade: 2 }, { dots: 0.8, shade: 4 }, { dots: 0.62, shade: 4 }, { dots: 0.62, shade: 0 }, { dots: 0.45, shade: 0 }];
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,23 +25,51 @@
   /**
    * box: the element to fill. on: { horse(i) -> an element with all there is to know and the bets, epitaph(name) -> text or null,
    * family(i) -> the horse, act(name) for sounds, closed(), house() -> the shared course or null when alone, me() -> your name,
-   * advice() -> what the wizard has to say about the next race, or null, person(name) -> what is known of them, join() to go to the shared course }.
+   * advice() -> what the wizard has to say about the next race, or null, person(name) -> what is known of them, worn() -> what you have on (bag.js), join() to go to the shared course }.
    */
   function create(box, on) {
     const canvas = el('canvas', { id: 'yard' }), bubbles = el('div', { className: 'bubbles' }), panel = el('section', { className: 'found', hidden: true }), hint = el('p', { className: 'met' }), cart = el('button', { type: 'button', className: 'cart', textContent: 'Get in the cart' }), company = el('p', { className: 'company' }), join = el('button', { type: 'button', className: 'join', textContent: 'Walk with others' });
+    const bagButton = el('button', { type: 'button', className: 'things' }), aim = el('div', { className: 'aim', hidden: true }), using = el('div', { className: 'using', hidden: true }), useButton = el('button', { type: 'button', textContent: 'Use' }), hangButton = el('button', { type: 'button', textContent: 'Leave it hanging', hidden: true }); using.append(hangButton, useButton);
     canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', 'The racecourse in 3D. What you stand in front of is described in words.');
     const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power' }); // throws where there is no 3D
     const coarse = matchMedia('(pointer: coarse)').matches, shadows = !coarse;
     const most = Math.min(root.devicePixelRatio || 1, coarse ? 1.25 : 1.5); let level = 0, W = 0, H = 0;
     renderer.shadowMap.enabled = shadows; renderer.shadowMap.autoUpdate = false;
-    box.append(canvas, bubbles, panel, hint, cart, company, join); join.hidden = Boolean(on.house()); join.addEventListener('click', on.join);
+    bagButton.textContent = coarse ? 'Things' : 'Things (Q)'; box.append(canvas, bubbles, panel, hint, cart, company, join, bagButton, aim, using); join.hidden = Boolean(on.house()); join.addEventListener('click', on.join);
     const scene = new T.Scene(), camera = new T.PerspectiveCamera(62, 1, 0.1, 1200);
     const course = root.Course3D.create(scene, { sky: 0, shadows }), show = root.Show3D.create(scene, course, { calm: calm.matches });
-    const you = { x: course.start.x, z: course.start.z, yaw: course.start.yaw, tilt: 0, up: 0, rise: 0, riding: false, bob: 0 }, pace = { x: 0, y: 0 };
+    const you = { x: course.start.x, z: course.start.z, yaw: course.start.yaw, tilt: 0, up: 0, rise: 0, riding: false, bob: 0, vx: 0, vz: 0, down: 0, safe: 0, fling }, pace = { x: 0, y: 0 };
     const people = root.People3D.create(scene, course, on), mirror = root.People3D.mirror(scene, course.mirror, { sharp: coarse ? 0.7 : 0.85, smooth: coarse ? 0 : 4 });
     if (on.house()) { const beside = course.block(you.x + (Math.random() - 0.5) * 4, you.z + (Math.random() - 0.5) * 4, 0.4); you.x = beside.x; you.z = beside.z; } // not all on one spot
     const input = root.Input.attach(box, { turnKeys: false, typing: () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) });
     let told = 0, t = 0, seed = 0, horses = [], crowd = [], stones = [], extras = [], here = null, met = new Set(), says = [], over = false, racing = false, moved = false, looked = 0;
+
+    const toys = root.Toys3D.create(scene, course, { on, you, people, camera, targets, side: coarse ? 1 : -1 }); // on a computer the card lies over the right hand
+
+    // ---------- what is in your hand, and your bag ----------
+    let bag = null;
+    /** Thrown off your feet by something: v is how fast, in metres a second. soft: only pushed (your own shot). */
+    function fling(v, soft = false) {
+      if (you.riding || (!soft && you.safe > 0)) return; you.vx += v[0]; you.vz += v[2]; you.rise = Math.max(-20, Math.min(18, you.rise + v[1])); you.up += 0.01; const fast = Math.hypot(you.vx, you.vz); if (fast > 22) { you.vx *= 22 / fast; you.vz *= 22 / fast; }
+      if (!soft && Math.hypot(...v) > 7) { you.down = LYING; you.safe = LYING + SAFE; on.act('thud'); }
+    }
+    /** The fans and horses, who have opinions about being hit. */
+    function targets() {
+      const list = crowd.filter(c => c.model).map(c => ({ x: c.x, z: c.z, high: 1.3, ouch() { c.jolt = 0.5; if (c.kind === 'wizard') say3(`other ${c.name}`, 'I FORESAW THIS', { x: c.x, z: c.z, other: c }); else say3(`other ${c.name}`, pick(Math.random, Words.ouch), { x: c.x, z: c.z, other: c }); on.act('neigh'); } }));
+      for (const h of show.horses) if (h.home) { const d = course.stalls[h.i].door; list.push({ x: d.x, z: d.z, high: 1.5, ouch() { show.pat(h.i); on.act('neigh'); say3(`horse ${h.i}`, pick(Math.random, Words.ouch), { kind: 'horse', x: d.x, z: d.z }); } }); }
+      return list;
+    }
+    function holdNow() { const id = root.Bag.worn().tool || null; if (id !== toys.held) toys.hold(id); aim.hidden = !toys.held; using.hidden = !(coarse && toys.held); if (!toys.held && document.pointerLockElement === canvas) document.exitPointerLock(); }
+    const unlisten = root.Bag.changed(holdNow); holdNow();
+    function openBag() { if (bag) return shutBag(); toys.press(false); if (document.pointerLockElement === canvas) document.exitPointerLock(); box.classList.add('packing'); bag = root.Bag.open(box, { put: kind => { if (you.riding) ride(); toys.spawn(kind); }, clear: () => toys.clear(), close: shutBag }); }
+    function shutBag() { bag?.close(); bag = null; box.classList.remove('packing'); }
+    bagButton.addEventListener('click', () => { openBag(); bagButton.blur(); });
+    useButton.addEventListener('pointerdown', e => { e.preventDefault(); useButton.setPointerCapture(e.pointerId); toys.press(true); }); for (const up of ['pointerup', 'pointercancel']) useButton.addEventListener(up, () => toys.press(false)); useButton.addEventListener('contextmenu', e => e.preventDefault());
+    hangButton.addEventListener('click', () => toys.freeze());
+    // With a mouse: a click uses it and takes hold of the mouse, so that looking is aiming; the right button leaves what the beam holds hanging.
+    const mouseDown = e => { if (e.pointerType !== 'mouse' || !toys.held) return; if (e.button === 2) { toys.freeze(); return; } if (e.button) return; if (document.pointerLockElement !== canvas) { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* then by dragging */ } } toys.press(true); };
+    let freed = -1e9; const lockChange = () => { if (!document.pointerLockElement) { freed = performance.now(); toys.press(false); } }; document.addEventListener('pointerlockchange', lockChange);
+    const mouseUp = e => { if (e.pointerType === 'mouse') toys.press(false); }, menu = e => { if (toys.held) e.preventDefault(); }; canvas.addEventListener('pointerdown', mouseDown); addEventListener('pointerup', mouseUp); canvas.addEventListener('contextmenu', menu);
 
     // ---------- who and what is here ----------
     function set(field, graves, sky, more = {}) {
@@ -112,7 +140,7 @@
     }
     function say3(key, text, p) { says = says.filter(s => s.key !== key).slice(-3); says.push({ key, text, at: new T.Vector3(p.x, p.kind === 'horse' ? 2.3 : p.other?.kind === 'wizard' ? 3.1 : 2.15, p.kind === 'horse' ? p.z - 2.4 : p.z), left: 3 }); }
     function hintNow() {
-      if (!moved && !coarse && !met.size) { hint.textContent = 'W A S D to walk, drag to look around, E to say hello'; return; }
+      if (!moved && !coarse && !met.size) { hint.textContent = 'W A S D to walk, drag to look around, E to say hello, Q for your things'; return; }
       const of = kind => [...met].filter(k => k.startsWith(kind)).length, fans = of('fan') + of('other');
       hint.textContent = `Met: ${of('horse')} of 6 horses, ${fans} of ${24 + crowd.length} fans`;
     }
@@ -135,14 +163,20 @@
       cart.textContent = you.riding ? 'Get out of the cart' : 'Get in the cart'; look(null);
     }
     cart.addEventListener('click', () => { ride(); cart.blur(); });
-    const key = e => { if (e.code === 'KeyE' && !e.repeat && action && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) action[1](); };
-    addEventListener('keydown', key);
+    const key = e => {
+      if (e.repeat || e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (e.code === 'KeyE') action?.[1](); else if (e.code === 'KeyQ') openBag(); else if (e.code === 'KeyF') toys.press(true); else if (e.code === 'KeyG') toys.freeze();
+      else if (/^Digit[1-9]$/.test(e.code)) { const id = root.Bag.tools()[e.code[5] - 1]; if (id) root.Bag.wear(id); }
+    };
+    const keyUp = e => { if (e.code === 'KeyF') toys.press(false); };
+    addEventListener('keydown', key); addEventListener('keyup', keyUp);
 
     // ---------- moving ----------
     function walk(dt) {
       const c = input.read(); you.yaw -= c.look + c.turn * 2 * dt; you.tilt = Math.max(-0.9, Math.min(0.9, you.tilt - (c.tilt || 0)));
       // Off and to a stop in a few frames, not in one.
       const soon = 1 - Math.exp(-dt * QUICK); for (const a of ['x', 'y']) { pace[a] += (c.move[a] - pace[a]) * soon; if (!c.move[a] && Math.abs(pace[a]) < 0.01) pace[a] = 0; }
+      if (you.down) { you.down = Math.max(0, you.down - dt); pace.x = pace.y = 0; c.jump = false; } you.safe = Math.max(0, you.safe - dt);
       const sin = Math.sin(you.yaw), cos = Math.cos(you.yaw), go = Math.min(1, Math.hypot(pace.x, pace.y));
       const dx = (cos * pace.x - sin * pace.y) * SPEED * dt, dz = (-sin * pace.x - cos * pace.y) * SPEED * dt;
       if (c.look || c.tilt || c.turn) looked = OWN_WAY; else looked -= dt;
@@ -154,14 +188,21 @@
         }
         you.slide = seat(you.slide + dx, dx); you.x = course.stand.group.position.x + you.slide; you.z = course.stand.group.position.z + INSIDE; return;
       }
-      let x = you.x + dx, z = you.z + dz;
+      let x = you.x + dx + you.vx * dt, z = you.z + dz + you.vz * dt; const under = toys.world.under(you.x, you.z, you.up), air = you.up > under.top + 0.02, slow = Math.exp(-dt * (air ? 0.4 : 5)); you.vx *= slow; you.vz *= slow; if (Math.hypot(you.vx, you.vz) < 0.05) you.vx = you.vz = 0;
       for (const o of crowd) { // round the other fans, whose heads stick out in front
         const ox = x - o.x - Math.cos(o.yaw) * 0.35, oz = z - o.z + Math.sin(o.yaw) * 0.35, far = Math.hypot(ox, oz); if (far < BODY && far > 0.01) { x += ox / far * (BODY - far); z += oz / far * (BODY - far); }
       }
-      const free = course.block(x, z, 0.4); you.x = free.x; you.z = free.z;
+      const past = toys.world.shove(x, z, you.up, dt ? (x - you.x) / dt : 0, dt ? (z - you.z) / dt : 0), free = course.block(past.x, past.z, 0.4); you.x = free.x; you.z = free.z;
       if (dx || dz) moved = true;
-      if (c.jump && !you.up) you.rise = HOP;
-      if (you.rise || you.up) { you.rise -= GRAVITY * dt; you.up = Math.max(0, you.up + you.rise * dt); if (!you.up) you.rise = 0; }
+      const ground = toys.world.under(you.x, you.z, you.up), stands = you.up <= ground.top + 0.02;
+      if (c.jump && stands) { you.rise = HOP; you.up = ground.top + 0.021; }
+      if (you.rise > 0 || you.up > ground.top) {
+        you.rise -= GRAVITY * dt; you.up += you.rise * dt;
+        if (you.up <= ground.top) {
+          const fast = -you.rise; you.up = ground.top; you.rise = 0;
+          if (ground.toy?.kind === 'duck' && fast > 2) { you.rise = Math.min(13, fast * SPRING + 2.4); you.up += 0.021; on.act('boing'); } else if (fast > HARD && !you.down) { you.down = LYING * 0.7; on.act('thud'); }
+        }
+      } else { you.up = ground.top; you.rise = 0; }
       you.bob += go * dt * 9;
     }
     function resize() {
@@ -191,7 +232,8 @@
       if (!level) first = mean;
       if (level < LEVELS.length - 1) setLevel(level + 1); else { given = true; if (mean > first * 0.85) setLevel(0); }
     }
-    let check = 0, seen = null, drawn = 0;
+    let check = 0, seen = null, drawn = 0, lying = 0;
+    const inMirror = yes => { people.show(yes); toys.show(yes); };
     function frame(dt, view) {
       if (over) return; t += dt; resize(); walk(dt);
       // The page hands over the same view each time; who is looking goes with it.
@@ -199,17 +241,19 @@
       course.frame(dt, { t, x: you.x }); show.frame(dt, view); if (racing !== Boolean(view.race)) { racing = !racing; if (here?.other?.kind === 'wizard') look(here); }
       if (you.riding) you.x = course.stand.group.position.x + you.slide;
       for (const c of crowd) {
-        const far = Math.hypot(c.x - you.x, c.z - you.z); c.model.group.visible = far < 130; if (far > 60 && Math.random() < 0.6) continue;
+        const far = Math.hypot(c.x - you.x, c.z - you.z); c.model.group.visible = far < 130; if (c.jolt) { c.jolt = Math.max(0, c.jolt - dt); c.model.group.position.y = Math.sin(c.jolt / 0.5 * Math.PI) * 0.5; } if (far > 60 && Math.random() < 0.6) continue;
         const turn = far < 5 ? Math.atan2(-(you.z - c.z), you.x - c.x) - c.yaw : 0, side = Math.atan2(Math.sin(turn), Math.cos(turn));
         c.model.pose({ t: t + c.beat, look: Math.max(-0.9, Math.min(0.9, side)), bow: Math.max(0, Math.sin(t * 0.4 + c.beat)) * 0.15, mouth: here?.other === c && says.some(s => s.key === here.key) && Math.sin(t * 12) > 0, joy: racing && c.kind === 'rail' ? 0.6 : 0 });
       }
       const sway = calm.matches ? 0 : Math.sin(you.bob) * 0.035, jolt = calm.matches ? 0 : (show.shake || 0) * 0.12;
       camera.position.set(you.x + (Math.random() - 0.5) * jolt, EYE + you.up + sway + (you.riding ? course.stand.floor : 0) + (Math.random() - 0.5) * jolt, you.z);
-      camera.rotation.set(you.tilt, you.yaw, 0, 'YXZ'); camera.updateMatrixWorld(); people.frame(dt, you);
+      // Knocked over, you lie on your back and look at the sky for a while.
+      lying += ((you.down > 0 ? 1 : 0) - lying) * Math.min(1, dt * 8); if (lying < 0.005) lying = 0; camera.position.y -= lying * 1.25;
+      camera.rotation.set(you.tilt + lying * (0.75 - you.tilt * 0.6), you.yaw, calm.matches ? 0 : lying * 0.35, 'YXZ'); camera.updateMatrixWorld(); people.frame(dt, you); toys.frame(dt); hangButton.hidden = !toys.carried;
       if ((check -= dt) < 0) { check = 0.15; const p = findHere(); if (p?.key !== here?.key) look(p); companyNow(); }
       canvas.style.filter = show.dim > 0.01 ? `brightness(${(1 - 0.45 * show.dim).toFixed(2)}) saturate(${(1 - 0.3 * show.dim).toFixed(2)})` : '';
       const { shade } = LEVELS[level]; renderer.shadowMap.needsUpdate = shade > 0 && drawn % shade === 0;
-      if (drawn++) mirror.draw(renderer, camera, people.show); renderer.render(scene, camera); drawSpeech(dt);
+      if (drawn++) mirror.draw(renderer, camera, inMirror); renderer.render(scene, camera); drawSpeech(dt);
       const at = performance.now(); if (before) keepUp((at - before) / 1000); before = at;
     }
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); on.closed(); });
@@ -220,11 +264,15 @@
       /** The prices or the bets have changed. */
       refresh() { if (here?.kind === 'horse' || here?.kind === 'person' || here?.other?.kind === 'wizard') look(here); },
       ride() { if (!you.riding) ride(); },
+      /** Something done by someone else (toys3d.js). */
+      did: d => toys.did(d),
+      /** Escape: closes what lies open, or lets go of the mouse. True if there was anything. */
+      back() { if (bag) { shutBag(); return true; } if (document.pointerLockElement === canvas) { document.exitPointerLock(); return true; } return performance.now() - freed < 400; /* the same Escape that has just let go of the mouse */ },
       close() {
-        over = true; removeEventListener('keydown', key); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart, company, join]) e.remove(); people.close(); mirror.close();
+        over = true; removeEventListener('keydown', key); removeEventListener('keyup', keyUp); removeEventListener('pointerup', mouseUp); document.removeEventListener('pointerlockchange', lockChange); unlisten(); shutBag(); if (document.pointerLockElement === canvas) document.exitPointerLock(); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart, company, join, bagButton, aim, using]) e.remove(); toys.close(); people.close(); mirror.close();
         scene.traverse(o => { o.geometry?.dispose(); }); renderer.dispose(); renderer.forceContextLoss();
       },
-      you, people, mirror, course, show, scene, camera, renderer, get here() { return here; }, get level() { return level; }, get crowd() { return crowd; },
+      you, people, toys, mirror, course, show, scene, camera, renderer, get here() { return here; }, get level() { return level; }, get crowd() { return crowd; },
     };
   }
   root.Walk3D = { create };

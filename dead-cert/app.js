@@ -278,7 +278,7 @@
     const money = el('p', { className: 'money' });
     if (!staked) money.textContent = 'You had nothing on it.';
     else money.append(el('span', { className: net >= 0 ? 'up' : 'down', textContent: net > 0 ? `You won ${carrots(net)}.` : net < 0 ? `You lost ${carrots(-net)}.` : 'You broke even.' }), ` ${count(staked)} staked, ${count(back)} back.`);
-    const next = el('button', { type: 'button', className: 'primary', textContent: 'Next race' });
+    const prize = window.Bag.win(horses, settled), next = el('button', { type: 'button', className: 'primary', textContent: 'Next race' });
     next.addEventListener('click', () => { newRace(); $('stage').scrollIntoView({ block: 'start' }); });
     const row = (h, text, more) => el('li', {}, cloth(h), el('span', { textContent: text }), el('span', { textContent: more }));
     const columns = el('div', { className: 'columns' });
@@ -286,7 +286,7 @@
     columns.append(el('div', {}, el('h3', { textContent: 'Finish' }), el('ol', {}, ...order.map((i, k) => row(horses[i], horses[i].name, k ? ['', '2nd', '3rd', '4th', '5th', '6th'][k] : '1st, exploded')), ...deaths.map(d => row(horses[d.i], horses[d.i].name, `killed by ${W.how[d.how]}`)))));
     if (everyone?.length) columns.append(el('div', {}, el('h3', { textContent: 'Everyone' }), el('ol', {}, ...everyone.map(b => { const n = b.back - b.staked, li = el('li', {}, el('span', { textContent: b.name }), el('span', { textContent: n > 0 ? `+${count(n)}` : n < 0 ? `−${count(-n)}` : '0' })); li.lastChild.className = n < 0 ? 'down' : 'up'; return li; }))));
     const heirs = deaths.length ? el('p', { textContent: deaths.length === 1 ? `${horses[deaths[0].i].name}'s gravestone stays on the track, and a relative wants revenge.` : `${deaths.length} new gravestones stay on the track, and their relatives want revenge.` }) : '';
-    $('result').replaceChildren(...(away ? [el('p', { textContent: 'You left during the race, so it finished without you.' })] : []), el('h2', { textContent: `${winner.name} won, and is now ${W.into[into]}` }), money, next, columns, heirs);
+    $('result').replaceChildren(...(away ? [el('p', { textContent: 'You left during the race, so it finished without you.' })] : []), el('h2', { textContent: `${winner.name} won, and is now ${W.into[into]}` }), money, ...(prize ? [window.Bag.card(prize, walk ? null : () => { if (!walk) comeIn(); })] : []), next, columns, heirs);
     show('result'); if (net > 0) Sound.play('coins');
     next.focus({ preventScroll: true });
   }
@@ -367,7 +367,7 @@
       }
       if (what === 'lost' && mode === 'card' && now) drawSlip();
       if (house.card) drawTable(); else if (what === 'lost') $('table-says').textContent = 'The others cannot be reached without a connection. Trying again; you can race alone meanwhile.';
-      if (what === 'card') backIn();
+      if (what === 'card') backIn(); if (what === 'did') walk?.did(m);
     });
     setInterval(() => { if (house.card && house.closes !== null) drawTable(); }, 500);
   }
@@ -415,7 +415,7 @@
     try {
       if (!window.Walk3D) for (const src of $('walk').dataset.scripts.split(' ')) await loadScript(src);
       document.body.classList.add('walking'); $('walk').textContent = 'Back to the card';
-      walk = window.Walk3D.create($('stage'), { horse: i => runner(i, 'div'), house: () => house, me: () => window.Lobby?.name || house?.me?.name || 'you', person: about, advice: () => (now.prices ? window.Wizard.advice(now.horses, now.graves, now.prices) : null), join: together, act: name => { Sound.wake(); if (name === 'pat') Sound.play('snort'); }, closed: () => { leave(); $('walk-says').hidden = false; $('walk-says').textContent = 'The 3D view stopped. The races go on here.'; } });
+      walk = window.Walk3D.create($('stage'), { horse: i => runner(i, 'div'), house: () => house, me: () => window.Lobby?.name || house?.me?.name || 'you', person: about, worn: window.Bag.worn, advice: () => (now.prices ? window.Wizard.advice(now.horses, now.graves, now.prices) : null), join: together, act: name => { Sound.wake(); Sound.play(name === 'pat' ? 'snort' : name); }, closed: () => { leave(); $('walk-says').hidden = false; $('walk-says').textContent = 'The 3D view stopped. The races go on here.'; } });
       arrive(); $('walk-says').hidden = true; $('walk').blur();
     } catch (e) {
       console.warn(e); leave(); $('walk-says').hidden = false;
@@ -425,7 +425,7 @@
   }
   function leave() { walk?.close(); walk = null; delete view.visitor; document.body.classList.remove('walking'); $('walk').textContent = 'Visit the stables'; $('walk-says').hidden = true; }
   $('walk').addEventListener('click', comeIn);
-  addEventListener('keydown', e => { if (e.key === 'Escape' && walk) { leave(); $('walk').focus(); } });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && walk && !walk.back()) { leave(); $('walk').focus(); } });
 
   $('together').textContent = shared ? 'Race alone' : 'Race together';
   $('together').addEventListener('click', () => { location.hash = shared ? '' : 'together'; });

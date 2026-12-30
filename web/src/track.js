@@ -8,24 +8,26 @@ import Race from '../../dead-cert/race.js';
 import Season from '../../dead-cert/season.js';
 import Clock from '../../dead-cert/clock.js';
 import Words from '../../dead-cert/words.js';
+import Prizes from '../../dead-cert/prizes.js';
+import Toys from '../../dead-cert/toys.js';
 import { Problem } from './http.js';
 import { act, add, seat } from './purses.js';
 
-const MAX_OPEN = 60, MAX_EACH = 4, CLOSE = 30_000, SLACK = 300, FAR = 1000;
+const MAX_OPEN = 60, MAX_EACH = 4, CLOSE = 30_000, SLACK = 300, FAR = 1000, DEEDS = 40; // DEEDS: from one person at once, and half as many a second after that
 const whole = (n, least, most) => Number.isSafeInteger(n) && n >= least && n <= most;
 
 const near = (n, most) => (typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= most ? Math.round(n * 100) / 100 : null);
 /** Where someone says they are in the 3D place, or null if it makes no sense. In the cart, x is how far along it. */
 function placeOf(a) {
-  const at = { x: near(a?.x, FAR), z: near(a?.z, FAR), yaw: near(a?.yaw, 10), up: near(a?.up, 10) };
-  return Object.values(at).includes(null) ? null : { ...at, moving: a.moving === true, cart: a.cart === true };
+  const at = { x: near(a?.x, FAR), z: near(a?.z, FAR), yaw: near(a?.yaw, 10), up: near(a?.up, 40) };
+  return Object.values(at).includes(null) ? null : { ...at, moving: a.moving === true, cart: a.cart === true, ...(a.down === true ? { down: true } : {}) };
 }
 
 export class Track {
   /** The time; the tests have their own. */
   static now = () => Date.now();
   constructor(state) {
-    this.state = state; this.planned = null;
+    this.state = state; this.planned = null; this.busy = new Map(); // tab -> { at, left }: how many more deeds of theirs are passed on just now
     if (typeof WebSocketRequestResponsePair !== 'undefined') state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     state.blockConcurrencyWhile(async () => {
       this.table = await state.storage.get('table');
@@ -85,16 +87,24 @@ export class Track {
   // ---------- walking around in 3D ----------
   /** Only those in the 3D place hear of the others there: the rest do not pay for it. */
   walkers(data, but) { for (const s of this.state.getWebSockets()) if (s !== but && this.me(s)?.at) this.send(s, data); }
-  seen({ tab, name, at }) { return { tab, name, ...at }; }
-  walk(socket, me, said) {
+  seen({ tab, name, at, worn }) { return { tab, name, ...at, worn: worn || {} }; }
+  /** Something done with a tool or a thing (dead-cert/toys.js): passed on to those in the 3D place, or to the one it was done to. Nothing is kept. */
+  deed(socket, me, said) {
+    const deed = Toys.clean(said); if (!me.at || !deed) return;
+    const now = Track.now(), b = this.busy.get(me.tab) || { at: now, left: DEEDS }; b.left = Math.min(DEEDS, b.left + (now - b.at) / 1000 * DEEDS / 2); b.at = now; this.busy.set(me.tab, b); if (b.left < 1) return; b.left--;
+    const did = { ...deed, by: me.tab };
+    if (deed.hit) { for (const s of this.state.getWebSockets()) if (s !== socket && this.me(s)?.at && this.me(s).tab === deed.hit.to) this.send(s, { did }); } else this.walkers({ did }, socket);
+  }
+  /** worn: what they have on, sent when it changes. */
+  walk(socket, me, said, worn) {
     if (said === null) return this.away(socket);
     const at = placeOf(said); if (!at) return;
-    if (!me.at) this.send(socket, { walkers: this.state.getWebSockets().filter(s => s !== socket).map(s => this.me(s)).filter(m => m?.at).map(this.seen) });
-    const now = { ...me, at }; socket.serializeAttachment(now); this.walkers({ moved: this.seen(now) }, socket);
+    if (!me.at) this.send(socket, { tab: me.tab, walkers: this.state.getWebSockets().filter(s => s !== socket).map(s => this.me(s)).filter(m => m?.at).map(this.seen) });
+    const now = { ...me, at, worn: worn === undefined ? me.worn : Prizes.wearable(worn) }; socket.serializeAttachment(now); this.walkers({ moved: this.seen(now) }, socket);
   }
   away(socket) {
     const me = this.me(socket); if (!me?.at) return;
-    socket.serializeAttachment({ ...me, at: null }); this.walkers({ left: me.tab }, socket);
+    socket.serializeAttachment({ ...me, at: null }); this.walkers({ left: me.tab }, socket); this.busy.delete(me.tab);
   }
 
   // ---------- what the pages are told ----------
@@ -115,7 +125,8 @@ export class Track {
     let said; try { said = typeof text === 'string' && text.length < 2000 && JSON.parse(text); } catch { return; }
     const me = this.me(socket), purse = this.table.purses[me?.id], { race } = this.table;
     if (!said || typeof said !== 'object' || !purse) return;
-    if (said.at !== undefined) return this.walk(socket, me, said.at);
+    if (said.at !== undefined) return this.walk(socket, me, said.at, said.worn);
+    if (said.do !== undefined) return this.deed(socket, me, said.do);
     if (said.wave === true) { if (me.at) this.walkers({ wave: me.tab }, socket); return; }
     if (race.started !== null) {
       if (said.cheer === true) return this.cheer(me);

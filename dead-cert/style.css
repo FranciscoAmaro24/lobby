@@ -116,7 +116,7 @@ body.walking > header, body.walking .lobby-bar, .walking #course, .walking #log,
 .company { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); margin: 0; padding: 6px 10px; background: rgba(23, 23, 28, .8); color: #fff; font-size: 14px; pointer-events: none; }
 .join { position: absolute; left: 190px; bottom: 8px; z-index: 2; padding: 11px 16px; background: #fbfbf8; color: #17171c; border-color: #17171c; font-weight: 650; }
 .cart { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 11px 16px; background: #fbfbf8; color: #17171c; border-color: #17171c; font-weight: 650; }
-@media (pointer: coarse) { .cart { left: 20px; bottom: 144px; } .join { left: 20px; bottom: 196px; } }
+@media (pointer: coarse) { .cart { left: 20px; bottom: 172px; } .join { left: 20px; bottom: 224px; } }
 .found { position: absolute; left: 8px; top: 48px; width: min(330px, calc(100% - 16px)); max-height: calc(100% - 250px); overflow: auto; padding: 12px 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--ink); z-index: 2; }
 .found p { margin: 6px 0 0; } .found .does { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 10px; } .found .does a { padding: 8px; } .walking #table.idle { display: none; }
 .found .runner { display: block; } .found .runner canvas { display: none; } .found .prices { margin-top: 8px; }
@@ -131,3 +131,15 @@ body.walking > header, body.walking .lobby-bar, .walking #course, .walking #log,
   .walking #table { top: auto; bottom: 200px; left: 8px; font-size: 14px; } .walking #banner { top: 48px; }
 }
 @media (pointer: fine) { .joystick { display: none; } }
+
+/* Prizes: the one after a race, and the bag they are kept in (bag.js). The colour at the edge says how rare a thing is. */
+.prize { margin: 14px 0; padding: 12px 14px; border: 2px solid; max-width: 440px; } .prize h3, .prize p { margin: 0 0 6px; } .prize p:last-child { margin: 0; }
+.things { position: absolute; right: 8px; top: 56px; z-index: 2; background: #fbfbf8; color: #17171c; border-color: #17171c; font-weight: 650; }
+.aim { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -4px 0 0 -4px; background: #fff; border: 1px solid #17171c; pointer-events: none; }
+.using { position: absolute; right: 12px; bottom: 210px; z-index: 2; display: flex; gap: 8px; align-items: flex-end; } .using[hidden] { display: none; }
+.using button { background: rgba(251, 251, 248, .92); color: #17171c; border-color: #17171c; font-weight: 650; min-height: 48px; touch-action: none; user-select: none; -webkit-user-select: none; } .using button:last-child { width: 84px; height: 84px; }
+.bag { position: absolute; left: 8px; top: 8px; bottom: 8px; z-index: 7; width: min(440px, calc(100% - 16px)); overflow: auto; overscroll-behavior: contain; padding: 12px 14px; background: var(--bg); color: var(--ink); border: 1px solid var(--ink); }
+.bag .top { display: flex; justify-content: space-between; align-items: center; } .bag h3, .bag h4, .bag p { margin: 0 0 8px; } .bag h4 { margin-top: 14px; } .bag .items { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; }
+.bag .items button { border-left-width: 5px; min-height: 42px; } .bag .items button[aria-pressed="true"] { background: var(--accent); color: var(--on); } .missing { color: var(--soft); font-size: 14px; }
+.walking #table { top: 104px; } .walking #result { top: 104px; }
+@media (max-width: 700px) { .walking #table, .walking #result { top: auto; } .bag { bottom: auto; max-height: 56%; } .packing .found, .packing .met, .packing .company { visibility: hidden; } }
