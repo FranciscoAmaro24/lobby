@@ -47,6 +47,7 @@ back; a phone has a joystick. It is drawn by code alone, with no models or pictu
 - `walk3d.js`: the visitor, and what is said about whoever they stand in front of. It answers the same calls as `scene.js`, so `app.js` tells both the same.
 - `course3d.js`: the place, and where one can walk. `show3d.js`: the race, deaths and funerals. `horse3d.js`: horses, hats and props. `kit3d.js`: what they share.
 - `people3d.js`: the people walking around, and the mirror by the entrance, where you can see yourself.
+- `wizard.js`: what the wizard by the path says about the next race: from the prices, quirks and gravestones, never from the result.
 - The controls are Watashiwa's (`watashiwa/input.js`), and so are the figures (`watashiwa/models.js`), with the face each person made in Faces.
 
 At the shared course everyone who walks around sees the others there, also in the cart; "Walk with others" goes there from a race alone. The site

@@ -3,7 +3,7 @@
    It answers the same calls as scene.js, so the page (app.js) treats the two alike. Nothing here is loaded until someone comes in. */
 (root => {
   'use strict';
-  const T = root.THREE, { pick, random, mix, fill, COATS, NAMES } = root.Horses, Words = root.Words;
+  const T = root.THREE, { pick, random, mix, fill, COATS, NAMES } = root.Horses, { Words, Wizard } = root;
   const EYE = 1.7, SPEED = 5, SMOOTH = 1 / 48, QUICK = 14, FAR = 70, // QUICK: how soon you are at full speed
      HOP = 4.2, BODY = 1.55, OWN_WAY = 3, INSIDE = 1.5, BOX = 6, POST = 0.9, // the cart: the place at its rail, a family's part of it, and how far to keep from a post
     GRAVITY = 13;
@@ -16,6 +16,7 @@
   function crowdOf(seed, spots, taken) {
     const rng = random(mix(seed, 707)), names = NAMES.filter(n => !taken.has(n)), hats = ['bowler', 'cap', 'fascinator', 'bonnet', 'party', 'propeller', undefined], lines = { ...Words.fans };
     return spots.map(spot => {
+      if (spot.kind === 'wizard') return { ...spot, name: Wizard.NAME, sex: 'm', lines: lines.wizard, next: 0, look: { coat: ['#b9b6b0', '#f3f1ea'], hat: 'wizard', scarf: '#5b2a86', size: 1.05, quirk: 'plain' }, beat: 0 };
       const sex = rng() < 0.5 ? 'm' : 'f', name = names.splice(Math.floor(rng() * names.length), 1)[0], all = [...(lines[spot.kind] || []), ...lines.any], first = Math.floor(rng() * all.length);
       return { ...spot, name, sex, lines: all, next: first, look: { coat: pick(rng, COATS), hat: pick(rng, hats), size: 0.8 + rng() * 0.25, simple: true }, beat: rng() * 9 };
     });
@@ -24,7 +25,7 @@
   /**
    * box: the element to fill. on: { horse(i) -> an element with all there is to know and the bets, epitaph(name) -> text or null,
    * family(i) -> the horse, act(name) for sounds, closed(), house() -> the shared course or null when alone, me() -> your name,
-   * person(name) -> what is known of them, join() to go to the shared course }.
+   * advice() -> what the wizard has to say about the next race, or null, person(name) -> what is known of them, join() to go to the shared course }.
    */
   function create(box, on) {
     const canvas = el('canvas', { id: 'yard' }), bubbles = el('div', { className: 'bubbles' }), panel = el('section', { className: 'found', hidden: true }), hint = el('p', { className: 'met' }), cart = el('button', { type: 'button', className: 'cart', textContent: 'Get in the cart' }), company = el('p', { className: 'company' }), join = el('button', { type: 'button', className: 'join', textContent: 'Walk with others' });
@@ -40,13 +41,13 @@
     const people = root.People3D.create(scene, course, on), mirror = root.People3D.mirror(scene, course.mirror, { sharp: coarse ? 0.7 : 0.85, smooth: coarse ? 0 : 4 });
     if (on.house()) { const beside = course.block(you.x + (Math.random() - 0.5) * 4, you.z + (Math.random() - 0.5) * 4, 0.4); you.x = beside.x; you.z = beside.z; } // not all on one spot
     const input = root.Input.attach(box, { turnKeys: false, typing: () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) });
-    let t = 0, seed = 0, horses = [], crowd = [], stones = [], extras = [], here = null, met = new Set(), says = [], over = false, racing = false, moved = false, looked = 0;
+    let told = 0, t = 0, seed = 0, horses = [], crowd = [], stones = [], extras = [], here = null, met = new Set(), says = [], over = false, racing = false, moved = false, looked = 0;
 
     // ---------- who and what is here ----------
     function set(field, graves, sky, more = {}) {
       const fresh = field !== horses; horses = field; seed = more.seed ?? 0; show.set(field, graves, sky); // which paints the stalls and the stand as well
       if (fresh) {
-        met = new Set(); says = []; look(null);
+        told = 0; met = new Set(); says = []; look(null);
         for (const c of crowd) root.Kit3D.remove(c.model.group);
         crowd = crowdOf(seed, course.crowd, new Set(field.map(h => h.name)));
         for (const c of crowd) { c.model = root.Horse3D.make(c.look); c.model.group.position.set(c.x, 0, c.z); c.model.group.rotation.y = c.yaw; scene.add(c.model.group); }
@@ -64,7 +65,7 @@
       if (you.riding && racing) return list; // nothing in front of the race
       for (const h of show.horses) if (h.home) { const d = course.stalls[h.i].door; list.push({ key: `horse ${h.i}`, kind: 'horse', i: h.i, x: d.x, z: d.z, reach: 3 }); }
       for (const f of show.fans) { if (!f.group.visible) continue; f.group.getWorldPosition(place); if (Math.abs(place.x - you.x) < 7) list.push({ key: `fan ${f.i} ${f.k}`, kind: 'fan', fan: f, x: place.x, z: place.z, reach: 4.6 }); }
-      for (const c of crowd) list.push({ key: `other ${c.name}`, kind: 'other', other: c, x: c.x, z: c.z, reach: 3 });
+      for (const c of crowd) list.push({ key: `other ${c.name}`, kind: 'other', other: c, x: c.x, z: c.z, reach: c.kind === 'wizard' ? 4.6 : 3 });
       for (const o of people.others) if (o.group.visible) { const p = o.group.position; list.push({ key: `person ${o.tab}`, kind: 'person', person: o, x: p.x, z: p.z, reach: 3.4 }); }
       stones.forEach((s, k) => list.push({ key: `stone ${k}`, kind: 'stone', stone: s, x: s.x, z: s.z, reach: 2 }));
       for (const s of course.spots) list.push({ key: s.title, kind: s.mirror ? 'mirror' : 'spot', spot: s, x: s.x, z: s.z, reach: s.r, low: 1.5 });
@@ -95,6 +96,11 @@
         const { member, i, k } = p.fan, h = horses[i];
         parts.push(el('h3', { textContent: fill(`{name}'s ${member.role}`, h) }), el('p', { textContent: fill(Words.families[member.role] || Words.families.cousin, h) }));
         action = you.riding ? null : ['Talk', () => show.say(i, fill(pick(Math.random, k === 1 ? Words.cheer.child : [...(Words.cheer[member.role] || []), ...Words.cheer.any]), h).toUpperCase(), 2.4)];
+      } else if (p.kind === 'other' && p.other.kind === 'wizard') {
+        const tips = on.advice(), w = p.other, k = tips?.length ? told % tips.length : 0;
+        parts.push(el('h3', { textContent: w.name }), el('p', { className: 'chat', textContent: 'Sees all. Has been wrong before, but in a hat.' }));
+        parts.push(el('p', { className: 'tip', textContent: racing ? 'Not now. I am watching it happen. I knew it would, whatever it is.' : tips?.length ? tips[k] : 'The mist is thick. Give it a moment.' }));
+        if (!racing && tips?.length) action = [`Ask more, ${k + 1} of ${tips.length}`, () => { told++; say3(p.key, w.lines[w.next++ % w.lines.length], p); look(p); }];
       } else if (p.kind === 'other') { parts.push(el('h3', { textContent: p.other.name }), el('p', { textContent: fill(pick(random(mix(seed, p.other.name.length, p.other.next)), Words.bios), p.other) })); action = ['Talk', () => { const c = p.other; say3(p.key, fill(c.lines[c.next++ % c.lines.length], c), p); }]; }
       else if (p.kind === 'stone') parts.push(el('h3', { textContent: p.stone.name }), el('p', {}, el('q', { textContent: p.stone.words })), el('p', { textContent: `Race ${p.stone.race}, ${Words.how[p.stone.how] || 'the track'}` }));
       else parts.push(el('h3', { textContent: p.spot.title }), el('p', { textContent: p.spot.text }));
@@ -104,7 +110,7 @@
       if (does.length) parts.push(el('p', { className: 'does' }, ...does));
       panel.replaceChildren(...parts);
     }
-    function say3(key, text, p) { says = says.filter(s => s.key !== key).slice(-3); says.push({ key, text, at: new T.Vector3(p.x, p.kind === 'horse' ? 2.3 : 2.15, p.kind === 'horse' ? p.z - 2.4 : p.z), left: 3 }); }
+    function say3(key, text, p) { says = says.filter(s => s.key !== key).slice(-3); says.push({ key, text, at: new T.Vector3(p.x, p.kind === 'horse' ? 2.3 : p.other?.kind === 'wizard' ? 3.1 : 2.15, p.kind === 'horse' ? p.z - 2.4 : p.z), left: 3 }); }
     function hintNow() {
       if (!moved && !coarse && !met.size) { hint.textContent = 'W A S D to walk, drag to look around, E to say hello'; return; }
       const of = kind => [...met].filter(k => k.startsWith(kind)).length, fans = of('fan') + of('other');
@@ -190,7 +196,7 @@
       if (over) return; t += dt; resize(); walk(dt);
       // The page hands over the same view each time; who is looking goes with it.
       if (view !== seen) { seen = view; } view.visitor = you;
-      course.frame(dt, { t, x: you.x }); show.frame(dt, view); racing = Boolean(view.race);
+      course.frame(dt, { t, x: you.x }); show.frame(dt, view); if (racing !== Boolean(view.race)) { racing = !racing; if (here?.other?.kind === 'wizard') look(here); }
       if (you.riding) you.x = course.stand.group.position.x + you.slide;
       for (const c of crowd) {
         const far = Math.hypot(c.x - you.x, c.z - you.z); c.model.group.visible = far < 130; if (far > 60 && Math.random() < 0.6) continue;
@@ -212,7 +218,7 @@
       say: (...a) => show.say(...a), explode: (...a) => show.explode(...a), hush: () => show.hush(), bury: g => show.bury(g), dust: (...a) => show.dust(...a),
       seat, mood: (i, change) => show.mood(i, change),
       /** The prices or the bets have changed. */
-      refresh() { if (here?.kind === 'horse' || here?.kind === 'person') look(here); },
+      refresh() { if (here?.kind === 'horse' || here?.kind === 'person' || here?.other?.kind === 'wizard') look(here); },
       ride() { if (!you.riding) ride(); },
       close() {
         over = true; removeEventListener('keydown', key); input.detach(); for (const e of [canvas, bubbles, panel, hint, cart, company, join]) e.remove(); people.close(); mirror.close();

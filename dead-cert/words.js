@@ -76,6 +76,7 @@
     pats: ['{name} leans on you. {He} is very heavy.', '{name} ate your sleeve.', '{name} says nothing, but warmly.', '{name} would like you to know {he} is ready.', '{name} smells of hay and nerves.', '{name} closes {his} eyes. Please don\'t stop.'],
     /** The other fans, by where they stand. */
     fans: {
+      wizard: ['The crystal is warm. Someone sat on it.', 'I knew you would come. I say that to everyone.', 'Do not touch the ball. It is a paperweight, but a good one.'],
       any: ['Lovely day for it. For what? Nobody says.', 'I had carrots on the last one. Now I have none and a ladle.', 'Never bet on a horse that waves goodbye.', 'I only come for the funerals. The cake is better.', 'My cousin exploded here. Best day of his life.', 'Which way is the race? No, don\'t tell me.', 'I am the third wheel. Literally, look at the name tag.'],
       table: ['These sandwiches are from the last funeral. Still good!', 'Sit down. No, not there, that is Gran\'s.', 'We brought a rug. The rug has seen things.'],
       queue: ['I have been in this queue since the spring.', 'Is this the queue? I just stood behind somebody.', 'There is one door and I have been thinking about it.'],

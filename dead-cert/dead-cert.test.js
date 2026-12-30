@@ -131,5 +131,25 @@ test('in 3D, everything that can be visited can be walked to, and nobody walks o
 });
 test('every relative and every fan in 3D has something to say', () => {
   for (const role of ['wife', 'husband', 'child', 'gran', 'grandad', 'mum', 'dad', 'accountant', 'cousin']) assert.ok(Words.families[role]);
-  for (const kind of ['table', 'queue', 'rail', 'stall', 'ring', 'yard', 'any']) assert.ok(Words.fans[kind].length > 1);
+  for (const kind of ['table', 'queue', 'rail', 'stall', 'ring', 'yard', 'wizard', 'any']) assert.ok(Words.fans[kind].length > 1);
+});
+test('the wizard gives advice on every race, from the card alone', () => {
+  const Wizard = require('./wizard.js'); for (const { id } of Horses.QUIRKS) assert.ok(id === 'plain' || id === 'zebra' || Wizard.QUIRKS[id], id);
+  for (let k = 1; k < 25; k++) {
+    const horses = field(k), graves = k % 3 ? [{ lane: k % 6, x: 300, name: 'A' }, { lane: k % 6, x: 400, name: 'B' }] : [], prices = Race.prices(horses, graves, k, 60), says = Wizard.advice(horses, graves, prices);
+    assert.ok(says.length >= 6 && says.length <= 9, `${says.length}`); for (const t of says) { assert.doesNotMatch(t, /[{}]|undefined|NaN/); assert.ok(t.length < 210, t); }
+    const best = prices.reduce((a, p, i) => (p.win < prices[a].win ? i : a), 0); assert.ok(says[0].includes(horses[best].name)); if (graves.length) assert.ok(says.some(t => t.includes('7 of them') && t.includes(horses[k % 6].name)));
+  }
+});
+test('what the wizard says about cheering is true: after the last fence it helps, and costs nobody their life', () => {
+  const wins = [0, 0, 0], died = [0, 0, 0], last = Race.FENCES.at(-1) + Race.LEAP; // no cheers, cheers after the last fence, cheers from the start
+  for (let k = 0; k < 900; k++) {
+    const horses = field(k % 30 + 1), i = k % 6;
+    for (const [n, from] of [Infinity, last, 0].entries()) {
+      const race = Race.create(horses, [], k), r = race.runners[i]; let next = 0;
+      while (!race.over) { if (r.state === 'running' && r.x > from && race.t >= next && Race.cheer(race, i)) next = race.t + 1.5; for (const e of Race.step(race)) if (e.type === 'death' && e.i === i) died[n]++; }
+      if (race.order[0] === i) wins[n]++;
+    }
+  }
+  assert.ok(wins[1] > wins[0] * 1.05, `wins ${wins}`); assert.ok(died[1] <= died[0] + 3 && died[2] > died[0], `deaths ${died}`);
 });

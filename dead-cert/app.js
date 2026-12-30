@@ -415,7 +415,7 @@
     try {
       if (!window.Walk3D) for (const src of $('walk').dataset.scripts.split(' ')) await loadScript(src);
       document.body.classList.add('walking'); $('walk').textContent = 'Back to the card';
-      walk = window.Walk3D.create($('stage'), { horse: i => runner(i, 'div'), house: () => house, me: () => window.Lobby?.name || house?.me?.name || 'you', person: about, join: together, act: name => { Sound.wake(); if (name === 'pat') Sound.play('snort'); }, closed: () => { leave(); $('walk-says').hidden = false; $('walk-says').textContent = 'The 3D view stopped. The races go on here.'; } });
+      walk = window.Walk3D.create($('stage'), { horse: i => runner(i, 'div'), house: () => house, me: () => window.Lobby?.name || house?.me?.name || 'you', person: about, advice: () => (now.prices ? window.Wizard.advice(now.horses, now.graves, now.prices) : null), join: together, act: name => { Sound.wake(); if (name === 'pat') Sound.play('snort'); }, closed: () => { leave(); $('walk-says').hidden = false; $('walk-says').textContent = 'The 3D view stopped. The races go on here.'; } });
       arrive(); $('walk-says').hidden = true; $('walk').blur();
     } catch (e) {
       console.warn(e); leave(); $('walk-says').hidden = false;
