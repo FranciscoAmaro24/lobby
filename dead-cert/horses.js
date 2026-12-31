@@ -36,6 +36,7 @@
     { id: 'rocket', label: 'Rocket strapped on', text: 'Goes off once. Nobody knows when.', speed: -0.85 },
     { id: 'beans', label: 'Beans for breakfast', text: 'Runs in short, loud bursts.', speed: -0.35, moods: { beans: 9 } },
     { id: 'coat', label: 'Two ponies in a coat', text: 'The back half has other plans.', speed: 0.2, trip: 1.7, die: 0.5 },
+    { id: 'guys', label: 'Three guys in a costume', text: 'Not a horse. The one in the middle keeps getting calls.', speed: 0.42, trip: 1.35, die: 0.7, moods: { phone: 5 } },
     { id: 'dreamer', label: 'Daydreamer', text: 'Faster than it looks, until there is a butterfly.', speed: 0.5, moods: { butterfly: 6 } },
     { id: 'mummy', label: 'Family favourite', text: 'Your cheers work twice as well.', cheer: 2 },
     { id: 'zebra', label: 'Clearly a zebra', text: 'Nobody wants to be the one to say it.' },

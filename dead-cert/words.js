@@ -22,6 +22,8 @@
       lightning: '{name} was struck by lightning.', meteor: 'A small meteor has found {name}.', ufo: '{name} was taken by a flying saucer. They say it counts.', hole: '{name} fell down a hole that was not there yesterday.',
     },
     how: { fence: 'a fence', stone: 'someone else\'s gravestone', piano: 'a piano', lightning: 'lightning', meteor: 'a small meteor', ufo: 'a flying saucer', hole: 'a hole' },
+    /** What the winner does first. */
+    suii: ['{name} is first, and is not done yet.', '{name} wins! {He} takes a run-up. Oh no.', '{name} wins, and has clearly practised this.'],
     explode: {
       confetti: '{name} WINS, and explodes into confetti!', carrots: '{name} WINS, and explodes into carrots!', ponies: '{name} WINS, and explodes into two dozen smaller horses!',
       popcorn: '{name} WINS, and explodes into popcorn! It\'s buttered!', ducks: '{name} WINS, and explodes into ducks! We have no notes!',
@@ -40,6 +42,7 @@
       lead: ['{he} GETS IT FROM ME!', 'WE\'RE RICH!', 'YES! YES! YES!', 'THAT\'S OUR {name}!'],
       last: ['IT\'S THE TAKING PART', '{he}\'S SAVING ENERGY', 'OTHER WAY? NO? OK', 'WE STILL LOVE YOU'],
       trip: ['OOH', 'UP YOU GET!', 'WALK IT OFF!', 'MY BABY!'],
+      suii: ['SUIIII!', 'SUIIIIIII!', 'SUIIIIIIIIII!'],
       won: ['WE\'RE SO PROUD!', 'WHAT A WAY TO GO!', 'GET A JAR!'],
       loud: ['WE HAVE A MEGAPHONE!', 'COME OOOON!', '{name}! {name}! {name}!', 'THEY PAID TO SEE THIS!'],
       sad: ['*sniff*', '{he} HATED THIS SPORT', 'WHO DO WE CHEER FOR NOW?', 'GO... NUMBER SOMETHING'],

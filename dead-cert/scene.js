@@ -117,7 +117,7 @@
       for (const g of graves) { c.fillStyle = '#a3aab1'; c.fillRect(at(g.x) - 2, y - 7, 4, 6); }
       c.fillStyle = '#fff'; c.fillRect(b - 1, y - 8, 3, 16);
       const order = field.map((_, i) => i).sort((p, q) => (p === view.mine) - (q === view.mine));
-      for (const i of order) { const r = view.race?.runners[i]; if (r && (r.state === 'exploded')) continue; const x = at(r ? r.x : 0), dead = r?.state === 'dead'; if (i === view.mine && !dead) { oval(c, x, y, 9, 9, '#fff'); } oval(c, x, y, 7, 7, dead ? '#555' : field[i].cloth.back); c.fillStyle = dead ? '#ccc' : field[i].cloth.ink; c.font = '800 10px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(dead ? '✕' : i + 1, x, y + 0.5); }
+      for (const i of order) { const r = view.race?.runners[i]; if (r && r.state === 'exploded' && view.suii?.i !== i) continue; const x = at(r ? r.x : 0), dead = r?.state === 'dead'; if (i === view.mine && !dead) { oval(c, x, y, 9, 9, '#fff'); } oval(c, x, y, 7, 7, dead ? '#555' : field[i].cloth.back); c.fillStyle = dead ? '#ccc' : field[i].cloth.ink; c.font = '800 10px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(dead ? '✕' : i + 1, x, y + 0.5); }
     }
 
     // ---------- horses on the track ----------
@@ -132,7 +132,7 @@
       }
       if (how === 'hole') { oval(c, x, y - 4, 40, 10, '#1a130d'); if (go < 0.75) { c.save(); c.beginPath(); c.rect(x - 90, 0, 180, y - 3); c.clip(); horse(c, x, y + ease((go - 0.2) / 0.5) * 80, 1, { ...look, gallop: go < 0.2 ? 0 : 0.7, phase: t * 16 }); c.restore(); } return; }
       if (how === 'lightning' || how === 'meteor') {
-        const hit = go > 0.22, burnt = { ...still, coat: ['#2b2727', '#141212'], cloth: look.cloth, quirk: 'plain', turn: Math.PI * ease((go - 0.35) / 0.35) };
+        const hit = go > 0.22, burnt = { ...still, coat: ['#2b2727', '#141212'], cloth: look.cloth, quirk: look.quirk === 'guys' ? 'guys' : 'plain', turn: Math.PI * ease((go - 0.35) / 0.35) };
         if (how === 'meteor' && !hit) { const p = go / 0.22; for (let q = 0; q < 5; q++) oval(c, x + 220 * (1 - p) + q * 9, y - 30 - 260 * (1 - p) - q * 10, 13 - q * 2, 13 - q * 2, ['#5b4a40', '#e8551e', '#f4a01e', '#f8d060', '#fff0b0'][q]); }
         if (how === 'meteor' && hit) oval(c, x, y - 2, 46, 10, '#3b2c20'); if (hit) horse(c, x, y - (burnt.turn > 2.4 ? 0 : 0), 1, burnt); else horse(c, x, y, 1, { ...look, gallop: 0 });
         if (how === 'lightning' && go > 0.14 && go < 0.36) { line(c, '#fff6b0', 7, [x + 30, -10, x - 14, y - 190, x + 22, y - 150, x, y - 40]); line(c, '#fff', 3, [x + 30, -10, x - 14, y - 190, x + 22, y - 150, x, y - 40]); } if (hit && Math.random() < 0.3) puff(x / L.ppm + cam, y - 40, '#55504c'); return;
@@ -140,10 +140,11 @@
       // Head over hooves, and to rest with the legs in the air.
       const spin = ease(go / 0.7) * Math.PI * 3, bounce = Math.abs(Math.sin(go * 9)) * 46 * (1 - ease(go / 0.8)); horse(c, x, y - bounce, 1, { ...still, turn: spin, eyes: go > 0.3 ? 'dead' : 'open' });
     }
+    const lookOf = (h, i) => ({ coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number, t: t + i, alpha: h.quirk === 'ghost' ? 0.62 : 1 });
     function drawRunner(i, view, dt) {
-      const h = field[i], r = view.race?.runners[i], y = footing(i), look = { coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number, t: t + i, alpha: h.quirk === 'ghost' ? 0.62 : 1 };
+      const h = field[i], r = view.race?.runners[i], y = footing(i), look = lookOf(h, i);
       if (!r) { const x = X(0); shadow(x, y); horse(c, x, y, 1, { ...look, gallop: 0.05 + 0.05 * Math.sin(t * 2 + i), phase: t * 6 + i, bow: Math.max(0, Math.sin(t * 0.7 + i * 2)) * 0.35 }); return; }
-      if (r.state === 'exploded') return;
+      if (r.state === 'exploded') return; // before that it is in front of everything: drawSuii
       if (view.death?.i === i || (r.state === 'dead' && view.stops[i] === undefined)) { const d = view.death; if (d) drawDying(i, d.k, X(lerp(r.x, d.spot, ease(d.k / 0.7))), y, d.how, look); return; }
       if (r.state === 'dead') return;
       let lift = 0, tuck = 0, turn = 0;
@@ -164,6 +165,15 @@
         if (pace > 0.6 && !lift && Math.random() < 0.18) puff(r.x - 2, y - 2, 'rgba(120,92,58,.8)', 0.6);
       }
       if (!view.frozen) tag(i, x, y - lift, view);
+    }
+    /** The winner, before it explodes: a jump, once round, and down with its forelegs out. */
+    function drawSuii(s) {
+      const h = field[s.i], y = footing(s.i), look = lookOf(h, s.i), x = X(LENGTH), round = Math.cos(s.turn * TAU), lift = s.lift * 62, shiver = s.swell * Math.sin(t * 70) * 3; shadow(x, y, 1 - lift / 110);
+      c.save(); c.translate(x + shiver, y - lift); c.scale(Math.max(0.3, Math.abs(round)), 1);
+      horse(c, 0, 0, 1 + s.swell * 0.3, { ...look, gallop: s.run, phase: t * 17, flip: round < 0, squash: s.crouch * 0.2, rear: s.rear, fling: s.fling, bow: s.rear * (0.95 - s.fling * 0.35), mouth: s.fling > 0.3 }); c.restore();
+      if (s.fling <= 0.3) return;
+      const size = (L.wide ? 34 : 28) * (0.6 + 0.4 * s.fling + 0.06 * Math.sin(t * 24)); c.save(); c.translate(x, y - 126 - s.swell * 28); c.rotate(-0.06); c.font = `900 ${size}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+      c.lineWidth = 7; c.strokeStyle = '#17171c'; c.strokeText(s.text, 0, 0); c.fillStyle = '#f4c61e'; c.fillText(s.text, 0, 0); c.restore();
     }
     const shadow = (x, y, k = 1) => oval(c, x, y, 30 * Math.max(0.4, k), 5 * Math.max(0.4, k), 'rgba(0,0,0,.22)');
     function tag(i, x, y, view) {
@@ -225,7 +235,7 @@
       for (const b of bubbles) { const box = L.box(b.i), size = L.wide ? 14 : 16; c.font = `800 ${size}px system-ui, sans-serif`; const w = c.measureText(b.text).width + 20, tip = box.x + 26 + b.k * 32, x = clamp(tip - w / 2, 4, L.W - w - 4), y = box.y - (L.wide ? 60 : 34) + Math.max(0, 0.15 - b.age) * 40; c.fillStyle = '#fff'; c.strokeStyle = '#17171c'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x + w, y); c.lineTo(x + w, y + size + 11); c.lineTo(clamp(tip + 7, x + 14, x + w - 4), y + size + 11); c.lineTo(clamp(tip, x + 8, x + w - 8), y + size + (L.wide ? 40 : 22)); c.lineTo(clamp(tip - 7, x + 4, x + w - 14), y + size + 11); c.lineTo(x, y + size + 11); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#17171c'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(b.text, x + w / 2, y + (size + 12) / 2); }
     }
 
-    /** view: { race, mine, frozen, death: { i, how, spot, k }, funeral, stops, dim, away, focus } */
+    /** view: { race, mine, frozen, suii: { i, text, ...Clock.suii(t) }, death: { i, how, spot, k }, funeral, stops, dim, away, focus } */
     function frame(dt, view) {
       layout(); t += dt; c.setTransform(L.k, 0, 0, L.k, 0, 0);
       const see = visible(); let want = -0.12 * see;
@@ -244,7 +254,7 @@
         for (const g of graves) if (g.lane === i) { const x = X(g.x); if (x > -40 && x < L.W + 40) stone(c, x, y + 2, 1, g.name); }
         drawRunner(i, view, dt);
       }
-      drawBits(view.frozen ? dt * 0.5 : dt); drawFront(); if (view.funeral) drawFuneral({ ...view.funeral, dim: view.dim, flowers: view.funeral.flowers }); drawBubbles(dt, view); drawMap(view);
+      drawBits(view.frozen ? dt * 0.5 : dt); drawFront(); if (view.suii) drawSuii(view.suii); if (view.funeral) drawFuneral({ ...view.funeral, dim: view.dim, flowers: view.funeral.flowers }); drawBubbles(dt, view); drawMap(view);
     }
     function set(horses, stones, skyNumber) {
       field = horses; graves = [...stones]; sky = SKIES[skyNumber % SKIES.length]; bits = []; bubbles = []; shoes = null; shake = 0; strides = horses.map((_, i) => i * 1.7); bars = horses.map(() => ({ joy: 0.3, hope: 0.3, burst: 0, dead: false })); layout(); cam = -0.12 * visible();

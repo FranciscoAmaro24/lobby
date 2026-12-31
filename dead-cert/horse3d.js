@@ -105,6 +105,21 @@
   const JAW = [[0.16, -0.12, 0, 0.03, 0.05], [0.3, -0.115, 0, 0.045, 0.07], [0.46, -0.1, 0, 0.042, 0.066], [0.6, -0.1, 0, 0.045, 0.074], [0.67, -0.1, 0, 0.001, 0.001]];
   const LEG = { front: { x: 0.47, z: 0.165, knee: [0.47, 0.52], ankle: [0.465, 0.14], rings: [[0.47, 1.34, 0.14, 0.03, 0], [0.47, 1.12, 0.165, 0.092, 0], [0.475, 0.86, 0.12, 0.085, 0], [0.47, 0.67, 0.078, 0.064, 0], [0.473, 0.56, 0.074, 0.066, 0.35], [0.47, 0.48, 0.064, 0.056, 0.8], [0.465, 0.35, 0.046, 0.043, 1], [0.462, 0.21, 0.049, 0.046, 1], [0.462, 0.15, 0.06, 0.054, 1.4], [0.485, 0.08, 0.05, 0.047, 2]] },
     hind: { x: -0.5, z: 0.175, knee: [-0.585, 0.54], ankle: [-0.558, 0.14], rings: [[-0.5, 1.36, 0.17, 0.03, 0], [-0.49, 1.12, 0.235, 0.122, 0], [-0.49, 0.89, 0.19, 0.118, 0], [-0.535, 0.71, 0.115, 0.082, 0], [-0.59, 0.57, 0.082, 0.064, 0.35], [-0.587, 0.47, 0.066, 0.054, 0.8], [-0.572, 0.33, 0.05, 0.045, 1], [-0.562, 0.21, 0.051, 0.047, 1], [-0.558, 0.15, 0.061, 0.054, 1.4], [-0.535, 0.08, 0.051, 0.047, 2]] } };
+  /** The three guys in the costume: whose legs they are, and how they look. The same ones as in draw.js. */
+  const GUYS = [{ x: 0.47, off: [0.6, 0], front: true, skin: '#f0c09a', hair: '#5a3620', trousers: '#3f62a8', shoe: '#f6f4ec', beard: true }, { x: 0, off: [4.6, 4], skin: '#8a5636', hair: '#1c1512', trousers: '#54565e', shoe: '#1b1b1f', glasses: true }, { x: -0.5, off: [2.6, 2], skin: '#f3cdb0', hair: '#c8642a', trousers: '#e0a02a', shorts: true, shoe: '#d3222a', cap: '#16844a' }];
+  /** One head, facing +x, its middle at 0,0. */
+  function guy(parent, at, turn, size, { skin: tone, hair, beard, glasses, cap }) {
+    const g = K.joint(parent, at); g.rotation.set(...turn); g.scale.setScalar(size); K.ball(g, [0.15, 0.185, 0.145], [0, 0, 0], tone, null, 14); K.limb(g, [-0.02, -0.1, 0], [-0.05, -0.34, 0], 0.075, 0.09, shade(tone, 0.9), 9);
+    dome(g, [0.162, 0.17, 0.158], [-0.022, 0.045, 0], cap || hair, [0, 0, 0.32], 14); K.ball(g, [0.1, 0.13, 0.14], [-0.07, -0.01, 0], hair, null, 10); if (cap) K.ball(g, [0.13, 0.014, 0.1], [0.17, 0.085, 0], cap, [0, 0, -0.12], 10);
+    K.ball(g, [0.04, 0.036, 0.032], [0.158, -0.02, 0], shade(tone, 0.86), null, 8); K.box(g, [0.02, 0.016, 0.075], [0.136, -0.095, 0], '#5b1620', [0, 0, 0.25]);
+    if (beard) { K.ball(g, [0.1, 0.085, 0.118], [0.055, -0.125, 0], hair, null, 10); K.box(g, [0.03, 0.022, 0.1], [0.146, -0.068, 0], hair); K.box(g, [0.02, 0.016, 0.06], [0.15, -0.1, 0], '#f3d9c8'); }
+    for (const s of SIDES) {
+      K.ball(g, [0.026, 0.044, 0.02], [-0.005, -0.01, s * 0.148], shade(tone, 0.86), null, 7); K.ball(g, [0.028, 0.036, 0.034], [0.12, 0.03, s * 0.056], '#ffffff', null, 8); K.ball(g, [0.014, 0.018, 0.018], [0.143, 0.03, s * 0.053], INK, null, 7);
+      K.box(g, [0.02, 0.014, 0.06], [0.135, 0.083, s * 0.057], hair, [s * 0.2, 0, 0]); if (glasses) { ring(g, 0.046, 0.007, [0.153, 0.03, s * 0.056], '#111111', [0, PI / 2, 0], 14, 4); K.limb(g, [0.145, 0.035, s * 0.1], [0, 0.03, s * 0.15], 0.006, 0.006, '#111111', 4); }
+    }
+  }
+  /** The hole a head comes out of, facing +x. */
+  function hole(parent, at, turn, r, paint) { const g = K.joint(parent, at); g.rotation.set(...turn); K.ball(g, [0.02, r, r], [0, 0, 0], '#1d1512', null, 14); ring(g, r, 0.024, [0.012, 0, 0], paint, [0, PI / 2, 0], 18, 6); }
   const few = (list, keep) => keep.map(i => list[i]);
 
   /** What the coat adds of its own: a blaze, white socks, dark legs. Steady: the same coat and number always look the same. */
@@ -193,6 +208,15 @@
       // The second pony is trying to look like part of the first.
       const p = K.joint(trunk, [-0.72, 1.5, 0]); p.rotation.set(0, PI, 0); loft(p, [[-0.14, -0.2, 0, 0.15, 0.13], [0, 0.06, 0, 0.13, 0.11], [0.08, 0.2, 0, 0.09, 0.08]], 8, shade(look.coat[0], 0.72)); const f = K.joint(p, [0.05, 0.2, 0]); f.rotation.z = -0.3; f.scale.setScalar(0.72); face(f, { coat: [shade(look.coat[0], 0.72), look.coat[1]] }, null, { pony: true });
     },
+    guys({ trunk, neck, barrel, drape, look }) {
+      const cloth = look.coat[0], hem = shade(cloth, 0.72), thread = '#3a2a20';
+      hole(neck, [0.36, 0.16, 0], [0, 0, 0.42], 0.17, hem); guy(neck, [0.42, 0.2, 0], [0, 0, 0.1], 0.95, GUYS[0]);
+      hole(trunk, [-0.05, 1.47, 0], [0, 0, PI / 2], 0.19, hem); K.ball(trunk, [0.15, 0.12, 0.19], [-0.05, 1.49, 0], '#e6e9ee', null, 12); K.box(trunk, [0.02, 0.13, 0.04], [0.095, 1.5, 0], '#b01a22', [0, 0, 0.2]); guy(trunk, [-0.03, 1.8, 0], [0, 0, 0], 1.12, GUYS[1]);
+      hole(trunk, [-0.76, 1.36, 0], [0, PI, 0.5], 0.17, hem); guy(trunk, [-0.86, 1.5, 0], [0, PI, 0.1], 1, GUYS[2]);
+      // Seams between the three of them, sewn in a hurry, and a patch.
+      for (const x of [-0.42, 0.33]) { drape(x - 0.008, x + 0.008, -PI, PI, 0.012, thread, 1, 24); for (let a = -2.8; a < 2.9; a += 0.35) { const p = hide(x - 0.045, a, 0.014), q = hide(x + 0.045, a + 0.05, 0.014); K.limb(barrel, p, q, 0.008, 0.008, thread, 4); } }
+      for (const s of SIDES) drape(-0.66, -0.5, s * 1.35, s * 1.9, 0.02, '#7fa3c7', 3, 3, true);
+    },
     dreamer({ crown }) { const g = K.joint(crown, [-0.02, 0.04, 0.17]); g.rotation.set(0.9, 0, 0); blossom(g, '#f08bb0', 0.075); const h = K.joint(crown, [0.07, 0.03, 0.12]); h.rotation.set(0.7, 0, -0.3); blossom(h, '#ffffff', 0.05); },
     mummy({ neck, trunk, plain }) {
       const g = K.joint(neck, [0.4, 0.13, 0]); g.rotation.set(0, PI / 2, 0); g.rotation.z = 0.12; const pink = '#e0567f';
@@ -234,7 +258,14 @@
     // Neck; its rings are given standing, so take the bones' own places off again by building in the trunk
     loft(trunk, plain ? few(NECK, [0, 2, 4, 6]) : zebra ? NECK.flatMap((r, i) => (i ? [1, 2, 3].map(k => r.map((n, q) => lerp(NECK[i - 1][q], n, k / 3))) : [r])) : NECK, plain ? 6 : 12, (u, v, p) => (zebra ? stripe(p.y * 0.95, 0.5) : main), { chain: [trunk, neck, head], crisp: zebra });
     // Legs: 0 and 1 in front, 2 and 3 behind; even ones at -z.
-    const legs = [0, 1, 2, 3].map(i => {
+    const legs = quirk === 'guys' ? GUYS.flatMap((man, m) => SIDES.map((side, i) => { // six of them, in trousers and shoes
+      const { x, trousers, shorts, skin: bare, shoe } = man, z = side * 0.15, hip = bone(trunk, [x, 1.05, z], 'ZXY'), knee = bone(hip, [0.015, -0.53, 0]), hoof = bone(knee, [-0.015, -0.4, 0]);
+      const rings = [[x, 1.3, z, 0.1, 0.09, 0], [x, 1.05, z, 0.125, 0.115, 0], [x + 0.01, 0.8, z, 0.108, 0.1, 0], [x + 0.015, 0.6, z, 0.092, 0.086, 0.2], [x + 0.015, 0.48, z, 0.088, 0.082, 0.8], [x + 0.005, 0.3, z, 0.082, 0.076, 1], [x, 0.12, z, 0.082, 0.076, 1.1], [x, 0.1, z, 0.002, 0.002, 1.1]];
+      if (shorts) for (const [k, thick] of [[3, 0.066], [4, 0.066], [5, 0.06], [6, 0.05]]) rings[k][3] = rings[k][4] = thick;
+      loft(trunk, rings, plain ? 5 : 10, (u, v, p) => (!shorts || p.y > 0.66 ? trousers : p.y < 0.36 ? '#ffffff' : bare), { chain: [hip, knee, hoof], crisp: true });
+      const g = K.joint(hoof, [-x, -0.12, -z]); K.ball(g, [0.15, 0.062, 0.072], [x + 0.055, 0.062, z], shoe, null, 11); K.box(g, [0.27, 0.028, 0.125], [x + 0.055, 0.014, z], '#e9e9e4'); K.ball(g, [0.06, 0.05, 0.06], [x - 0.02, 0.1, z], shoe, null, 8);
+      return { hip, knee, hoof, front: Boolean(man.front), hangs: m === 1, off: man.off[i], side };
+    })) : [0, 1, 2, 3].map(i => {
       const front = i < 2, L = front ? LEG.front : LEG.hind, z = L.z * SIDES[i % 2], hip = bone(trunk, [L.x, 1.05, z], 'ZXY'), knee = bone(hip, [L.knee[0] - L.x, L.knee[1] - 1.05, 0]), hoof = bone(knee, [L.ankle[0] - L.knee[0], L.ankle[1] - L.knee[1], 0]);
       const rings = L.rings.map(([x, y, a, b, k]) => [x, y, z, a, b, k]), sock = socks[i] ? 0.36 : 0, tint = (u, v, p) => (zebra ? stripe(p.y * 1.25, 0.5) : p.y < sock ? '#f7f3ea' : dark && p.y < 0.5 ? shade(mane, 0.9) : main);
       loft(trunk, plain ? few(rings, [0, 2, 4, 6, 9]) : zebra ? rings.flatMap((r, q) => (q ? [r.map((n, w) => (n + rings[q - 1][w]) / 2), r] : [r])) : rings, plain ? 4 : 9, tint, { chain: [hip, knee, hoof], crisp: !plain });
@@ -259,7 +290,7 @@
     if (look.cloth) {
       const { back, ink } = look.cloth, edge = (u, v) => (min(u, 1 - u) < 0.01 || min(v, 1 - v) < 0.01 ? shade(back, back === '#1b1b1b' ? 1.9 : 0.72) : back); drape(-0.37, 0.27, -1.85, 1.85, (u, v) => 0.018 + 0.012 * max(0, abs(v - 0.5) * 2 - 0.6) * (1 + sin(u * 14)), edge, plain ? 2 : 8, plain ? 8 : 18, !plain);
       picture(barrel, 64, 64, g => { if (!ghost) { g.fillStyle = back; g.fillRect(0, 0, 64, 64); } write(g, look.number ?? '', 32, 33, 60, 66, ink, 66); }, SIDES.map(s => (u, v) => hide(-0.13 + s * (u - 0.5) * 0.4, s * lerp(1.68, 0.8, v), over + 0.03, sag)), { nu: plain ? 1 : 4, nv: plain ? 2 : 6 });
-      if (quirk !== 'rocket' && !plain) {
+      if (quirk !== 'rocket' && quirk !== 'guys' && !plain) {
         const leather = '#5b3418'; drape(-0.18, 0.22, -0.78, 0.78, (u, v) => { const k = 1 - (abs(v - 0.5) * 2) ** 4; return 0.022 + k * (0.035 + 0.075 * (abs(u - 0.5) * 2) ** 2.5); }, (u, v) => (u < 0.08 || u > 0.92 ? shade(leather, 0.7) : leather), 8, 10, true);
         if (!over) drape(0.12, 0.19, 1.8, TAU - 1.8, 0.012, '#3a2a1c', 1, 12, true);
         for (const s of SIDES) { const p = hide(0.14, s * 0.75, over + 0.04, sag), q = hide(0.17, s * 1.5, over + 0.05, sag); K.limb(barrel, p, [q[0], q[1] + 0.05, q[2]], 0.012, 0.012, '#3a2a1c', 4); ring(barrel, 0.045, 0.009, [q[0], q[1], q[2] + s * 0.012], '#c9ccd2', null, 9, 3); }
@@ -286,22 +317,23 @@
     const show = (b, on) => b.scale.setScalar(on ? 1 : HIDDEN);
 
     function pose(o = NOTHING) {
-      const t = o.t ?? performance.now() / 1000, own = t + later, g = o.gallop || 0, ph = o.phase || 0, tuck = o.tuck || 0, joy = clamp(o.joy || 0), up = ease(joy) * 0.92, still = max(0, 1 - g * 4) * (o.stiff ? 0 : 1), bow = o.bow || 0, dead = o.eyes === 'dead', holding = o.phone || (board ? 1 : 0), idle = still * (1 - joy);
+      const t = o.t ?? performance.now() / 1000, own = t + later, g = o.gallop || 0, ph = o.phase || 0, tuck = o.tuck || 0, joy = clamp(o.joy || 0), up = ease(joy) * 0.92, still = max(0, 1 - g * 4) * (o.stiff ? 0 : 1), bow = o.bow || 0, fling = o.fling || 0, wild = joy * (1 - fling), dead = o.eyes === 'dead', holding = o.phone || (board ? 1 : 0), idle = still * (1 - joy);
       ground.scale.set(1 + (o.squash || 0) * 0.35, max(0.02, 1 - (o.squash || 0)), 1 + (o.squash || 0) * 0.35); spin.rotation.z = -(o.turn || 0);
       // Legs, and how high the trunk must be for the lowest hoof to touch the grass
-      let lowest = 9; const rest = ease(clamp(sin(own * 0.31) * 4 - 2)) * idle, which = sin(own * 0.155) > 0 ? 2 : 3;
-      for (let i = 0; i < 4; i++) {
+      let lowest = 9; const tilt = o.upright ? up : 0, rest = ease(clamp(sin(own * 0.31) * 4 - 2)) * idle, which = sin(own * 0.155) > 0 ? 2 : 3;
+      for (let i = 0; i < legs.length; i++) {
         const l = legs[i], f = l.front, w = ph + l.off; let a = g * 0.85 * sin(w), b = a - g * 1.15 * max(0, cos(w)), c = -0.5 * g * max(0, cos(w)), out = 0;
         if (!f) { a += g * 0.1; if (i === which) { a += rest * 0.16; b += rest * -0.2; c -= rest * 0.7; } }
         if (tuck) { a += ((f ? 1.15 : -0.9) - a) * tuck; b += ((f ? 0.15 : -1.65) - b) * tuck; c += (-0.45 - c) * tuck; }
         if (o.stiff) { a = (f ? 0.22 : -0.22) + (l.off % 1) * 0.1; b = a; c = 0; }
         if (up) { if (f) { const k = min(1, joy * 1.3); a = lerp(a, 0.75 + 0.45 * sin(t * 8 + l.off * 5 + later), k); b = lerp(b, a - 1.25 + 0.35 * sin(t * 8 + l.off * 5 + 1 + later), k); c = lerp(c, -0.4, k); } else { a -= up * 0.95; b -= up * 0.95; } }
         else if (f && !g && !tuck && idle > 0.9) { const paw = max(0, sin(own * 0.9 + i * 3) - 0.94) * 16; a += paw * 0.4; b -= paw * 0.35; } // scrapes the ground a little
+        if (f && fling) { a = lerp(a, -0.55, fling); b = lerp(b, -0.55, fling); c *= 1 - fling; out = 1.1 * fling; } // both down and out to the sides
         if (f && l.side > 0 && holding && !o.stiff) { a = 1.2 - up; b = 2.55 - up; c = 0.25; out = 0.22; }
-        l.hip.rotation.set(-l.side * (out + (f ? 0 : up * 0.12)), 0, a); l.knee.rotation.z = b - a; l.hoof.rotation.z = c; if (!(f && (l.side > 0 && holding || up))) lowest = min(lowest, 0.91 - (f ? 0.53 : 0.52) * cos(a) - 0.38 * cos(b));
+        l.hip.rotation.set(-l.side * (out + (f ? 0 : up * 0.12 + fling * 0.2)), 0, a); l.knee.rotation.z = b - a; l.hoof.rotation.z = c; if (!(f && (l.side > 0 && holding || up)) && !(l.hangs && up)) lowest = min(lowest, 0.91 - (f ? 0.53 : 0.52) * cos(a + tilt) - 0.38 * cos(b + tilt));
       }
-      const nod = g * sin(ph + 0.8) * 0.09, pitch = up + tuck * 0.14 - g * sin(ph) * 0.05, shy = (quirk === 'skates' ? 0.1 : 0) + (1 - tuck) * (o.stiff ? 0 : g * abs(sin(ph)) * 0.09 - lowest) + joy * abs(sin(t * 7 + later)) * 0.16;
-      trunk.rotation.z = pitch; const hx = -0.5, hy = 1.05; trunk.position.set((hx - (hx * cos(pitch) - hy * sin(pitch))) * (up ? 1 : 0.3) - up * 0.1, -1.05 + (up ? hy - (hx * sin(pitch) + hy * cos(pitch)) : 0) + shy, 0); trunk.rotation.x = joy * sin(t * 3.5 + later) * 0.06 + (quirk === 'skates' && g ? sin(ph * 0.5) * 0.05 : 0);
+      const nod = g * sin(ph + 0.8) * 0.09, pitch = up + tuck * 0.14 - g * sin(ph) * 0.05, shy = (quirk === 'skates' ? 0.1 : 0) + (1 - tuck) * (o.stiff ? 0 : g * abs(sin(ph)) * 0.09 - lowest) + wild * abs(sin(t * 7 + later)) * 0.16;
+      trunk.rotation.z = pitch; const hx = -0.5, hy = 1.05; trunk.position.set((hx - (hx * cos(pitch) - hy * sin(pitch))) * (up ? 1 : 0.3) - up * 0.1, -1.05 + (up ? hy - (hx * sin(pitch) + hy * cos(pitch)) : 0) + shy, 0); trunk.rotation.x = wild * sin(t * 3.5 + later) * 0.06 + (quirk === 'skates' && g ? sin(ph * 0.5) * 0.05 : 0);
       const breath = 1 + (0.012 + g * 0.012) * sin(own * (1.9 + g * 5)); barrel.scale.set(1, 1 + (breath - 1) * 0.5, breath);
       // Neck and head
       const turn = (o.look || 0) + idle * (sin(own * 0.37) * 0.12 + sin(own * 0.83) * 0.05) * (o.look === undefined ? 1 : 0.2), reach = g * 0.28 * (1 - joy);

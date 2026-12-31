@@ -5,19 +5,27 @@
   const inNode = typeof module !== 'undefined' && module.exports;
   const { random, mix, pick, fill } = inNode ? require('./horses.js') : root.Horses, Race = inNode ? require('./race.js') : root.Race;
 
-  /** In seconds: from the bugle to the start, a funeral, and from the end of one to running again. */
-  const GATE = 1.7, FUNERAL = 10.9, AGAIN = 1.1, FADE = 1.12, SOON = 6;
+  /** In seconds: from the bugle to the start, a funeral, from the end of one to running again, and what the winner does before it explodes. */
+  const GATE = 1.7, FUNERAL = 10.9, AGAIN = 1.1, SUII = 2.9, LANDS = 1.25, FADE = 1.12, SOON = 6;
   const LAST = { piano: 2, ufo: 2.6, meteor: 1.9, lightning: 1.9, hole: 1.8 }, dying = how => LAST[how] || 1.6;
 
   /** A race for many: how often each person may cheer is counted by the site, not here. */
   const create = (horses, graves, seed) => Object.assign(Race.create(horses, graves, seed), { cheers: Infinity });
-  /** The whole race ahead of time. stops: [{ step, long }], the funerals. refused: cheers for a horse that was not running. */
+  const ease = t => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
+  /** The winner's SUIIII, t seconds in, each from 0 to 1. run: still running; crouch: down for the jump, and on landing; lift: how high;
+   *  turn: how far round; rear: up on its hind legs; fling: forelegs from up in the air to down and out; swell: about to go. */
+  function suii(t) {
+    const p = Math.max(0, Math.min(1, (t - 0.5) / (LANDS - 0.5))), dip = at => Math.max(0, 1 - Math.abs(t - at) / 0.16);
+    return { run: 1 - ease(t / 0.35), crouch: Math.max(dip(0.42), dip(LANDS + 0.08)), lift: Math.sin(p * Math.PI), turn: ease(p), rear: ease((t - 0.45) / 0.3), fling: ease((t - LANDS + 0.12) / 0.16), swell: ease((t - SUII + 0.3) / 0.3) };
+  }
+  /** The whole race ahead of time. stops: [{ step, long }], the funerals and the winner's SUIIII. refused: cheers for a horse that was not running. */
   function plan(horses, graves, seed, cheers = []) {
     const race = create(horses, graves, seed), deaths = [], stops = [], refused = [];
     let step = 0;
     for (; !race.over; step++) {
       for (const c of cheers) if (c.step === step && !Race.cheer(race, c.i)) refused.push(c);
-      const dead = Race.step(race).filter(e => e.type === 'death');
+      const events = Race.step(race), dead = events.filter(e => e.type === 'death');
+      if (events.some(e => e.type === 'explode')) stops.push({ step: step + 1, long: SUII });
       if (dead.length) { deaths.push(...dead); stops.push({ step: step + 1, long: dead.reduce((sum, d) => sum + dying(d.how) * FADE + FUNERAL, AGAIN) }); }
     }
     return { order: race.order, deaths, stops, steps: step, refused, seconds: GATE + step * Race.STEP + stops.reduce((sum, s) => sum + s.long, 0) };
@@ -40,7 +48,7 @@
     const used = fallen.slice(-8).map(f => f.words), all = words.epitaphs(how), fresh = all.filter(e => !used.includes(fill(e, h))), options = fresh.length ? fresh : all;
     return fill(options[mix(seed, h.number) % options.length], h);
   }
-  const api = { GATE, FUNERAL, AGAIN, FADE, SOON, dying, create, plan, stepAt, favourite, into, epitaph };
+  const api = { GATE, FUNERAL, AGAIN, SUII, LANDS, FADE, SOON, dying, suii, create, plan, stepAt, favourite, into, epitaph };
   if (inNode) module.exports = api;
   else root.Clock = api;
 })(typeof window !== 'undefined' ? window : globalThis);
