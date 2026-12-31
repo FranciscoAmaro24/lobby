@@ -55,6 +55,25 @@ passes on where they are (five times a second at most, nothing while they stand 
 
 A new quirk or hat needs its looks in `horse3d.js` as well as in `draw.js`.
 
+## Levels
+
+A race that ends in a profit, alone or together, gives XP: more for a bigger profit and for longer odds, next to nothing for a bet of a few carrots. Every level
+gives something (`rewardFor` in `levels.js`): carrots, a pack of horses, a prize, a title; 10, 20, 30 and so on give more. The badge in the header opens the whole list.
+Kept as `dead-cert.levels.v1`, with a count of XP for each device, so that two devices' copies add up. A reward is written down as claimed before it is paid.
+
+## Career
+
+"Career" is a stable of your own: horses as cards in five rarities, out of packs. A squad of three runs against three of a rival stable, over the same course and with the same
+`race.js`, and gets points for places (9, 6, 4, 3, 2, 1; the dead get none). Six races make a season; 10 points go up a division, fewer than 4 go down, from 8 to 1.
+
+- **Packs** cost carrots, or come from levels and good seasons. The page shows the chances before one is bought, and a test holds them against 20,000 packs. Carrots cannot be bought, so neither can packs.
+- **A horse that dies** is at the vet for the next two races. The winner explodes as usual, and is put back together overnight. Loan horses fill empty places, so nobody is ever stuck.
+- **Two or three from the same stud** run a little better.
+- **What is in a pack** follows from its id and the player, so two devices that open the same one get the same horses. In `dead-cert.career.v1`, 0 is a pack that was opened or a horse that was sold; it stays gone when copies are joined (`web/pages/merge.js`).
+- A race left half way is finished from its seed and paid once, as with bets. Like other progress the career is what the page says it is.
+
+`stable.js` holds the rules, without a DOM; `career.js` is the page. Changing how `race.js` runs changes the balance: `stable.test.js` checks that equal squads win about half.
+
 ## Prizes
 
 A race with 50 carrots or more on it that ends in a profit gives one thing you do not have yet (`prizes.js`): something for your hand, head, face, back or
@@ -78,9 +97,10 @@ cart and not twice in a row. Nothing gets onto the track, and the race does not 
 - `purse.js`: your carrots, and what the site has not heard of yet.
 - `words.js`: everything anyone says. `draw.js` draws one thing, `scene.js` the whole course, `sound.js` makes every sound.
 - `clock.js`: when things happen in a race run together. `together.js`: the connection to the others.
+- `levels.js`: XP and rewards. `levelup.js`: the badge, the page, and what the results say. `stable.js` and `career.js`: the career.
 - `app.js`: the page.
 
-`horses.js`, `race.js`, `season.js`, `purse.js`, `words.js` and `clock.js` have no DOM and are tested with `node --test`. The same horses, graves, seed and cheers always give the same race. So a race left half way is
+`horses.js`, `race.js`, `season.js`, `purse.js`, `words.js`, `clock.js`, `levels.js` and `stable.js` have no DOM and are tested with `node --test`. The same horses, graves, seed and cheers always give the same race. So a race left half way is
 finished from its seed on the next visit, and reloading does not get a stake back. Two devices that disagree keep the later copy whole.
 Looking at the cemetery or another tab stops the race, so nobody misses a funeral.
 

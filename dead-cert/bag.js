@@ -17,6 +17,11 @@
     const save = read(), prize = Prizes.roll(Horses.random(seed), pays, Prizes.owned(save)); if (!prize) return null;
     save.items[prize.id] = 1; if (prize.slot === 'tool' && !save.worn.tool) save.worn.tool = prize.id; write(save); return prize;
   }
+  /** Something that is not won with a bet, such as for a level (levelup.js): one thing not owned yet, or null when there is nothing left. The odds are those of a bet at 3 times. */
+  function give(seed) {
+    const save = read(), prize = Prizes.roll(Horses.random(seed), 3, Prizes.owned(save)); if (!prize) return null;
+    save.items[prize.id] = 1; if (prize.slot === 'tool' && !save.worn.tool) save.worn.tool = prize.id; write(save); return prize;
+  }
   /** go: called to try it in 3D, or null when already there. */
   function card(prize, go) {
     const rarity = Prizes.RARITY.get(prize.rarity), box = el('div', { className: 'prize' }), wears = prize.slot !== 'thing' && prize.slot !== 'tool', does = el('p');
@@ -46,5 +51,5 @@
     }
     draw(); listeners.add(draw); return { panel, close() { listeners.delete(draw); panel.remove(); } };
   }
-  root.Bag = { win, card, open, wear, worn: () => read().worn, tools: () => { const { items } = read(); return Prizes.ITEMS.filter(x => x.slot === 'tool' && items[x.id]).map(x => x.id); }, changed(f) { listeners.add(f); return () => listeners.delete(f); } };
+  root.Bag = { win, give, card, open, wear, worn: () => read().worn, tools: () => { const { items } = read(); return Prizes.ITEMS.filter(x => x.slot === 'tool' && items[x.id]).map(x => x.id); }, changed(f) { listeners.add(f); return () => listeners.delete(f); } };
 })(window);

@@ -152,3 +152,9 @@ body.walking > header, body.walking .lobby-bar, .walking #course, .walking #log,
 @media (max-width: 700px) { .walking.betting #card { left: 8px; } .walking.betting .chips { display: flex; } .betting #runners { max-height: 53vh; } }
 @media (pointer: coarse) and (max-width: 700px) { .cart, .join { left: 8px; width: 134px; padding: 11px 4px; font-size: 14px; } .cart { bottom: 144px; } .join { bottom: 194px; } }
 .betting #slip { gap: 8px 10px; } .betting #slip-says { order: 1; flex-basis: 100%; } .betting #board, .betting #beg, .betting #start { order: 2; }
+
+/* A race of the career: which of your three to cheer for. */
+#my-bets .pick { padding: 0; border: 0; } #my-bets .pick button { width: 100%; min-height: 44px; margin-bottom: 4px; padding: 6px 10px; text-align: left; } #my-bets .pick button[aria-pressed="true"] { border: 2px solid var(--accent); font-weight: 650; }
+.walking #my-bets:has(.pick) { display: block; }
+#result > .career-result { margin: 14px 0 18px; }
+@media (max-width: 720px) { nav { flex-wrap: wrap; gap: 0; margin-left: -4px; } nav button { padding: 10px 4px; font-size: 14px; white-space: nowrap; } header { column-gap: 8px; } h1 { font-size: 21px; } #purse { gap: 3px; } #purse b { font-size: 18px; } header #level { padding-left: 7px; padding-right: 7px; min-width: 70px; } }

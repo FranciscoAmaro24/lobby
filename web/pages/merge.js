@@ -45,6 +45,12 @@
   MERGE['dead-cert.v1'] = (a, b) => ((b.updated || 0) > (a.updated || 0) ? b : a);
   // Its prizes: everything won on either device, worn as on the later one.
   MERGE['dead-cert.prizes.v1'] = (a, b) => ({ ...((b.updated || 0) > (a.updated || 0) ? b : a), items: most(a.items, b.items) });
+  // Its levels: each device counts its own XP, so the larger copy of each count is the newer one, and they add up. A reward claimed on either is claimed.
+  MERGE['dead-cert.levels.v1'] = (a, b) => ({ ...((b.updated || 0) > (a.updated || 0) ? b : a), xp: most(a.xp, b.xp), claimed: most(a.claimed, b.claimed) });
+  // Its career: packs and horses from both. 0 is a pack that was opened or a horse that was sold, and that is for good, or it would come
+  // back from the other device to be sold again. The league, as the carrots above, is the later copy's.
+  const gone = (x, y) => { const out = {}; for (const k of keysOf(x, y)) out[k] = object(x)[k] === 0 || object(y)[k] === 0 ? 0 : object(x)[k] ?? object(y)[k]; return out; };
+  MERGE['dead-cert.career.v1'] = (a, b) => ({ ...((b.updated || 0) > (a.updated || 0) ? b : a), packs: gone(a.packs, b.packs), cards: gone(a.cards, b.cards) });
   // The prompting course: lessons done on either device are done.
   MERGE['prompt-course.v1'] = (a, b) => ({ ...b, ...a, done: [...new Set([...list(b.done), ...list(a.done)])] });
   // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), and Kanji keep the same shape.

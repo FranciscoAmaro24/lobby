@@ -6,16 +6,20 @@
 <title>Dead Cert</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="levels.css">
+<link rel="stylesheet" href="career.css">
 </head>
 <body>
 <header>
   <h1>Dead Cert</h1>
   <nav>
     <button type="button" data-go="races">Races</button>
+    <button type="button" data-go="career">Career</button>
     <button type="button" data-go="cemetery">Cemetery</button>
     <button type="button" id="sound"></button>
     <button type="button" id="together"></button>
   </nav>
+  <button type="button" id="level" data-go="levels"></button>
   <p id="purse" title="Pretend money: carrots cannot be bought or cashed in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 7h8l-4 16z" fill="#ee7a1d"/><path d="M12 7 8 1M12 7V1M12 7l4-6" stroke="#3f8a3a" stroke-width="2.4" fill="none"/></svg><b id="carrots"></b> carrots</p>
 </header>
 
@@ -59,6 +63,8 @@
   <section id="result" hidden></section>
 </main>
 
+<main id="career" hidden></main>
+<main id="levels" hidden></main>
 <main id="cemetery" hidden></main>
 
 <script src="horses.js"></script>
@@ -71,8 +77,12 @@
 <script src="sound.js"></script>
 <script src="prizes.js"></script>
 <script src="bag.js"></script>
+<script src="levels.js"></script>
+<script src="stable.js"></script>
 <script src="draw.js"></script>
 <script src="scene.js"></script>
+<script src="career.js"></script>
+<script src="levelup.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
