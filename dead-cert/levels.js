@@ -37,7 +37,7 @@
     const staked = settled.reduce((sum, b) => sum + b.stake, 0), profit = settled.reduce((sum, b) => sum + b.back, 0) - staked;
     if (!(profit > 0)) return 0;
     const odds = Math.max(1, ...settled.filter(b => b.back > 0).map(b => b.pays));
-    return Math.max(1, Math.round(11 * Math.log2(1 + profit / 20) * (1 + Math.log2(odds) / 4) * Math.min(1, staked / ENOUGH)));
+    return Math.max(1, Math.round(22 * Math.log2(1 + profit / 20) * (1 + Math.log2(odds) / 4) * Math.min(1, staked / ENOUGH)));
   }
 
   const TITLES = [[1, 'Someone in the crowd'], [5, 'Beginner with a system'], [10, 'Regular'], [15, 'Carrot investor'], [20, 'Expert, by own account'], [25, 'Known to the bookmaker'],
