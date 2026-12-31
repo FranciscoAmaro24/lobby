@@ -39,8 +39,8 @@
 
   let now = null;         // the race on the card: { seed, horses, graves, prices, into }
   let bets = [];          // the slip
-  let mode = 'card';      // card, race, death, funeral, after, result
-  let race = null, steps = 0, owed = 0, waiting = [], died = [], view = null, wait = 0, said = 0, shout = 0, talk = 0, books = null;
+  let mode = 'card';      // card, gate, race, suii, death, funeral, after, result
+  let race = null, steps = 0, owed = 0, waiting = [], died = [], view = null, wait = 0, said = 0, shout = 0, talk = 0, books = null, held = [];
   let ride = null;        // a race of the career (career.js) instead of one to bet on: { horses, mine, title, onCheer, onEnd }
 
   // ---------- the race card ----------
@@ -156,7 +156,7 @@
     begin(Race.create(now.horses, now.graves, now.seed));
   });
   function begin(fresh) {
-    race = fresh; steps = owed = 0; waiting = []; died = []; shout = 0; talk = 0; books = null;
+    race = fresh; steps = owed = 0; waiting = []; held = []; died = []; shout = 0; talk = 0; books = null;
     view = { race, mine: ride ? ride.mine[0] : favourite(), stops: {}, dim: 0, frozen: false };
     mode = 'gate'; wait = Clock.GATE; drawPurse();
     $('log').replaceChildren(); show('live'); drawControls();
@@ -200,7 +200,7 @@
     const { name } = now.horses[view.mine], can = r.state === 'running' && cheersLeft() > 0 && !race.over;
     $('cheer').disabled = !can || mode !== 'race'; $('cheer').replaceChildren(`Cheer for ${name} `, el('small', { textContent: `${cheersLeft()} left` }));
     $('cheer-note').hidden = service;
-    $('cheer-note').textContent = r.state === 'dead' ? `${name} can't hear you any more.` : r.state === 'exploded' ? `${name} is everywhere now.` : 'A cheer makes a horse faster, and careless at the next fence.';
+    $('cheer-note').textContent = r.state === 'dead' ? `${name} can't hear you any more.` : r.state === 'exploded' ? (mode === 'suii' ? `${name} is having a moment.` : `${name} is everywhere now.`) : 'A cheer makes a horse faster, and careless at the next fence.';
   }
   $('cheer').addEventListener('click', () => {
     if (shared) { if (mode === 'race' && cheersLeft() > 0) { asked = Race.CHEERS - cheersLeft() + 1; house.send({ cheer: true }); drawControls(); } return; }
@@ -233,9 +233,26 @@
     shoutFrom(i, rank === 0 && Math.random() < 0.6 ? W.cheer.lead : rank === running.length - 1 && rank > 0 && Math.random() < 0.6 ? W.cheer.last : W.cheer[own] && Math.random() < 0.6 ? W.cheer[own] : W.cheer.any);
   }
   let hoof = 0;
+  /** The winner has something to do before it explodes. The race waits, and what else happened in this step is told after it. */
+  function startSuii(i, events) {
+    mode = 'suii'; held = events; view.suii = { i, t: 0, text: W.one(W.cheer.suii), ...Clock.suii(0) }; view.frozen = true; view.focus = Race.LENGTH;
+    tell(W.suii, i); banner(`${now.horses[i].name} wins`); scene.mood(i, { burst: 60 }); Sound.crowd(0.35); drawControls();
+  }
+  function suii(dt) {
+    const s = view.suii, before = s.t; s.t += dt; Object.assign(s, Clock.suii(s.t));
+    if (before < Clock.LANDS && s.t >= Clock.LANDS) {
+      scene.dust(Race.LENGTH, s.i); Sound.play('thud'); Sound.play('suii'); Sound.crowd(1);
+      // Even the other families join in.
+      const others = race.runners.map((_, i) => i).filter(i => i !== s.i && race.runners[i].state !== 'dead');
+      for (const i of [s.i, pick(Math.random, others.length ? others : [s.i])]) { scene.mood(i, { burst: i === s.i ? 60 : 1.6 }); shoutFrom(i, W.cheer.suii, 1.6); }
+    }
+    if (s.t < Clock.SUII) return;
+    view.suii = null; view.frozen = false; view.focus = undefined; mode = 'race';
+    const events = held; held = []; events.forEach(heard); drawControls();
+  }
   function run(dt) {
     owed += dt;
-    while (owed >= Race.STEP && !race.over && !waiting.length) { owed -= Race.STEP; if (shared) cheersNow(); steps++; Race.step(race).forEach(heard); }
+    while (owed >= Race.STEP && !race.over && !waiting.length) { owed -= Race.STEP; if (shared) cheersNow(); steps++; const events = Race.step(race), won = events.find(e => e.type === 'explode'); if (won) return startSuii(won.i, events); events.forEach(heard); }
     if (waiting.length) return startDeath(waiting.shift());
     families(dt);
     if ((hoof -= dt) < 0) { hoof = 0.075 + Math.random() * 0.03; Sound.play('hoof'); }
@@ -374,7 +391,7 @@
   }
   /** Runs on to where the race is for everyone, quickly and silently if this page was away. */
   function keepUp(dt) {
-    if (!['gate', 'race', 'death', 'funeral'].includes(mode)) return tick(dt);
+    if (!['gate', 'race', 'suii', 'death', 'funeral'].includes(mode)) return tick(dt);
     let left = house.elapsed() - own; const away = left > 1;
     if (away) Sound.set(false);
     while (left > 0.001 && mode !== 'after') { const d = Math.min(0.05, left); tick(d); own += d; left -= d; }
@@ -392,7 +409,7 @@
   function join() {
     $('table').hidden = false; show('table');
     house = window.Together.connect((what, m) => {
-      const racing = ['gate', 'race', 'death', 'funeral', 'after'].includes(mode) && race;
+      const racing = ['gate', 'race', 'suii', 'death', 'funeral', 'after'].includes(mode) && race;
       if (what === 'off') enter();
       else if (what === 'over' && racing && m.seed === now.seed) {
         const mine = m.books[house.you] || { settled: [], back: 0, staked: 0 };
@@ -424,6 +441,7 @@
   function tick(dt) {
     if (mode === 'gate') { if ((wait -= dt) <= 0) { mode = 'race'; view.frozen = false; view.focus = undefined; if (!steps) { log(W.one(W.off)); banner('They\'re off!'); setTimeout(() => { if (steps && mode === 'race' && !race.order.length) banner(''); }, 1200); } else banner(''); drawControls(); } }
     else if (mode === 'race') run(dt);
+    else if (mode === 'suii') suii(dt);
     else if (mode === 'death') { view.death.k += dt / view.death.last; if (view.death.k > Clock.FADE) startFuneral(); }
     else if (mode === 'funeral') funeral(dt);
     else if (mode === 'after') { if ((wait -= dt) <= 0 && books) ride ? showRide() : showResult({ horses: now.horses, order: race.order, deaths: died, into: now.into, ...books }); }

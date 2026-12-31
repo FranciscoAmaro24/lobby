@@ -17,7 +17,7 @@ the old number, which no longer changes.
 - **Bets:** Win, Top 2, or Funeral (the horse dies on the way). The stake comes back times the price. With nothing left, there are 200
   carrots behind the stables.
 - **Cheering:** three times a race, for the horse you have most on. It runs faster for a moment and is careless at the next fence.
-- **The winner explodes**, into confetti, carrots, popcorn, ducks or two dozen smaller horses, and whoever is close behind is blown over the line.
+- **The winner jumps, spins, lands and shouts SUIIII**, while the race waits, and then **explodes**, into confetti, carrots, popcorn, ducks or two dozen smaller horses, and whoever is close behind is blown over the line.
 - **Death stops the race.** The family gallops out of the stand, there is a priest, a coffin, a few words and a gravestone,
   and then the race goes on. About six races in ten have a funeral; three is the most in one race. "Get on with it" cuts it short, and is held against you.
 - **Families** watch from a grandstand on rails that keeps up with the race. They cheer more the better their horse is doing, and sit in black after a funeral.
@@ -34,7 +34,7 @@ It has its own graves and its own cemetery; your own races stay as they were. Th
 
 The site keeps it in `web/src/track.js`: everyone's carrots, bets, prices, and when each race started. It does not send the race. The same horses, seed
 and cheers always give the same one, so every page runs it, and so does the site, to pay out. `clock.js` is what they have to agree on, such as how
-long a funeral takes. A page that was away runs on quickly to where the others are. **A change to `race.js`, `horses.js` or `clock.js` reaches pages
+long a funeral or a SUIIII takes. A page that was away runs on quickly to where the others are. **A change to `race.js`, `horses.js` or `clock.js` reaches pages
 only when they are reloaded, so an open page may show another race than the one paid out until then.**
 
 ## In 3D

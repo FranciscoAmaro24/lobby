@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const Horses = require('./horses.js'), Race = require('./race.js'), Clock = require('./clock.js');
 
-const field = s => Horses.field(s), withFunerals = [...Array(60).keys()].map(s => [s, Clock.plan(field(s), [], s)]).filter(([, p]) => p.stops.length > 1);
+const field = s => Horses.field(s), withFunerals = [...Array(60).keys()].map(s => [s, Clock.plan(field(s), [], s)]).filter(([, p]) => p.deaths.length > 1);
 
 test('a planned race is the same race as one run alone', () => {
   for (let s = 0; s < 40; s++) {
@@ -10,7 +10,7 @@ test('a planned race is the same race as one run alone', () => {
     assert.deepEqual([b.order, b.deaths], [a.order, a.deaths]);
   }
 });
-test('the race stands still during a funeral, and all of it fits in its time', () => {
+test('the race stands still during a funeral and the winner\'s SUIIII, and all of it fits in its time', () => {
   assert.ok(withFunerals.length);
   for (const [, p] of withFunerals) {
     assert.equal(Clock.stepAt(p, 0), 0); assert.equal(Clock.stepAt(p, p.seconds), p.steps);
@@ -19,11 +19,21 @@ test('the race stands still during a funeral, and all of it fits in its time', (
     assert.ok(Math.abs(still - p.stops.reduce((sum, s) => sum + s.long, 0)) < 1);
   }
 });
+test('every winner gets one SUIIII before it explodes, also when nobody dies', () => {
+  for (let s = 0; s < 60; s++) {
+    const p = Clock.plan(field(s), [], s), race = Race.create(field(s), [], s); let step = 0;
+    while (!Race.step(race).some(e => e.type === 'explode')) step++;
+    assert.deepEqual(p.stops.filter(x => x.long === Clock.SUII), [{ step: step + 1, long: Clock.SUII }]);
+  }
+  const start = Clock.suii(0), air = Clock.suii(0.9), land = Clock.suii(Clock.LANDS + 0.2), end = Clock.suii(Clock.SUII);
+  assert.deepEqual([start.lift, start.rear, start.fling, start.swell], [0, 0, 0, 0]); assert.ok(air.lift > 0.8 && air.fling === 0);
+  assert.ok(Math.abs(land.lift) < 1e-9 && land.turn === 1 && land.rear === 1 && land.fling === 1); assert.equal(end.swell, 1);
+});
 test('many can cheer in one race, but nobody for a horse that is not running', () => {
   const cheers = Array.from({ length: 12 }, (_, k) => ({ step: 60 + k * 5, i: k % 6 }));
   const [s, p] = withFunerals[0], dead = p.deaths[0].i;
   assert.ok(Clock.plan(field(s), [], s, cheers).refused.length < cheers.length);
-  const late = { step: p.stops[0].step + 1, i: dead };
+  const late = { step: p.stops.find(x => x.long !== Clock.SUII).step + 1, i: dead };
   assert.deepEqual(Clock.plan(field(s), [], s, [late]).refused, [late]);
 });
 test('you cheer for the horse you have most on, unless that is for its funeral', () => {

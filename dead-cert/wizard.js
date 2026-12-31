@@ -18,10 +18,11 @@
     old: '{name} is slow and hardly ever falls. When the rest are on their backs, {he} strolls past.',
     beans: '{name} runs in bursts. Do not judge {him} by any one moment, or stand behind {him}.',
     coat: '{name} trips a lot and seldom dies of it. A poor bet for a funeral.',
+    guys: '{name} is three men. They are quick until the phone rings. A cheer makes them hang up.',
     unicorn: 'In a photo finish, {name} wins by a horn.',
     revenge: '{name} lost a parent here and runs faster for it. Grief is quick.',
   };
-  const TOLD = ['mummy', 'ghost', 'revenge', 'rocket', 'skates', 'blind', 'dreamer', 'old', 'coat', 'beans', 'unicorn']; // the most useful first
+  const TOLD = ['mummy', 'ghost', 'revenge', 'rocket', 'skates', 'blind', 'dreamer', 'old', 'coat', 'guys', 'beans', 'unicorn']; // the most useful first
   const lowest = (prices, kind) => prices.reduce((a, p, i) => (p[kind] && (a < 0 || p[kind] < prices[a][kind]) ? i : a), -1);
 
   /** Of no use to anyone, whatever the race. */

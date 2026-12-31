@@ -50,6 +50,21 @@
     gasp() { burst(0, 0.5, { from: 500, to: 4000, volume: 0.25 }); },
     thud() { tone(80, 0, 0.3, { type: 'sine', volume: 0.5, to: 35 }); burst(0, 0.12, { from: 700, volume: 0.3 }); },
     boom() { burst(0, 1.8, { from: 3500, to: 40, volume: 1 }); tone(120, 0, 1.2, { type: 'sine', volume: 0.6, to: 28 }); for (let i = 0; i < 14; i++) tone(600 + Math.random() * 1500, 0.25 + i * 0.07, 0.12, { volume: 0.06 }); },
+    /** A whole stand, and one horse: a hiss, then "ee" sliding into "oo". */
+    suii() {
+      burst(0, 0.18, { from: 9000, to: 5000, volume: 0.25 });
+      const t = ctx.currentTime + 0.1, long = 1.35, g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.55, t + 0.08); g.gain.setValueAtTime(0.55, t + long * 0.6); g.gain.exponentialRampToValueAtTime(0.0001, t + long); g.connect(out);
+      const mouths = [[320, 340, 1], [2300, 760, 0.7]].map(([ee, oo, volume]) => {
+        const f = ctx.createBiquadFilter(), v = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 5; v.gain.value = volume;
+        f.frequency.setValueAtTime(ee, t); f.frequency.setValueAtTime(ee, t + 0.3); f.frequency.exponentialRampToValueAtTime(oo, t + 0.65); f.connect(v).connect(g); return f;
+      });
+      for (const by of [0.5, 0.98, 1, 1.03, 1.49]) {
+        const o = ctx.createOscillator(), v = ctx.createGain(); o.type = 'sawtooth'; v.gain.value = 0.22;
+        o.frequency.setValueAtTime(190 * by, t); o.frequency.linearRampToValueAtTime(270 * by, t + 0.3); o.frequency.exponentialRampToValueAtTime(150 * by, t + long);
+        o.connect(v); for (const f of mouths) v.connect(f); o.start(t); o.stop(t + long + 0.02);
+      }
+    },
     horn() { tone(330, 0, 0.55, { type: 'sawtooth', volume: 0.09 }); tone(415, 0, 0.55, { type: 'sawtooth', volume: 0.08 }); },
     gong() { for (const [f, v] of [[523, 0.14], [1319, 0.08], [2217, 0.05]]) tone(f, 0, 0.9, { type: 'triangle', volume: v, to: f * 0.985 }); burst(0, 0.06, { from: 5000, volume: 0.3 }); },
     knock() { tone(170, 0, 0.09, { type: 'square', volume: 0.09, to: 70 }); burst(0, 0.07, { from: 1400, volume: 0.22 }); },

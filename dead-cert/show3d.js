@@ -177,8 +177,8 @@
     // ---------- posing ----------
     /** All that a pose can hold, back to nothing: the same object every time, so that a frame leaves no rubbish behind. */
     function still(time) {
-      look.t = time; look.gallop = look.phase = look.tuck = look.turn = look.bow = look.look = look.squash = look.joy = 0; look.eyes = undefined;
-      look.mouth = look.stiff = look.flame = look.tears = look.veil = look.black = look.butterfly = look.phone = false; return look;
+      look.t = time; look.gallop = look.phase = look.tuck = look.turn = look.bow = look.look = look.squash = look.joy = look.fling = 0; look.eyes = undefined;
+      look.mouth = look.stiff = look.flame = look.tears = look.veil = look.black = look.butterfly = look.phone = look.upright = false; return look;
     }
     let shades = 0;
     /** The dark patch under a horse. It shrinks when the horse is in the air. */
@@ -224,7 +224,7 @@
         } else { bolt.visible = go > 0.14 && go < 0.36 && (calm || Math.sin(go * 160) > -0.6); bolt.position.set(x, 0, z); if (first) boom(x, 1.4, z, 14, 1.2); }
         shade(x, z, 0); if (!hit) return o;
         // From here on it is another horse, black all over, in the same cloth.
-        if (!burnt) { const { cloth, number } = field[h.i]; burnt = Horse3D.make({ coat: BLACKENED, quirk: 'plain', cloth, number }); scene.add(burnt.group); }
+        if (!burnt) { const { cloth, number, quirk } = field[h.i]; burnt = Horse3D.make({ coat: BLACKENED, quirk: quirk === 'guys' ? 'guys' : 'plain', cloth, number }); scene.add(burnt.group); }
         burnt.group.visible = true; burnt.group.position.copy(g.position); g.visible = false; o.eyes = 'dead'; o.stiff = true; o.turn = Math.PI * ease((go - 0.35) / 0.35); burnt.pose(o);
         if (Math.random() < 0.3) puff(x + spread(1.4), 0.9, z + spread(0.6), '#55504c', 1.4); return null;
       }
@@ -246,6 +246,14 @@
       if (r.boost > 0) for (let k = 0; k < 3 && streaks < BITS.streak.most; k++) put(kind('streak').meshes, streaks++, x - 2.3 - k * 0.35 - ((t * 9 + k) % 1) * 0.5, lift + 1.5 - k * 0.42, z + (k - 1) * 0.35, STRAIGHT, 1.1, 1, 1);
       if (pace > 0.6 && !lift && Math.random() < 0.3) puff(x - 0.8, 0.1, z + spread(0.5), '#785c3a', 0.75); return o;
     }
+    /** The winner, before it explodes: a jump, round to face the stand, and down on its hind legs with the others out. */
+    function suii(h, s) {
+      const o = still(t + h.i), g = h.group, x = lerp(h.x, LENGTH, ease(s.t / 0.4)), z = course.laneZ(h.i), lift = s.lift * 2.3, shiver = s.swell * Math.sin(t * 70) * 0.06;
+      o.gallop = s.run; o.phase = t * 17; o.squash = s.crouch * 0.2; o.joy = s.rear; o.upright = true; o.fling = s.fling; o.look = 0; o.mouth = s.fling > 0.3;
+      g.visible = true; g.position.set(x + shiver, lift, z); g.rotation.set(0, s.turn * (TAU + NORTH), 0); g.scale.setScalar(1 + s.swell * 0.3); shade(x, z, lift);
+      if (s.fling > 0.3) { let b = speech.find(b => b.i < 0); if (!b) speech.push(b = { i: -1, k: 0, at: new T.Vector3() }); b.text = s.text; b.left = 0.1; b.at.set(x, 3.6 + lift + s.swell, z); }
+      return o;
+    }
     function drawHorse(h, view, dt) {
       const r = view.race?.runners[h.i], d = view.death?.i === h.i ? view.death : null, f = view.funeral?.i === h.i ? view.funeral : null, g = h.group; let o = null;
       if (!r) o = atHome(h, view, dt);
@@ -257,6 +265,7 @@
         if (d) o = dying(h, d.k, SKID[d.how] === 0 ? r.x : lerp(r.x, d.spot, ease(d.k / (SKID[d.how] || 0.7))), course.laneZ(h.i), d.how, before && before.i === h.i);
         // It lies there until the coffin has landed on it.
         else if (f) { g.visible = false; if (f.corpse && f.t < 1.78) o = dying(h, 1, f.spot, course.laneZ(h.i), f.how, false); }
+        else if (view.suii?.i === h.i) o = suii(h, view.suii);
         else if (r.state === 'exploded' || (r.state === 'dead' && view.stops?.[h.i] !== undefined)) g.visible = false;
         else o = running(h, r, view, dt); // also one that is dead, but whose turn it is not yet
       }
@@ -349,7 +358,7 @@
       });
       const from = view.visitor?.x ?? api.focus.x; for (const { x, meshes } of fences) for (const m of meshes) m.visible = Math.abs(x - from) < SEEN;
       drawStand(view, dt); for (const h of horses) drawHorse(h, view, dt); for (const f of fans) drawFan(f, view); if (view.funeral) drawFuneral(view.funeral);
-      const won = view.race?.order.length ? view.race.order[0] : -1; shoes.visible = won >= 0; if (won >= 0) { shoes.position.set(LENGTH, 0, course.laneZ(won)); if (Math.random() < 0.25) puff(LENGTH + spread(1.6), 0.15, course.laneZ(won) + spread(0.6), '#8b8680', 0.8); }
+      const won = view.race?.order.length ? view.race.order[0] : -1; shoes.visible = won >= 0 && !view.suii; if (shoes.visible) { shoes.position.set(LENGTH, 0, course.laneZ(won)); if (Math.random() < 0.25) puff(LENGTH + spread(1.6), 0.15, course.laneZ(won) + spread(0.6), '#8b8680', 0.8); }
       moveBits(view.frozen ? dt * 0.5 : dt); if (bits.shade) done(bits.shade.meshes, shades); if (bits.streak) done(bits.streak.meshes, streaks);
       for (let k = speech.length; k--;) { const b = speech[k]; if ((b.left -= dt) <= 0 || view.away === b.i) speech.splice(k, 1); else over(b); }
       before = view.death ? before && before.i === view.death.i ? before : { i: view.death.i, k: view.death.k } : null; if (before) before.k = view.death.k;
