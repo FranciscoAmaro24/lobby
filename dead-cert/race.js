@@ -141,7 +141,7 @@
   function cheer(race, i) {
     const r = race.runners[i];
     if (race.over || race.cheers < 1 || !r || r.state !== 'running') return false;
-    const strength = r.q.cheer;
+    const strength = r.q.cheer * (r.horse.heart ?? 1); // heart: only a career horse has one (stable.js)
     race.cheers--; r.boost = 1.4 * strength; r.nerves = 1.5; r.trip = Math.min(r.trip, 0.3);
     if (r.mood && r.mood.pace < 1) r.mood = null; // back to work
     return true;

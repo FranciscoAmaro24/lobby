@@ -1,0 +1,30 @@
+/* Levels (levelup.js): the badge in the header, the XP after a race, and the page with every reward. */
+.xp-bar { display: block; height: 6px; background: var(--line); overflow: hidden; }
+.xp-bar i { display: block; height: 100%; background: var(--accent); }
+.xp-bar .grows { animation: xp-grows .9s ease-out; }
+@keyframes xp-grows { from { width: var(--before, 0%); } }
+@media (prefers-reduced-motion: reduce) { .xp-bar .grows { animation: none; } }
+@media (forced-colors: active) { .xp-bar { border: 1px solid CanvasText; } .xp-bar i { background: Highlight; forced-color-adjust: none; } }
+
+#level { min-width: 84px; min-height: 44px; padding: 6px 10px; text-align: left; font-variant-numeric: tabular-nums; line-height: 1.2; }
+#level span:first-child { display: block; white-space: nowrap; } #level .xp-bar { height: 4px; margin-top: 4px; }
+#level[aria-current] { border-color: var(--accent); }
+
+.level-won { margin: 14px 0; padding: 12px 14px; max-width: 440px; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.level-won > p { margin: 0 0 8px; } .level-won > p b { font-size: 19px; color: var(--good); margin-right: 6px; }
+.level-won button { min-height: 44px; margin-top: 12px; }
+.level-up { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); } .level-up h3, .level-up p { margin: 0 0 4px; }
+.level-up ul { list-style: none; margin: 0; padding: 0; } .level-up .rarity { font-weight: 650; }
+/* The results lay out their lists in columns; here a line is a sentence. */
+#result .level-up li, .level-up li { display: block; padding: 3px 0; border: 0; } #result .level-up li > :last-child { margin: 0; text-align: left; color: inherit; }
+
+#levels { font-variant-numeric: tabular-nums; }
+.level-now { max-width: 440px; margin-top: 20px; } .level-now h2 { font-size: 30px; } .level-now p { margin: 6px 0 0; color: var(--soft); } .level-now .level-title { margin: 2px 0 10px; color: var(--ink); font-size: 18px; } .level-now .xp-bar { height: 12px; }
+#levels .how { max-width: 65ch; margin: 14px 0 0; } .track-title { font-size: 18px; margin: 26px 0 8px; }
+.track { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--line); }
+.track li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 2px 16px; align-items: baseline; padding: 10px 12px; border-top: 1px solid var(--line); border-left: 4px solid transparent; }
+.track .state { color: var(--soft); text-align: right; } .track .number { white-space: nowrap; }
+.track .reached .gives { color: var(--soft); } .track .reached { border-left-color: var(--accent); } .track .milestone { background: var(--panel); } .track .milestone .gives { font-weight: 650; }
+.track .next { border: 2px solid var(--accent); } .track .next .state { color: var(--ink); font-weight: 650; }
+#levels .more { min-height: 44px; margin: 10px 0; }
+@media (max-width: 720px) { .track li { grid-template-columns: minmax(0, 1fr) auto; padding: 10px; } .track .gives { grid-column: 1 / -1; grid-row: 2; } }

@@ -40,6 +40,19 @@ test('Dead Cert keeps the later copy whole: carrots cannot be joined', () => {
   assert.deepEqual(merge('dead-cert.v1', older, newer), newer); assert.deepEqual(merge('dead-cert.v1', newer, older), newer);
 });
 
+test("Dead Cert's levels: XP won on two devices adds up, and a reward claimed on either is claimed", () => {
+  const phone = { xp: { p: 80, c: 10 }, claimed: { 2: 1 }, updated: 5 }, computer = { xp: { p: 30, c: 60 }, claimed: { 3: 1 }, updated: 9 };
+  for (const r of [merge('dead-cert.levels.v1', phone, computer), merge('dead-cert.levels.v1', computer, phone)]) { assert.deepEqual(r.xp, { p: 80, c: 60 }); assert.deepEqual(r.claimed, { 2: 1, 3: 1 }); }
+});
+
+test("Dead Cert's career: horses from both devices, an opened pack and a sold horse stay gone, the league is the later one", () => {
+  const phone = { seed: 1, packs: { starter: 0, x: 'paper' }, cards: { 'starter.0': { name: 'Kevin' }, 'starter.1': 0 }, league: { races: 3 }, updated: 5 };
+  const computer = { seed: 1, packs: { starter: 'starter', y: 'velvet' }, cards: { 'starter.1': { name: 'Lasagne' } }, league: { races: 7 }, updated: 9 };
+  for (const r of [merge('dead-cert.career.v1', phone, computer), merge('dead-cert.career.v1', computer, phone)]) {
+    assert.deepEqual(r.packs, { starter: 0, x: 'paper', y: 'velvet' }); assert.deepEqual(r.cards, { 'starter.0': { name: 'Kevin' }, 'starter.1': 0 }); assert.equal(r.league.races, 7);
+  }
+});
+
 test('the course: lessons done on either device add up', () => {
   for (const [x, y] of [[['talk'], ['ask', 'talk']], [['ask', 'talk'], ['talk']]]) assert.deepEqual(merge('prompt-course.v1', { done: x }, { done: y }).done.sort(), ['ask', 'talk']);
 });

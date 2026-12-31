@@ -9,7 +9,7 @@ import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | yard | toys | ads | moreads | offline | rest]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | career | yard | toys | ads | moreads | offline | rest]: without the last word, everything.
 // Each has its own site and browser, so they can run at the same time, which is much quicker. rest is pages and watashiwa in one.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -1174,6 +1174,58 @@ try {
     const carrots = await p.run(`${D}.save.carrots`); await p.run(`window.__old = true; document.getElementById('together').click()`); await p.until(`!window.__old && document.querySelector('#runners button:not(:disabled)')`); await p.until(`${D}.save.carrots === ${carrots}`); assert.equal(await p.run(`document.getElementById('race-name').textContent`), 'Race 1');
     await q.until(`document.querySelectorAll('#players li').length === 1`); Track.now = () => Date.now();
     step('Dead Cert together: one card, one race and one result on two screens, with cheers, and back in the middle');
+  }
+  if (part === 'all' || part === 'career') {
+    // The career: the first pack, a race of three against three, one left half way, buying and selling; and levels from betting. On a computer and on a phone.
+    await Promise.all([false, true].map(async phone => {
+      const p = await device(), D = 'window.DeadCert', ready = `document.querySelector('#runners button:not(:disabled)')`, end = phone ? '-phone' : '', size = phone ? [390, 780] : [1200, 900];
+      const press = async key => { await p.until(`document.querySelector('#career [data-key="${key}"]:not(:disabled)')`, `the button ${key}`); await p.run(`document.querySelector('#career [data-key="${key}"]').click()`); };
+      const look = async name => {
+        assert.ok(await p.run('document.documentElement.scrollWidth <= innerWidth'), `${name}${end} is wider than the screen`);
+        if (shots) writeFileSync(join(shots, `career-${name}${end}.png`), Buffer.from((await p.on('Page.captureScreenshot', { captureBeyondViewport: true, clip: { x: 0, y: 0, width: size[0], height: await p.run('Math.min(2600, document.documentElement.scrollHeight)'), scale: 1 } })).data, 'base64'));
+      };
+      const saved = key => `JSON.parse(localStorage.getItem('dead-cert.${key}.v1'))`, purse = `Number(document.getElementById('carrots').textContent.replace(/,/g, ''))`, horses = `Object.values(${saved('career')}.cards).filter(Boolean).length`;
+      const go = page => p.run(`document.querySelector('[data-go=${page}]').click()`);
+      const toEnd = () => p.until(`(() => { for (let i = 0; i < 400 && ${D}.mode !== 'result'; i++) ${D}.tick(0.05); return ${D}.mode === 'result'; })()`, 'the race ends');
+      await p.on('Emulation.setFocusEmulationEnabled', { enabled: true }); await p.on('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: phone });
+      await p.go(`/dev/sign-in?user=${phone ? 'pia' : 'max'}`); await p.go('/dead-cert/', ready);
+      assert.match(await p.run(`document.getElementById('level').textContent`), /Level 1/);
+      assert.ok(await p.run(`document.querySelector('nav').offsetHeight < 60`), 'the menu fits on one line');
+      await go('career'); await look('first');
+      await press('first'); await look('sealed'); await press('next'); await look('turned'); await press('all'); await look('pack'); assert.equal(await p.run(horses), 4);
+      await press('done'); await look('race'); await press('slot 0'); await look('choose'); await press('slot 0'); await press('best'); await press('start');
+      await p.until(`${D}.mode === 'race' && ${D}.steps > 30`); assert.equal(await p.run(`document.querySelectorAll('#my-bets .pick button').length`), 3); assert.equal(await p.run(purse), 1000);
+      await p.run(`document.querySelectorAll('#my-bets .pick button')[1].click(); document.getElementById('cheer').click()`); assert.equal(await p.run(`${saved('career')}.league.pending.cheers.length`), 1); await look('running');
+      // Looking at the stable is a pause, and no second race can start meanwhile.
+      await go('career'); assert.equal(await p.run(`Boolean(document.querySelector('#career [data-key=start]:not(:disabled)'))`), false); await go('races');
+      await toEnd(); await look('result'); assert.equal(await p.run(`${saved('career')}.league.races`), 1);
+      const won = await p.run(`${purse} - 1000`); assert.ok([20, 35, 60].includes(won), `${won} carrots`);
+      await p.run(`document.querySelector('#result > .primary').click()`); await p.until(`!document.getElementById('career').hidden`);
+      // Left half way: it is finished as it stood, and paid once.
+      await press('start'); await p.until(`${D}.steps > 20`);
+      // In 3D it is the same race, with your three to cheer for.
+      if (!phone) { await p.run(`document.getElementById('walk').click()`); await p.until(`${D}.walk && document.getElementById('walk-says').hidden`, 'the 3D view'); assert.equal(await p.run(`[...document.querySelectorAll('#my-bets .pick button')].filter(b => b.checkVisibility()).length`), 3); await look('walking'); }
+      await p.go('/dead-cert/?again', `!document.getElementById('career').hidden && document.querySelector('.career-note')`); await look('away');
+      assert.equal(await p.run(`${saved('career')}.league.races`), 2); const after = await p.run(purse); assert.ok(after > 1000 + won);
+      await p.go('/dead-cert/?once-more', ready); assert.equal(await p.run(purse), after); assert.equal(await p.run(`${saved('career')}.league.races`), 2);
+      // A pack from the shop.
+      await go('career'); await p.run(`[...document.querySelectorAll('.career-tabs button')].find(b => /Packs/.test(b.textContent)).click()`); await look('shop'); await press('buy paper'); await p.until(`${purse} === ${after - 250}`, 'the pack is paid for');
+      await press('open'); await press('all'); await press('done'); await look('horses'); assert.equal(await p.run(horses), 7);
+      await p.until(`fetch('/api/progress/dead-cert.career.v1').then(r => r.json()).then(d => d.value && Object.values(d.value.cards).filter(Boolean).length === 7)`, 'the career is saved in the account');
+      // Levels: the favourite to win, until there is enough XP for level 2. The site's copy of the purse is not needed for that.
+      await go('races'); await p.until(ready); const there = `(${saved('levels')}?.claimed || {})[2] === 1`;
+      for (let n = 0; n < 60 && !await p.run(there); n++) {
+        await p.run(`(() => { if (!document.getElementById('beg').hidden) document.getElementById('beg').click(); document.querySelector('#stake').value = Math.min(50, ${D}.save.carrots); const [i] = ${D}.now.prices.map((x, i) => [i, x.win]).sort((a, b) => a[1] - b[1])[0]; document.querySelector('[data-bet="' + i + ' win"]').click(); document.getElementById('start').click(); })()`);
+        await toEnd(); if (await p.run(there)) break;
+        await p.run(`document.querySelector('#result > .primary').click()`); await p.until(ready);
+      }
+      await look('level-up'); assert.ok(await p.run(`Boolean(document.querySelector('#result .level-up'))`), 'the new level is in the results');
+      assert.match(await p.run(`document.getElementById('level').textContent`), /Level [2-9]/); await p.run(`document.getElementById('level').click()`); await look('levels');
+      await p.on('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] }); await look('levels-dark'); await go('career'); await look('dark');
+      // From the shared course the career is one tap away too.
+      await p.go('/dead-cert/?x#together', `document.querySelector('#players li')`); await p.run(`window.__old = true; document.querySelector('[data-go=career]').click()`); await p.until(`!window.__old && !document.getElementById('career').hidden && document.querySelector('.career-tabs')`, 'back at the stable');
+    }));
+    step('the career: packs, a race of three against three, one left half way, the shop, and levels from betting');
   }
   if (part === 'all' || part === 'yard') {
     // Behind the races, in 3D: nothing of it is fetched before someone goes in; then the horses, the fans, a bet, a race seen from the stand, and out again.

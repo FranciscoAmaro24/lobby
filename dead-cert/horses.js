@@ -115,7 +115,7 @@
     return horses.map((h, i) => ({ ...h, number: i + 1, cloth: CLOTHS[i] }));
   }
 
-  const api = { random, mix, pick, fill, field, heirName, NAMES, QUIRKS, QUIRK, CLOTHS, COATS, RUNNERS };
+  const api = { random, mix, pick, fill, field, family, heirName, NAMES, QUIRKS, QUIRK, CLOTHS, COATS, RUNNERS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Horses = api;
 })(typeof window !== 'undefined' ? window : globalThis);
