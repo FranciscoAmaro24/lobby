@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requests</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/home.css">
+<link rel="stylesheet" href="/requests/requests.css">
+</head>
+<body>
+<main>
+  <p class="soft"><a href="/">Lobby</a></p>
+  <h1>Requests</h1>
+  <p id="about">Ask for something new, or for something to be changed or fixed. Claude builds it, it is tested, and then it is on the site. That takes a while, and one is built at a time.</p>
+  <form id="ask" hidden>
+    <label>What would you like? <textarea id="text" rows="5" maxlength="2000" required placeholder="Say which app, what should happen, and what it should look like."></textarea></label>
+    <button class="primary">Ask for it</button>
+    <p id="left" class="soft"></p>
+  </form>
+  <p id="says" role="status"></p>
+  <ol id="list"></ol>
+  <details id="who" hidden>
+    <summary>Who may ask</summary>
+    <p class="soft">What they ask for goes on the site, so let in only people you trust. Each needs a password.</p>
+    <ul id="people"></ul>
+  </details>
+</main>
+<script src="/requests/requests.js"></script>
+</body>
+</html>

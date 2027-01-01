@@ -1,0 +1,27 @@
+# A request that needed an owner's OK (requests.yml) has been merged or closed by hand: the site is told how it ended.
+name: Request merged
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: { contents: read, actions: read }
+
+jobs:
+  tell:
+    # Those that needed no OK are merged by the job itself, which says so there.
+    if: startsWith(github.head_ref, 'request/') && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - run: node .github/requests/job.mjs merged
+        env:
+          REQUESTS_KEY: ${{ secrets.REQUESTS_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PR: ${{ github.event.pull_request.number }}

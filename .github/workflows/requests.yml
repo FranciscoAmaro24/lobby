@@ -1,0 +1,133 @@
+# Builds what people ask for on kiko-lobby.dev/requests/, tests it, and puts it online. Started by the site (web/src/requests.js),
+# one request at a time. How it is kept safe is in web/README.md under "Requests"; the short of it:
+# - what Claude writes runs only in `build` and `check`, which have no key to the site, to Cloudflare or to this repository;
+# - `claim`, `ship` and `after` have keys, and only ever run what is on main.
+name: Requests
+
+on: workflow_dispatch
+
+permissions: {}
+concurrency:
+  group: requests
+  cancel-in-progress: false
+
+env:
+  OUT: /tmp/request
+
+jobs:
+  claim:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: read }
+    outputs: { id: '${{ steps.claim.outputs.id }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p "$OUT"
+      - id: claim
+        run: node .github/requests/job.mjs claim
+        env: { REQUESTS_KEY: '${{ secrets.REQUESTS_KEY }}' }
+      - if: steps.claim.outputs.id
+        uses: actions/upload-artifact@v4
+        with: { name: request, path: '${{ env.OUT }}/request.json', retention-days: 7 }
+
+  build:
+    needs: claim
+    if: needs.claim.outputs.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: request, path: '${{ env.OUT }}' }
+      # The same main as the request was claimed on, and the job's own scripts out of Claude's reach.
+      - run: |
+          git checkout -q "$(node -p 'JSON.parse(fs.readFileSync(process.env.OUT + "/request.json")).base')"
+          cp -r .github/requests "$RUNNER_TEMP/job"
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci
+        working-directory: web
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: node "$RUNNER_TEMP/job/job.mjs" build
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.REQUESTS_ANTHROPIC_KEY }}
+          MODEL: claude-opus-5-6
+          DOLLARS: '5' # for building it, and for each of at most two tries at mending it
+          MENDING: '1.5'
+          TESTS: ${{ runner.temp }}/job/test.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: change
+          path: |
+            ${{ env.OUT }}/change.patch
+            ${{ env.OUT }}/summary.txt
+            ${{ env.OUT }}/why.txt
+          retention-days: 7
+
+  # Again, on a computer that Claude has not touched.
+  check:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions: { contents: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: '${{ env.OUT }}', merge-multiple: true }
+      - run: |
+          git checkout -q "$(node -p 'JSON.parse(fs.readFileSync(process.env.OUT + "/request.json")).base')"
+          cp .github/requests/test.sh "$RUNNER_TEMP/test.sh"
+          if [ -s "$OUT/change.patch" ]; then git apply --binary "$OUT/change.patch"; else echo "SAME=yes" >> "$GITHUB_ENV"; fi
+      - if: env.SAME != 'yes'
+        uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - if: env.SAME != 'yes'
+        run: npm ci
+        working-directory: web
+      - if: env.SAME != 'yes'
+        run: bash "$RUNNER_TEMP/test.sh"
+
+  ship:
+    needs: [claim, build, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: write, pull-requests: write, actions: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - uses: actions/download-artifact@v4
+        with: { path: '${{ env.OUT }}', merge-multiple: true }
+      # From a copy: the change is applied to the folder this runs in.
+      - run: cp -r .github/requests "$RUNNER_TEMP/job" && node "$RUNNER_TEMP/job/job.mjs" ship
+        env:
+          REQUESTS_KEY: ${{ secrets.REQUESTS_KEY }}
+          GH_TOKEN: ${{ github.token }}
+
+  # Says so when something went wrong, and goes on with the next one.
+  after:
+    needs: [claim, build, check, ship]
+    if: always() && needs.claim.outputs.id
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, actions: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - if: needs.build.result == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with: { name: change, path: '${{ env.OUT }}' }
+      - if: needs.ship.result != 'success'
+        run: node .github/requests/job.mjs report
+        env: { ID: '${{ needs.claim.outputs.id }}', STATE: failed, SHIPPING: '${{ needs.ship.result }}', REQUESTS_KEY: '${{ secrets.REQUESTS_KEY }}' }
+      - id: left
+        run: node .github/requests/job.mjs left
+        env: { REQUESTS_KEY: '${{ secrets.REQUESTS_KEY }}' }
+      - if: steps.left.outputs.waiting != '0'
+        run: gh workflow run requests.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: '${{ github.token }}' }
