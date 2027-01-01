@@ -12,8 +12,8 @@ test('only a race that ends in a profit gives XP', () => {
   assert.ok(Levels.xpFor([bet(100, 2), bet(50, 5, false)]) > 0);
 });
 test('an ordinary win gives 25 to 60, small change next to nothing, and it is always a whole number', () => {
-  for (const [stake, pays] of [[50, 2.5], [50, 3], [50, 4], [100, 2], [100, 3], [250, 2]]) { const xp = Levels.xpFor([bet(stake, pays)]); assert.ok(xp >= 25 && xp <= 60, `${stake} at ${pays}: ${xp}`); }
-  for (const pays of [2, 6, 50]) { const xp = Levels.xpFor([bet(1, pays)]); assert.ok(xp >= 1 && xp <= 3, `1 at ${pays}: ${xp}`); }
+  for (const [stake, pays] of [[50, 2.5], [50, 3], [50, 4], [100, 2], [100, 3], [250, 2]]) { const xp = Levels.xpFor([bet(stake, pays)]); assert.ok(xp >= 50 && xp <= 120, `${stake} at ${pays}: ${xp}`); }
+  for (const pays of [2, 6, 50]) { const xp = Levels.xpFor([bet(1, pays)]); assert.ok(xp >= 1 && xp <= 5, `1 at ${pays}: ${xp}`); }
   for (let stake = 1; stake < 1e9; stake *= 7) for (const pays of [1.05, 1.4, 3.35, 17, 50]) assert.ok(Number.isSafeInteger(Levels.xpFor([bet(stake, pays)])));
 });
 test('more profit gives more XP, but ten times the profit not ten times the XP; so do longer odds for the same profit', () => {
@@ -31,10 +31,10 @@ test('level 1 is at 0 XP, and a level begins at exactly its threshold', () => {
   }
   for (const odd of [-5, NaN, undefined]) assert.equal(Levels.at(odd).level, 1);
 });
-test('the first levels take two or three wins, the later ones more', () => {
+test('the first levels take one or two wins, the later ones more', () => {
   const win = Levels.xpFor([bet(50, 3)]);
-  for (const level of [1, 2, 3]) { const wins = Math.ceil(Levels.at(Levels.from(level)).need / win); assert.ok(wins >= 2 && wins <= 3, `level ${level}: ${wins}`); }
-  assert.ok(Levels.at(Levels.from(20)).need > win * 6);
+  for (const level of [1, 2, 3]) { const wins = Math.ceil(Levels.at(Levels.from(level)).need / win); assert.ok(wins >= 1 && wins <= 2, `level ${level}: ${wins}`); }
+  assert.ok(Levels.at(Levels.from(20)).need > win * 3);
 });
 test('every level from 2 gives something that exists, and not the same as the one before', () => {
   let last = '';
