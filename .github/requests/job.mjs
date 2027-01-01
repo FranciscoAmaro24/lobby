@@ -109,11 +109,21 @@ Build it, completely, without asking anything back: nobody can answer. Choose se
 
 End with a short message for the person who asked, in plain words: what there is now, where to find it, and what you decided yourself. At most 120 words, no headings.`;
 
+/** What Claude signs in with. The subscription is only for what its owner asks for (web/src/requests.js says whose it is); anything else
+ *  needs the API key, and is never built on the subscription because there is none. Only the one that is used stays in reach. */
+const KEYS = ['ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN'];
+function signIn(r) {
+  const use = r.subscription === true && process.env.CLAUDE_CODE_OAUTH_TOKEN ? 'CLAUDE_CODE_OAUTH_TOKEN' : 'ANTHROPIC_API_KEY', key = process.env[use];
+  for (const k of KEYS) if (k !== use || !key) delete process.env[k]; // an empty one would still count as one
+  return key;
+}
+
 /** Has Claude build it, and mend what the tests find, in an empty computer that is thrown away. Leaves change.patch and summary.txt. */
 function build() {
   const r = JSON.parse(readFileSync(file('request.json'), 'utf8')), { MODEL, DOLLARS = '5', MENDING = '1.5', TESTS } = process.env;
+  const key = signIn(r);
   const leave = () => {
-    git('add', '-A'); const patch = run('git', ['diff', '--cached', '--binary', '--no-renames', r.base], { raw: true }), key = process.env.ANTHROPIC_API_KEY;
+    git('add', '-A'); const patch = run('git', ['diff', '--cached', '--binary', '--no-renames', r.base], { raw: true });
     if (key && patch.includes(key)) throw new Error('the key got into the change');
     writeFileSync(file('change.patch'), patch);
   };
@@ -123,6 +133,7 @@ function build() {
     if (run('git', ['revert', '--no-commit', ...(sides > 1 ? ['-m', '1'] : []), r.undoes], { may: true }).status !== 0) { writeFileSync(file('why.txt'), 'Later changes build on this one, so it cannot simply be taken out. Ask for it in words instead.'); process.exit(1); }
     writeFileSync(file('summary.txt'), 'Taken off again.'); return leave();
   }
+  if (!key) { writeFileSync(file('why.txt'), 'There is no key for Claude that this may be built with.'); process.exit(1); }
   /** What Claude does is not shown: the log of a public repository can be read by anyone. */
   const claude = (prompt, dollars, more = []) => {
     const a = run('claude', ['-p', '--model', MODEL, '--max-budget-usd', dollars, '--output-format', 'json', '--allowedTools', 'Bash,Read,Edit,Write,Glob,Grep,WebFetch,WebSearch', ...more], { input: prompt, may: true, timeout: 40 * 60_000 });
@@ -131,11 +142,12 @@ function build() {
     return d;
   };
   const first = claude(ASK(r), DOLLARS);
-  if (first.subtype !== 'success' || first.is_error) { writeFileSync(file('why.txt'), first.subtype === 'error_max_budget_usd' ? 'It was too much for one request. Ask for a smaller part of it.' : 'Claude stopped before it was done. Try again later.'); process.exit(1); }
+  if (first.subtype !== 'success' || first.is_error) { writeFileSync(file('why.txt'), first.subtype === 'error_max_budget_usd' ? 'It was too much for one request. Ask for a smaller part of it.' : 'Claude stopped before it was done, perhaps because its limit was reached. Try again later.'); process.exit(1); }
   writeFileSync(file('summary.txt'), String(first.result || '').slice(0, 4000)); leave();
   if (!statSync(file('change.patch')).size) return;
   for (let round = 0; ; round++) {
-    const log = openSync(file('tests.log'), 'w'), t = spawnSync('bash', [TESTS], { stdio: ['ignore', log, log], env: { ...process.env, ANTHROPIC_API_KEY: '' } }); closeSync(log);
+    const env = { ...process.env }; for (const k of KEYS) delete env[k];
+    const log = openSync(file('tests.log'), 'w'), t = spawnSync('bash', [TESTS], { stdio: ['ignore', log, log], env }); closeSync(log);
     console.log(`Tests, round ${round + 1}: ${t.status === 0 ? 'passed' : 'failed'}`);
     if (t.status === 0) return leave();
     if (round === 2) { writeFileSync(file('why.txt'), 'It was built, but it broke something else, and two tries at mending that did not help.'); process.exit(1); }

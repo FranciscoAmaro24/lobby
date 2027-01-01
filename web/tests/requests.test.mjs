@@ -25,7 +25,7 @@ async function person(env, username, { owner = 0, key = KEY } = {}) {
 const job = async (env, data, key = 'sesame') => { const r = await worker.fetch(new Request(`${SITE}/api/builder`, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify(data) }), env); return { status: r.status, data: await r.json() }; };
 /** A site where requests are on. started: how often the job on GitHub was. */
 function site(t) {
-  const env = Object.assign(environment(), { GITHUB_TOKEN: 'token', REQUESTS_KEY: 'sesame' }), calls = [], real = globalThis.fetch;
+  const env = Object.assign(environment(), { GITHUB_TOKEN: 'token', REQUESTS_KEY: 'sesame', REQUESTS_PAID: 'yes' }), calls = [], real = globalThis.fetch;
   globalThis.fetch = async (url, options) => { if (!String(url).startsWith('https://api.github.com/')) return real(url, options); calls.push({ url, options }); return new Response(null, { status: site.github || 204 }); };
   t.after(() => { globalThis.fetch = real; site.github = 0; }); return { env, calls };
 }
@@ -70,6 +70,16 @@ test('the job shows its key, takes the oldest, one at a time, and says how it we
   assert.equal((await look(request.id)).state, 'undone');
 });
 
+test('a subscription builds only what its owner asks for; everyone else needs the API key', async t => {
+  const { env } = site(t), kiko = await person(env, 'kiko', { owner: 1 }), other = await person(env, 'other', { owner: 1 }), ann = await person(env, 'ann'); await kiko('PUT', `/api/requests/${ann.id}`, { allowed: true });
+  Object.assign(env, { REQUESTS_PAID: 'no', SUBSCRIBER: 'kiko' });
+  for (const p of [ann, other]) { assert.equal((await p('GET', '/api/requests')).data.covered, false); assert.equal((await p('POST', '/api/requests', { text: 'a hat shop' })).status, 403); }
+  assert.equal((await kiko('POST', '/api/requests', { text: 'a hat shop' })).status, 200);
+  const first = (await job(env, { act: 'claim' })).data.request; assert.equal(first.subscription, true); await job(env, { act: 'report', id: first.id, state: 'live', sha: SHA });
+  assert.equal((await other('POST', `/api/requests/${first.id}`)).status, 200, 'an undo needs no Claude'); await job(env, { act: 'report', id: (await job(env, { act: 'claim' })).data.request.id, state: 'live' });
+  env.REQUESTS_PAID = 'yes'; assert.equal((await ann('POST', '/api/requests', { text: 'a hat shop' })).status, 200); assert.equal((await job(env, { act: 'claim' })).data.request.subscription, false);
+});
+
 test('a job that went silent is given up, and one that never started is started again', async t => {
   const { env, calls } = site(t), kiko = await person(env, 'kiko', { owner: 1 }), age = ms => env.DB.prepare('UPDATE requests SET updated = updated - ?').bind(ms).run();
   site.github = 500; assert.equal((await kiko('POST', '/api/requests', { text: 'a hat shop' })).data.requests[0].state, 'waiting'); site.github = 0;
@@ -101,15 +111,15 @@ test('the whole job, with a pretend GitHub, Claude and site: built, mended, onli
     if (k === 'run list') console.log(JSON.stringify([{ status: 'completed', event: 'workflow_dispatch', conclusion: process.env.DEPLOY || 'success' }]));`);
   // claude: does what the request says, as JavaScript. A second call mends.
   tool('claude', `const fs = require('fs'), p = fs.readFileSync(0, 'utf8'); if (process.argv.includes('--continue')) fs.writeFileSync('hats/hat.js', 'mended\\n'); else eval(/<request>\\n([^]*)\\n<\\/request>/.exec(p)[1]); console.log(JSON.stringify({ subtype: 'success', result: 'There is a hat now.', total_cost_usd: 1, num_turns: 3 }));`);
-  writeFileSync(at('tests.sh'), '[ -z "$ANTHROPIC_API_KEY" ] && ! grep -q broken hats/hat.js');
+  writeFileSync(at('tests.sh'), '[ -z "$ANTHROPIC_API_KEY$CLAUDE_CODE_OAUTH_TOKEN" ] && ! grep -q broken hats/hat.js');
   // Not at once: the server here has to answer meanwhile.
   const step = (what, more = {}) => new Promise(ok => { const c = spawn(process.execPath, [at('job/job.mjs'), what], { cwd: at('work'), env: { ...process.env, PATH: `${at('bin')}:${process.env.PATH}`, SITE: `http://127.0.0.1:${server.address().port}`, REQUESTS_KEY: 'sesame', OUT: at('out'), TESTS: at('tests.sh'), ANTHROPIC_API_KEY: 'sk-secret', GITHUB_OUTPUT: at('output'), GITHUB_REPOSITORY: 'x/y', PACE: '0.01', ...more } }); let text = ''; c.stdout.on('data', d => { text += d; }); c.stderr.on('data', d => { text += d; }); c.on('close', code => ok({ code, text })); });
   const main = path => spawnSync('git', ['-C', at('origin'), 'show', `main:${path}`], { encoding: 'utf8' }).stdout;
   let n = 0;
-  async function go(text, { undoes = null, ...more } = {}) {
+  async function go(text, { undoes = null, subscription = false, keys = {}, ...more } = {}) {
     rmSync(at('out'), { recursive: true }); mkdirSync(at('out')); git('fetch', '-q'); git('checkout', '-q', '-f', '-B', 'job', 'origin/main'); git('clean', '-qfd'); told.length = 0; writeFileSync(at('gh.log'), '');
-    at.next = { id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, text, undoes }; assert.equal((await step('claim')).code, 0); assert.equal(told[0].key, 'Bearer sesame');
-    const built = await step('build', { REQUESTS_KEY: '' }); if (built.code) { await step('report', { ID: at.next.id, STATE: 'failed' }); return { ...told.at(-1), built }; }
+    at.next = { id: `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, text, undoes, subscription }; assert.equal((await step('claim')).code, 0); assert.equal(told[0].key, 'Bearer sesame');
+    const built = await step('build', { REQUESTS_KEY: '', ...keys }); if (built.code) { await step('report', { ID: at.next.id, STATE: 'failed' }); return { ...told.at(-1), built }; }
     git('reset', '-q', '--hard', JSON.parse(readFileSync(at('out/request.json'), 'utf8')).base); const s = await step('ship', more); assert.equal(s.code, 0, s.text); return { ...told.at(-1), built, gh: readFileSync(at('gh.log'), 'utf8') };
   }
   const first = await go("fs.writeFileSync('hats/hat.js', 'broken\\n'); fs.writeFileSync('hats/new hat.js', 'x  \\n\\n')");
@@ -119,6 +129,11 @@ test('the whole job, with a pretend GitHub, Claude and site: built, mended, onli
   const link = await go("fs.symlinkSync('/etc/passwd', 'hats/link')"); assert.equal(link.state, 'failed'); assert.match(link.note, /is a link/);
   const own = await go("fs.mkdirSync('.github', { recursive: true }); fs.writeFileSync('.github/x.yml', 'a')"); assert.equal(own.state, 'failed');
   const leak = await go("fs.writeFileSync('hats/key.js', process.env.ANTHROPIC_API_KEY)"); assert.equal(leak.state, 'failed'); assert.equal(existsSync(at('out/change.patch')), false);
+  // Each is built with its own key, and with nothing else in reach.
+  const which = "fs.writeFileSync('hats/who.js', Object.keys(process.env).filter(k => /^(ANTHROPIC|CLAUDE_CODE_OAUTH)/.test(k)).join())", both = { ANTHROPIC_API_KEY: 'sk-secret', CLAUDE_CODE_OAUTH_TOKEN: 'oat-secret' };
+  assert.equal((await go(which, { subscription: true, keys: both })).state, 'live'); assert.equal(main('hats/who.js'), 'CLAUDE_CODE_OAUTH_TOKEN');
+  assert.equal((await go(which, { keys: both })).state, 'live'); assert.equal(main('hats/who.js'), 'ANTHROPIC_API_KEY');
+  const nobody = await go(which, { keys: { ANTHROPIC_API_KEY: '', CLAUDE_CODE_OAUTH_TOKEN: 'oat-secret' } }); assert.equal(nobody.state, 'failed'); assert.match(nobody.note, /no key for Claude/);
   const bad = await go("fs.writeFileSync('hats/bad.js', 'x')", { DEPLOY: 'failure' }); assert.equal(bad.state, 'failed'); assert.match(bad.note, /taken out again/); assert.equal(main('hats/bad.js'), '');
   const back = await go('', { undoes: first.sha }); assert.equal(back.state, 'live'); assert.equal(main('hats/hat.js'), 'one\n'); assert.equal(main('hats/new hat.js'), '');
   const twice = await go('', { undoes: first.sha }); assert.notEqual(twice.state, 'live');

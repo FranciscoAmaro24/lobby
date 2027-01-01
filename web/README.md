@@ -95,7 +95,7 @@ At `/requests/` people ask for changes in words, and get them without anyone at 
 undone from the same page. Owners choose there who may ask. It takes a password, since anyone can choose the name of someone without one. Five a day, for everyone together (`src/requests.js`).
 
 1. The site keeps the list (`requests` in the database) and starts `.github/workflows/requests.yml`, which fetches the oldest one. Nothing else can be built: an issue or a comment on GitHub starts nothing.
-2. `build`: Claude changes the code and mends what the tests find, twice at most. It spends at most $8 on one request (`DOLLARS` and `MENDING` in the workflow).
+2. `build`: Claude changes the code and mends what the tests find, twice at most. It uses at most what would cost $8 with an API key (`DOLLARS` and `MENDING` in the workflow).
 3. `check`: the tests again, on a fresh computer. Dead Cert's two 3D parts (`yard`, `toys`) are not among them: they need a graphics card, so look at 3D changes yourself. Nothing Claude wrote ever runs where there is a key to the site, the repository or Cloudflare; the only key near it is its own.
 4. `ship`: the change, as a patch, is held against `.github/requests/rules.mjs`. Apps and ordinary pages are merged and put online. **Sign-in, the server, the database, the build and anything that runs on a Mac wait as a pull request**: merging it puts it online, closing it
    turns it down. Changes to `.github/` are refused. If the deploy fails, main is put back.
@@ -103,7 +103,10 @@ undone from the same page. Owners choose there who may ask. It takes a password,
 The rules are about what a change touches, not whether it is wise. Someone who may ask can change what everyone sees and what the pages do in everyone's name, so let in only people you trust.
 While the repository is public, so are the text of each request and the code made for it.
 
-To switch it on, once: `bash web/scripts/requests-on.sh`. It says what it needs. To switch it off: `npx wrangler secret delete GITHUB_TOKEN` in `web/`, or disable the Requests workflow on GitHub.
+**What it runs on:** a Claude subscription, an API key, or both. A subscription is meant for the person who has it, not for running other people's requests, so it builds only what
+its owner asks for, and uses up the same limits as their own work. With an API key everyone who is let in can ask, and that is paid for by use.
+
+To switch it on, once: `bash web/scripts/requests-on.sh`. It says what it needs. The subscription's token lasts a year. To switch it off: `npx wrangler secret delete GITHUB_TOKEN` in `web/`, or disable the Requests workflow on GitHub.
 
 ## The cookie pop-up
 

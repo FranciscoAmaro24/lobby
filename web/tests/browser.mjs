@@ -1442,7 +1442,7 @@ try {
     await q.run('window.onbeforeunload = null');
     // Requests: what someone who may not ask sees, and then asking, in the light and in the dark.
     await q.go('/requests/', `document.getElementById('says').textContent`); assert.equal(await q.run(`document.getElementById('ask').checkVisibility()`), false); await look('requests-closed');
-    Object.assign(env, { GITHUB_TOKEN: 'none', REQUESTS_KEY: 'sesame' }); const reach = globalThis.fetch; globalThis.fetch = async (url, o) => (String(url).startsWith('https://api.github.com/') ? new Response(null, { status: 204 }) : reach(url, o));
+    Object.assign(env, { GITHUB_TOKEN: 'none', REQUESTS_KEY: 'sesame', REQUESTS_PAID: 'yes' }); const reach = globalThis.fetch; globalThis.fetch = async (url, o) => (String(url).startsWith('https://api.github.com/') ? new Response(null, { status: 204 }) : reach(url, o));
     await env.DB.prepare('UPDATE users SET owner = 1 WHERE username = (SELECT username FROM users WHERE id = ?)').bind(await q.run(`fetch('/api/me').then(r => r.json()).then(d => d.id)`)).run();
     await q.go('/requests/?again', `document.getElementById('ask').checkVisibility()`); await q.run(`document.getElementById('text').value = 'A hat shop in Watashiwa, with a very small hat for the cat'; document.getElementById('ask').requestSubmit()`);
     await q.until(`document.querySelector('#list .state')?.dataset.state === 'waiting' && document.getElementById('text').value === ''`, 'the request is in the list'); await q.run(`document.getElementById('who').open = true`);
