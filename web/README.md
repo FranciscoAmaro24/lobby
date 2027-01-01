@@ -56,6 +56,7 @@ password on the home page.
 | `drink_kinds` | The kinds of drinks, their icon and points. A removed one is only marked |
 | `drinks` | How many of each kind each person had in each night. Deleted with their account |
 | `rounds` | Drinks sent for carrots: from whom, to whom, and whether they drank it. Deleted with either account |
+| `requests`, `request_people` | What was asked for and how it went, and who may ask besides owners |
 | `photos` | Who added each photo, its caption and size. The files are in R2. Deleting a photo removes it for good |
 
 The trainers still save in the browser first. `pages/lobby.js` copies that to the account, and `pages/merge.js` joins the
@@ -87,6 +88,22 @@ Carrots are pretend money: they start at 1,000, and are won and lost in Dead Cer
 on the home page. "I drank it" counts it among their drinks tonight; "Pass" gives the carrots back to the sender, who can also take back a drink that is not answered yet. At most three wait for
 one person. More carrots come from ads (`ads/README.md`), from cases won in Neigh, Your Honour (`horse-court/README.md`) or from a friend. The price is in `src/rounds.js`. The purses are not in the database but with Dead Cert's
 racecourse (`src/purses.js`, `src/track.js`), which does one thing at a time. Races alone are run in the browser, so like the larp meter this can be fooled.
+
+## Requests
+
+At `/requests/` people ask for changes in words, and get them without anyone at a computer: Claude builds it on GitHub, it is tested, and it goes online. Each can be
+undone from the same page. Owners choose there who may ask. It takes a password, since anyone can choose the name of someone without one. Five a day, for everyone together (`src/requests.js`).
+
+1. The site keeps the list (`requests` in the database) and starts `.github/workflows/requests.yml`, which fetches the oldest one. Nothing else can be built: an issue or a comment on GitHub starts nothing.
+2. `build`: Claude changes the code and mends what the tests find, twice at most. It spends at most $8 on one request (`DOLLARS` and `MENDING` in the workflow).
+3. `check`: the tests again, on a fresh computer. Dead Cert's two 3D parts (`yard`, `toys`) are not among them: they need a graphics card, so look at 3D changes yourself. Nothing Claude wrote ever runs where there is a key to the site, the repository or Cloudflare; the only key near it is its own.
+4. `ship`: the change, as a patch, is held against `.github/requests/rules.mjs`. Apps and ordinary pages are merged and put online. **Sign-in, the server, the database, the build and anything that runs on a Mac wait as a pull request**: merging it puts it online, closing it
+   turns it down. Changes to `.github/` are refused. If the deploy fails, main is put back.
+
+The rules are about what a change touches, not whether it is wise. Someone who may ask can change what everyone sees and what the pages do in everyone's name, so let in only people you trust.
+While the repository is public, so are the text of each request and the code made for it.
+
+To switch it on, once: `bash web/scripts/requests-on.sh`. It says what it needs. To switch it off: `npx wrangler secret delete GITHUB_TOKEN` in `web/`, or disable the Requests workflow on GitHub.
 
 ## The cookie pop-up
 

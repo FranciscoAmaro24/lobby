@@ -9,6 +9,7 @@ import { images } from './images.js';
 import { extraOf, larp, scoreOf } from './larp.js';
 import { leadsToMore, more } from './more.js';
 import { photos } from './photos.js';
+import { builder, requests } from './requests.js';
 import { rounds } from './rounds.js';
 import { speech } from './speech.js';
 import { talk } from './talk.js';
@@ -160,6 +161,8 @@ async function notes(request, db, user, id, changed) {
 async function api(request, url, env, ctx) {
   const db = env.DB;
   const { method } = request, [, , area, raw, extra] = url.pathname.split('/');
+  // The job on GitHub is not a browser and has no sign-in: it shows a key instead (requests.js).
+  if (url.pathname === '/api/builder') return builder(request, env);
   // Browsers always send Origin with these, so another website cannot write using your sign-in.
   if (!['GET', 'HEAD'].includes(method) && request.headers.get('Origin') !== url.origin) throw new Problem(403, 'wrong origin');
   let id = null;
@@ -206,6 +209,7 @@ async function api(request, url, env, ctx) {
   if (area === 'drinks') return drinks(request, db, user, id);
   if (area === 'carrots') return carrots(request, env, user, id);
   if (area === 'rounds') return rounds(request, env, user, id);
+  if (area === 'requests') return requests(request, env, user, id);
   if (area === 'bingo') return bingo(request, db, user, id);
   if (area === 'speech') return speech(request, env.AI, id);
   if (area === 'notes') return notes(request, db, user, id, data => tell(env, ctx, data));

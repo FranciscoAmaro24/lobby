@@ -7,7 +7,7 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "kiko-lobby.dev", "custom_domain": true }],
-  "build": { "command": "node scripts/build.mjs" },
+  // No build command: it would run with the key to Cloudflare. npm run deploy and site.yml build dist/ before.
   // Every request goes through the worker, which checks the sign-in before serving any file.
   "assets": { "directory": "dist", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [{ "binding": "DB", "database_name": "kiko-lobby", "database_id": "ac8398be-eed4-4248-bde4-da6e56a8b0a8", "migrations_dir": "migrations" }],
