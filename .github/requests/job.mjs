@@ -21,7 +21,7 @@ async function tell(body) {
     try {
       const r = await fetch(`${SITE}/api/builder`, { method: 'POST', headers: { Authorization: `Bearer ${REQUESTS_KEY}`, 'Content-Type': 'application/json', 'User-Agent': 'lobby-requests' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
       if (r.ok) return await r.json();
-      throw new Error(`the site answered ${r.status}`);
+      throw new Error(r.headers.get('cf-mitigated') ? 'Cloudflare took this for a bot and did not let it through to the site. Switch off Bot Fight Mode for the domain (web/README.md, "Requests").' : `the site answered ${r.status}`);
     } catch (e) { if (i === 4) throw e; await pause(5 * 2 ** i); }
   }
 }

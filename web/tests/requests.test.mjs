@@ -87,6 +87,13 @@ test('a job that went silent is given up, and one that never started is started 
   await job(env, { act: 'claim' }); await age(LOST + 1); assert.equal((await kiko('GET', '/api/requests')).data.requests[0].state, 'failed');
 });
 
+test('what waits says why its job did not start, and tries again soon', async t => {
+  const { env, calls } = site(t), kiko = await person(env, 'kiko', { owner: 1 }), note = async () => (await kiko('GET', '/api/requests')).data.requests[0].note, age = () => env.DB.prepare('UPDATE requests SET updated = updated - 60000').run();
+  site.github = 403; assert.match((await kiko('POST', '/api/requests', { text: 'a hat shop' })).data.requests[0].note, /403, the GitHub token may not start jobs/);
+  site.github = 404; await age(); await note(); assert.match(await note(), /does not reach this repository/); assert.equal(calls.length, 2);
+  site.github = 0; await age(); await note(); assert.equal(await note(), ''); await age(); await note(); assert.equal(calls.length, 3, 'started, so it is left alone');
+});
+
 test('what may go online by itself, and what waits for an owner', () => {
   for (const p of ['dead-cert/app.js', 'hat-shop/index.html', 'hat-shop/hats/hat.test.js', 'web/src/apps.js', 'web/pages/drinks/drinks.js', 'web/pages/index.html', 'web/tests/browser.mjs', '.gitignore', 'README.md', 'notebook/web/index.html']) assert.equal(free(p), true, p);
   for (const p of ['web/src/auth.js', 'web/src/worker.js', 'web/src/bingo.js', 'web/src/requests.js', 'web/migrations/0018_x.sql', 'web/wrangler.jsonc', 'web/package.json', 'hat-shop/package.json', 'web/scripts/build.mjs', 'web/offline/sw.js', 'web/pages/login/login.js', 'web/pages/lobby.js', 'web/pages/home.js', 'web/pages/requests/requests.js',

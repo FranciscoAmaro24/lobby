@@ -106,7 +106,9 @@ While the repository is public, so are the text of each request and the code mad
 **What it runs on:** a Claude subscription, an API key, or both. A subscription is meant for the person who has it, not for running other people's requests, so it builds only what
 its owner asks for, and uses up the same limits as their own work. With an API key everyone who is let in can ask, and that is paid for by use.
 
-To switch it on, once: `bash web/scripts/requests-on.sh`. It says what it needs. The subscription's token lasts a year. To switch it off: `npx wrangler secret delete GITHUB_TOKEN` in `web/`, or disable the Requests workflow on GitHub.
+To switch it on, once: `bash web/scripts/requests-on.sh`. It says what it needs. The subscription's token lasts a year.
+Cloudflare's Bot Fight Mode has to be off for the domain (Security, Settings): it takes the job on GitHub for a bot, and on the free plan it has no exceptions.
+If the job cannot be started, what waits says why. To switch it off: `npx wrangler secret delete GITHUB_TOKEN` in `web/`, or disable the Requests workflow on GitHub.
 
 ## The cookie pop-up
 
