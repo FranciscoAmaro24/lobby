@@ -11,6 +11,8 @@ export const APPS = [
   { id: 'kanji-trainer', source: '../kanji-trainer', name: 'Kanji', summary: 'The kanji of JLPT N5 and N4: meaning, reading, recall and listen',
     icon: '<text x="16" y="26" text-anchor="middle" lang="ja">字</text>', keys: ['kanji-trainer.v1'],
     score: { key: 'kanji-trainer.v1', what: 'kanji known in any mode: three right answers, quick enough, and no recent miss' } },
+  { id: 'divide-170', source: '../divide-170', name: 'Divide by 170', summary: 'Type a number and see it divided by 170',
+    icon: '<path d="M5 16h22"/><circle cx="16" cy="8" r="2"/><circle cx="16" cy="24" r="2"/>', keys: [] },
   { id: 'notebook', source: '../notebook/web', name: 'Notebook', summary: 'Notes shared by everyone in the lobby',
     icon: '<path d="M5 5h22v22H5zM5 10h22M10 16h12M10 21h7"/>', keys: [] },
   { id: 'faces', source: '../faces/web', name: 'Faces', summary: 'Change your face and name',

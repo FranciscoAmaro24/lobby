@@ -34,6 +34,17 @@
       }
     },
     {
+      "id": "divide-170",
+      "name": "Divide by 170",
+      "summary": "Type a number and see it divided by 170",
+      "symbol": "divide",
+      "folder": "../divide-170",
+      "embed": {
+        "type": "page",
+        "file": "index.html"
+      }
+    },
+    {
       "id": "notebook",
       "name": "Notebook",
       "summary": "Notes, saved as Markdown files",

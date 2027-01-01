@@ -8,6 +8,7 @@ A Mac launcher for my side projects, and the small apps written for it.
 | `math-trainer/` | Timed mental arithmetic for trading interviews, and times tables |
 | `kana-trainer/` | Hiragana and katakana: read, recall and listen |
 | `kanji-trainer/` | The kanji of JLPT N5 and N4: meaning, reading, recall and listen |
+| `divide-170/` | Divides the number you type by 170 |
 | `notebook/` | Notes, saved as Markdown files |
 | `faces/` | Avatar maker for the lobby's users |
 | `ads/` | The 30-second ads before the first app of the day on the website, and more of them for carrots |
