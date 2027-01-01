@@ -1,7 +1,9 @@
 /** Requests: someone asks for a change, and a job on GitHub (.github/workflows/requests.yml) has Claude build it, tests it and puts
  *  it online. Here is only the list: who may ask, what waits, and how each one went. The job asks for the next one itself (builder()),
  *  so nothing but what is in this list is ever built.
- *  Needs two secrets: GITHUB_TOKEN, which may only start jobs in this repository, and REQUESTS_KEY, which the job shows here. */
+ *  Needs two secrets: GITHUB_TOKEN, which may only start jobs in this repository, and REQUESTS_KEY, which the job shows here.
+ *  And one or both of: SUBSCRIBER, the username of whoever's Claude subscription it runs on, and REQUESTS_PAID = yes, when there is an
+ *  API key. A subscription is for the person who has it, so it builds only what that person asks for; everyone else's needs the API key. */
 import { digest } from './auth.js';
 import { Problem, reply } from './http.js';
 
@@ -9,6 +11,8 @@ const DAY = 86_400_000, REPO = 'FranciscoAmaro24/lobby', JOB = 'requests.yml';
 export const A_DAY = 5, LONGEST = 2000, LOST = 3 * 3_600_000, ASLEEP = 10 * 60_000; // LOST: a job that says nothing for so long is given up
 const GOING = "('building', 'checking')", STATES = new Set(['building', 'checking', 'ask', 'live', 'failed', 'declined']);
 const on = env => Boolean(env.GITHUB_TOKEN && env.REQUESTS_KEY);
+const subscriber = (env, username) => Boolean(username) && username === env.SUBSCRIBER;
+const covered = (env, user) => env.REQUESTS_PAID === 'yes' || subscriber(env, user.username);
 
 /** A request becomes code on the site, so a name anyone can choose is not enough: it takes a password. */
 async function may(db, user) {
@@ -41,7 +45,7 @@ async function list(env, user, now) {
     ? (await db.prepare(`SELECT u.id, u.username, u.owner, u.hash <> '' AS password, p.user_id IS NOT NULL AS allowed FROM users u LEFT JOIN request_people p ON p.user_id = u.id ORDER BY u.username`).all()).results
       .map(p => ({ id: p.id, username: p.username, owner: Boolean(p.owner), password: Boolean(p.password), allowed: Boolean(p.owner || p.allowed) })) : null;
   return reply({
-    on: on(env), may: allowed, password: Boolean(user.password), owner: Boolean(user.owner), left: Math.max(0, A_DAY - await used(db, now)), aDay: A_DAY, people,
+    on: on(env), may: allowed, covered: covered(env, user), password: Boolean(user.password), owner: Boolean(user.owner), left: Math.max(0, A_DAY - await used(db, now)), aDay: A_DAY, people,
     requests: results.map(({ user_id: id, built, ...r }) => ({ ...r, link: r.pr ? `https://github.com/${REPO}/pull/${r.pr}` : null,
       undo: allowed && r.state === 'live' && Boolean(built) && !undoing.has(r.id) && (id === user.id || Boolean(user.owner)), withdraw: r.state === 'waiting' && allowed && (id === user.id || Boolean(user.owner)) })),
   });
@@ -85,6 +89,7 @@ export async function requests(request, env, user, id) {
     return list(env, user, now);
   }
   if (!on(env)) throw new Problem(503, 'requests are not switched on yet');
+  if (id === null && !covered(env, user)) throw new Problem(403, 'for now only the person whose Claude subscription it runs on can ask');
   if (id === null) await add(env, user, await data(), now); else await undo(env, user, id, now);
   await wake(env);
   return list(env, user, now);
@@ -102,10 +107,10 @@ export async function builder(request, env) {
   if (d.act === 'claim') {
     await giveUp(db, now);
     const r = await db.prepare(`UPDATE requests SET state = 'building', updated = ?1 WHERE id = (SELECT id FROM requests WHERE state = 'waiting' ORDER BY created, id LIMIT 1)
-      AND NOT EXISTS (SELECT 1 FROM requests WHERE state IN ${GOING}) RETURNING id, text, undoes`).bind(now).first();
+      AND NOT EXISTS (SELECT 1 FROM requests WHERE state IN ${GOING}) RETURNING id, text, undoes, (SELECT username FROM users WHERE id = user_id) AS by`).bind(now).first();
     if (!r) return reply({ request: null });
     const undone = r.undoes && await db.prepare('SELECT sha FROM requests WHERE id = ?').bind(r.undoes).first();
-    return reply({ request: { id: r.id, text: r.text, undoes: undone?.sha || null } });
+    return reply({ request: { id: r.id, text: r.text, undoes: undone?.sha || null, subscription: subscriber(env, r.by) } });
   }
   if (d.act !== 'report' || !STATES.has(d.state) || typeof d.id !== 'string') throw new Problem(400, 'bad request');
   const note = typeof d.note === 'string' ? d.note.slice(0, 1500) : '', pr = Number.isSafeInteger(d.pr) && d.pr > 0 ? d.pr : null, sha = /^[0-9a-f]{40}$/.test(d.sha) ? d.sha : null;
