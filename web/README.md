@@ -1,6 +1,6 @@
 # The lobby on the web
 
-https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Kanji, Notebook, Faces, Watashiwa, Dead Cert, Photos, Bingo and Drinks, with an account for each person.
+https://kiko-lobby.dev: the home page, Robaki Bobaki, Kana, Kanji, Notebook, Faces, Watashiwa, Dead Cert, Neigh, Your Honour, Photos, Bingo and Drinks, with an account for each person.
 It runs as one Cloudflare Worker with a D1 database (SQLite), both named `kiko-lobby`, a private R2 bucket for
 photos, `kiko-lobby-photos`, and a Durable Object (`src/room.js`) that knows who has the notebook open. The apps are taken from the
 folders beside this one when the site is built, so a change to an app reaches the site at the next deploy.
@@ -9,7 +9,7 @@ folders beside this one when the site is built, so a change to an app reaches th
 npm install                    # once: the Claude SDK, the only dependency
 npm test                       # builds, then runs the tests
 node tests/browser.mjs         # the whole site in headless Chrome or Chromium (CHROME=<path> if it is not found)
-                               # or its parts at the same time: node tests/browser.mjs <folder> pages, and watashiwa, phone, races, yard, ads, moreads, offline
+                               # or its parts at the same time: node tests/browser.mjs <folder> pages, and watashiwa, phone, races, yard, court, ads, moreads, offline
 npm run dev                    # http://127.0.0.1:8810/ with a temporary database: sign in as kiko, ann or ben, without a password
 npm run deploy                 # tests, then puts it online (needs: npx wrangler login)
 ```
@@ -85,7 +85,7 @@ gets drunker (`pages/drinks/drunk.js`) with their points tonight, whatever the t
 
 Carrots are pretend money: they start at 1,000, and are won and lost in Dead Cert. On the Drinks page, 250 of them send someone a drink, whatever kind it is. They see it there and
 on the home page. "I drank it" counts it among their drinks tonight; "Pass" gives the carrots back to the sender, who can also take back a drink that is not answered yet. At most three wait for
-one person. More carrots come from ads (`ads/README.md`) or from a friend. The price is in `src/rounds.js`. The purses are not in the database but with Dead Cert's
+one person. More carrots come from ads (`ads/README.md`), from cases won in Neigh, Your Honour (`horse-court/README.md`) or from a friend. The price is in `src/rounds.js`. The purses are not in the database but with Dead Cert's
 racecourse (`src/purses.js`, `src/track.js`), which does one thing at a time. Races alone are run in the browser, so like the larp meter this can be fooled.
 
 ## The cookie pop-up
@@ -94,7 +94,7 @@ The home page asks once per device whether to accept cookies (`pages/cookies.js`
 
 ## How much it downloads
 
-A first visit fetches about 715 kB, and after that only the files that have changed. The build says how much, and stops above 900 kB. The ads'
+A first visit fetches about 830 kB, and after that only the files that have changed. The build says how much, and stops above 900 kB. The ads'
 voices (0.9 MB) are kept one by one as they are first heard, and Dead Cert's 3D is drawn by code, 75 kB of it, with nothing else to fetch. `LATER` in `build.mjs`
 is for whatever else is large and seldom used.
 

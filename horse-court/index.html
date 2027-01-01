@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neigh, Your Honour</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Neigh, Your Honour</h1>
+  <button type="button" id="sound"></button>
+  <p id="purse" title="Pretend money: carrots cannot be bought or cashed in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 7h8l-4 16z" fill="#ee7a1d"/><path d="M12 7 8 1M12 7V1M12 7l4-6" stroke="#3f8a3a" stroke-width="2.4" fill="none"/></svg><b id="carrots"></b> carrots</p>
+</header>
+
+<main id="docket">
+  <p>You are Felix Bridle, a horse and a lawyer. The witnesses are horses too, and every one of them is lying about something.</p>
+  <ol id="cases"></ol>
+  <h2>How to argue</h2>
+  <ul class="rules">
+    <li><b>HOLD IT!</b> presses the witness about what they just said. It is free, and often tells you more.</li>
+    <li><b>OBJECTION!</b> shows something from the court record that proves the statement is a lie. If it proves nothing, it costs a horseshoe, and you have five.</li>
+    <li id="fees"></li>
+  </ul>
+</main>
+
+<main id="court" hidden>
+  <div id="stage">
+    <canvas id="room" width="640" height="400" aria-hidden="true"></canvas>
+    <p id="lives" role="img"></p>
+    <p id="topic" hidden></p>
+    <div id="shout" aria-hidden="true" hidden><svg viewBox="0 0 600 300"><polygon/></svg><span></span></div>
+    <p id="sign" hidden></p>
+  </div>
+  <div id="box">
+    <p id="who"></p>
+    <p id="says" aria-hidden="true"></p>
+    <p id="told" role="status"></p>
+    <button type="button" id="next" aria-label="Next">▶</button>
+  </div>
+  <div id="acts">
+    <button type="button" id="press">HOLD IT!</button>
+    <button type="button" id="object">OBJECTION!</button>
+    <button type="button" id="back">Statement before</button>
+    <button type="button" id="open-record">Court record</button>
+    <button type="button" id="leave">Leave the court</button>
+  </div>
+  <p class="keys">Space: next. ← →: between statements. H: hold it. O: objection. R: court record.</p>
+</main>
+
+<main id="verdict" hidden>
+  <h2 id="result" tabindex="-1"></h2>
+  <p id="paid"></p>
+  <div id="after"></div>
+</main>
+
+<dialog id="record" aria-labelledby="record-title">
+  <h2 id="record-title"></h2>
+  <blockquote id="claim" hidden></blockquote>
+  <ul id="evidence"></ul>
+  <button type="button" id="close-record"></button>
+</dialog>
+
+<script src="/dead-cert/draw.js"></script>
+<script src="/dead-cert/purse.js"></script>
+<script src="cases.js"></script>
+<script src="trial.js"></script>
+<script src="docket.js"></script>
+<script src="courtroom.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

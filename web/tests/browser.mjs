@@ -9,7 +9,7 @@ import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | career | yard | toys | ads | moreads | offline | rest]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | career | yard | court | toys | ads | moreads | offline | rest]: without the last word, everything.
 // Each has its own site and browser, so they can run at the same time, which is much quicker. rest is pages and watashiwa in one.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -1226,6 +1226,37 @@ try {
       await p.go('/dead-cert/?x#together', `document.querySelector('#players li')`); await p.run(`window.__old = true; document.querySelector('[data-go=career]').click()`); await p.until(`!window.__old && !document.getElementById('career').hidden && document.querySelector('.career-tabs')`, 'back at the stable');
     }));
     step('the career: packs, a race of three against three, one left half way, the shop, and levels from betting');
+  }
+  if (part === 'all' || part === 'court') {
+    // Neigh, Your Honour, on a computer and on a phone: a case lost, tried again and won, the next one won without a mistake, and the carrots in the one purse.
+    await Promise.all([false, true].map(async phone => {
+      const p = await device(), $ = id => `document.getElementById('${id}')`, look = name => p.shot(`court-${name}${phone ? '-phone' : ''}`, phone ? 375 : 1000, phone ? 667 : 860);
+      const small = () => phone && p.on('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 2, mobile: true });
+      const fits = async where => { await small(); const bad = await p.run(`[...document.querySelectorAll('button')].filter(b => b.checkVisibility() && (b.getBoundingClientRect().right > innerWidth + 1 || b.getBoundingClientRect().height < 32)).map(b => b.textContent).concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['the page is too wide'] : [])`); assert.deepEqual(bad, [], `${where} fits`); };
+      const says = async (id, text, why) => assert.equal(await p.run(`${$(id)}.textContent`), text, why);
+      await p.go(`/dev/sign-in?user=${phone ? 'kim' : 'lou'}`); await p.go('/horse-court/', `${$('carrots')}?.textContent === '1,000' && document.querySelectorAll('#cases button').length === 5`); await fits('the list'); await look('cases');
+      assert.deepEqual(await p.run(`[...document.querySelectorAll('#cases button')].map(b => b.disabled)`), [false, true, true, true, true]);
+      /** Goes on until a witness can be asked something, or there is a verdict (then false). */
+      const listen = () => p.run(`(async () => { for (let i = 0; i < 900 && !${$('court')}.hidden && ${$('press')}.disabled; i++) { ${$('next')}.click(); await new Promise(r => setTimeout(r, 15)); } return !${$('court')}.hidden; })()`);
+      /** Shows evidence against the statement that is there. */
+      const show = id => p.run(`(() => { ${$('object')}.click(); const name = Cases.CASES.flatMap(c => [...c.record, ...c.later]).find(e => e.id === '${id}').name; [...document.querySelectorAll('#evidence li')].find(li => li.querySelector('h3').textContent === name).querySelector('button').click(); })()`);
+      /** Goes to the lie, and gives what proves it to be one. */
+      const lie = () => p.run(`(async () => { for (let i = 0; i < 9; i++) { const said = ${$('told')}.textContent, s = Cases.CASES.flatMap(c => c.testimonies.flatMap(t => t.statements)).find(x => said.endsWith(': ' + x.text)); if (s?.lie) return [s.lie].flat()[0]; ${$('next')}.click(); ${$('next')}.click(); await new Promise(r => setTimeout(r, 15)); } })()`);
+      const win = async () => { while (await listen()) await show(await lie()); }, button = text => p.run(`[...document.querySelectorAll('#after button')].find(b => b.textContent.startsWith('${text}')).click()`);
+      await p.run(`document.querySelector('#cases button').click()`); assert.ok(await listen()); await fits('the court');
+      await p.run(`${$('press')}.click()`); assert.equal(await p.run(`${$('shout')}.hidden ? '' : ${$('shout')}.textContent.trim()`), 'HOLD IT!'); await listen(); assert.match(await p.run(`${$('topic')}.textContent`), /2 of 4/); await look('statement');
+      for (let i = 4; i >= 0; i--) { await show('badge'); if (i === 4) await look('objection'); await listen(); if (i) assert.match(await p.run(`${$('lives')}.getAttribute('aria-label')`), new RegExp(`^${i} of 5`)); }
+      assert.match(await p.run(`${$('result')}.textContent`), / is guilty/); await says('carrots', '1,000'); await fits('the verdict'); await look('guilty');
+      await button('Try this'); await win(); assert.match(await p.run(`${$('result')}.textContent`), / is not guilty/); await says('carrots', '1,150', 'no horseshoes are paid for after losing'); await look('won');
+      await button('Next case'); await win(); await says('carrots', '1,400', 'won without a mistake');
+      // Won again: a little, once a day.
+      for (let i = 0; i < 2; i++) { await button('All cases'); await p.run(`document.querySelector('#cases button').click()`); await win(); await says('carrots', '1,450'); }
+      // The site has them, and so has Dead Cert; the cases are in the account.
+      await p.until(`fetch('/api/carrots').then(r => r.json()).then(d => d.carrots === 1450)`, 'the site has the carrots'); await p.until(`fetch('/api/progress/horse-court.v1').then(r => r.json()).then(d => d.value?.won.carrot === 150 && d.value.won.tax === 250)`, 'the cases are in the account');
+      await p.go('/horse-court/?again', `${$('carrots')}?.textContent === '1,450' && [...document.querySelectorAll('#cases button')].filter(b => !b.disabled).length === 3`); await look('cases-won');
+      await p.go('/dead-cert/', `${$('carrots')}?.textContent === '1,450'`);
+    }));
+    step('the horse court: pressing, objecting, a case lost and then won, and carrots for it');
   }
   if (part === 'all' || part === 'yard') {
     // Behind the races, in 3D: nothing of it is fetched before someone goes in; then the horses, the fans, a bet, a race seen from the stand, and out again.

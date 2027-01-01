@@ -56,3 +56,9 @@ test("Dead Cert's career: horses from both devices, an opened pack and a sold ho
 test('the course: lessons done on either device add up', () => {
   for (const [x, y] of [[['talk'], ['ask', 'talk']], [['ask', 'talk'], ['talk']]]) assert.deepEqual(merge('prompt-course.v1', { done: x }, { done: y }).done.sort(), ['ask', 'talk']);
 });
+
+test('Neigh, Your Honour: cases won on either device are won, and an old one pays once a day on both', () => {
+  const phone = { won: { carrot: 250 }, again: '2027-01-02', sound: false }, computer = { won: { carrot: 150, tax: 230 }, again: '2027-01-01', sound: true };
+  for (const r of [merge('horse-court.v1', phone, computer), merge('horse-court.v1', computer, phone)]) { assert.deepEqual(r.won, { carrot: 250, tax: 230 }); assert.equal(r.again, '2027-01-02'); }
+  assert.equal(merge('horse-court.v1', phone, computer).sound, false);
+});

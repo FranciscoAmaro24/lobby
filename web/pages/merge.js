@@ -51,6 +51,8 @@
   // back from the other device to be sold again. The league, as the carrots above, is the later copy's.
   const gone = (x, y) => { const out = {}; for (const k of keysOf(x, y)) out[k] = object(x)[k] === 0 || object(y)[k] === 0 ? 0 : object(x)[k] ?? object(y)[k]; return out; };
   MERGE['dead-cert.career.v1'] = (a, b) => ({ ...((b.updated || 0) > (a.updated || 0) ? b : a), packs: gone(a.packs, b.packs), cards: gone(a.cards, b.cards) });
+  // Neigh, Your Honour: a case won on either device is won, and the later day on which an old one paid.
+  MERGE['horse-court.v1'] = (a, b) => ({ ...b, ...a, won: most(a.won, b.won), again: [a.again, b.again].map(d => String(d || '')).sort().at(-1) });
   // The prompting course: lessons done on either device are done.
   MERGE['prompt-course.v1'] = (a, b) => ({ ...b, ...a, done: [...new Set([...list(b.done), ...list(a.done)])] });
   // Kana in Turkish, for whoever gets it (kana-trainer/turkish.js), and Kanji keep the same shape.

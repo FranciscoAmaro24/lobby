@@ -1,0 +1,61 @@
+:root { color-scheme: light; --bg: #fff; --panel: #f1eef3; --ink: #1d1822; --soft: #625a6b; --line: #cfc8d6; --accent: #2450a8; --on: #fff; --red: #c0202c; --good: #14663f; }
+@media (prefers-color-scheme: dark) {
+  :root { color-scheme: dark; --bg: #16131a; --panel: #221e28; --ink: #f0edf3; --soft: #aca3b5; --line: #413a4a; --accent: #8fb2ff; --on: #10131c; --good: #6fcf97; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif; }
+h1, h2, h3 { font-family: Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Georgia, serif; font-weight: 700; margin: 0; line-height: 1.15; }
+header, main { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding-top: 12px; padding-bottom: 14px; }
+h1 { font-size: 28px; } h2 { font-size: 22px; } h3 { font-size: 18px; }
+main { padding-bottom: 48px; }
+button { font: inherit; color: inherit; border-radius: 0; background: var(--bg); border: 1px solid var(--line); padding: 8px 14px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--ink); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on); font-weight: 650; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+#purse { margin: 0 0 0 auto; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; } #purse b { font-size: 20px; }
+
+#docket > p { margin: 4px 0 16px; max-width: 65ch; }
+#cases { list-style: none; margin: 0 0 32px; padding: 0; border-top: 1px solid var(--line); }
+#cases li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 20px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); }
+#cases p { margin: 0; color: var(--soft); } #cases button { grid-column: 2; grid-row: 1 / span 3; min-width: 120px; } #cases .pays { font-size: 15px; } #cases .won { color: var(--good); font-weight: 600; }
+.rules { padding-left: 20px; max-width: 68ch; } .rules li { margin: 6px 0; }
+
+#stage { position: relative; overflow: hidden; background: #2b1c12; user-select: none; cursor: pointer; }
+#room { display: block; width: 100%; aspect-ratio: 640 / 400; }
+#lives { position: absolute; top: 10px; right: 12px; margin: 0; display: flex; gap: 5px; } #lives svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .7)); } #lives .lost { opacity: .22; }
+#topic { position: absolute; top: 10px; left: 12px; margin: 0; padding: 3px 10px; background: rgba(15, 30, 20, .84); color: #9ff0b4; font-weight: 650; max-width: 62%; }
+#sign { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; padding: 20px; color: #fff; background: rgba(12, 10, 18, .72); font: 800 clamp(26px, 7vw, 56px)/1.15 Rockwell, "Rockwell Nova", "Roboto Slab", "Noto Serif", Georgia, serif; text-wrap: balance; }
+#sign.testimony { color: #9ff0b4; } #sign.evidence { font-size: clamp(20px, 4.4vw, 32px); } #sign.verdict { background: rgba(12, 10, 18, .34); text-shadow: 0 3px 0 #17131f, 0 0 22px #17131f; font-size: clamp(38px, 11vw, 84px); } #sign small { display: block; font: 500 clamp(14px, 3vw, 18px)/1.4 system-ui, sans-serif; color: #e9e6ee; margin-top: 8px; }
+#shout { position: absolute; inset: 0; display: grid; place-items: center; animation: shout .55s linear; }
+#shout > * { grid-area: 1 / 1; } #shout svg { width: 94%; overflow: visible; } #shout polygon { fill: #fff; stroke: #c0202c; stroke-width: 9; stroke-linejoin: miter; }
+#shout span { color: #d3222a; font: 900 italic clamp(38px, 11.5vw, 100px)/1 Impact, "Haettenschweiler", "Arial Narrow Bold", "League Gothic", system-ui, sans-serif; letter-spacing: -.01em; transform: rotate(-7deg); -webkit-text-stroke: 1px #6d0c12; }
+@keyframes shout { 0% { transform: scale(.3); } 12% { transform: scale(1.18); } 24% { transform: translate(-10px, 7px); } 36% { transform: translate(11px, -8px); } 48% { transform: translate(-8px, -6px); } 60% { transform: translate(7px, 6px); } 74% { transform: translate(-4px, 2px); } 100% { transform: none; } }
+#stage.shake { animation: shake .32s linear; } @keyframes shake { 20% { transform: translate(-7px, 5px); } 40% { transform: translate(7px, -5px); } 60% { transform: translate(-5px, -3px); } 80% { transform: translate(4px, 2px); } }
+
+#box { position: relative; background: #17131f; color: #fff; border: 3px solid #b7a9c9; border-top-color: #e6dcf2; padding: 22px 64px 14px 20px; min-height: 124px; cursor: pointer; }
+#who { position: absolute; top: -17px; left: 14px; margin: 0; padding: 2px 14px; background: #2450a8; border: 2px solid #e6dcf2; font-weight: 700; } #who:empty { display: none; }
+#who[data-side="prosecution"] { background: #7a1f3d; } #who[data-side="stand"] { background: #2f6b45; } #who[data-side="judge"] { background: #3d3646; }
+#says { margin: 0; font-size: 19px; line-height: 1.42; text-wrap: pretty; } #says.statement { color: #7df09b; } #says.thought { color: #9cc4ff; } #says i { font-style: normal; visibility: hidden; }
+#told { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
+#next { position: absolute; right: 10px; bottom: 10px; width: 46px; height: 46px; padding: 0; background: #2f2740; color: #fff; border-color: #b7a9c9; } #next:hover:not(:disabled) { border-color: #fff; }
+#acts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 10px; }
+#acts button { grid-column: span 2; } #press, #object { grid-column: span 3 !important; padding: 12px; color: #fff; font: 900 italic 24px/1 Impact, "Haettenschweiler", "Arial Narrow Bold", system-ui, sans-serif; letter-spacing: .02em; }
+#press { background: #1c5c38; border-color: #1c5c38; } #object { background: #b51c28; border-color: #b51c28; }
+.keys { color: var(--soft); font-size: 14px; }
+
+#verdict { text-align: center; } #verdict h2 { font-size: 30px; margin-top: 24px; outline: none; } #paid { font-size: 18px; } #after { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+dialog { width: min(640px, calc(100% - 20px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 18px 20px; background: var(--bg); color: var(--ink); border: 3px solid var(--ink); } dialog::backdrop { background: rgba(10, 8, 16, .62); }
+blockquote { margin: 10px 0 0; padding: 10px 14px; background: #17131f; color: #7df09b; }
+#evidence { list-style: none; margin: 12px 0; padding: 0; border-top: 1px solid var(--line); } #evidence li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+#evidence p { margin: 0; } #evidence button { grid-column: 2; grid-row: 1 / span 2; background: #b51c28; border-color: #b51c28; color: #fff; font-weight: 650; }
+
+@media (max-width: 620px) {
+  header, main { padding-left: 14px; padding-right: 14px; } h1 { font-size: 23px; }
+  #court { padding: 0 0 24px; } #acts, .keys { margin-left: 10px; margin-right: 10px; } #acts button { padding-left: 6px; padding-right: 6px; font-size: 15px; } #acts #press, #acts #object { font-size: 22px; }
+  #box { border-left: 0; border-right: 0; min-height: 168px; padding-left: 14px; } #says { font-size: 18px; }
+  #cases li { grid-template-columns: 1fr; } #cases button { grid-column: 1; grid-row: auto; margin-top: 8px; justify-self: start; }
+}
+@media (prefers-reduced-motion: reduce) { #shout, #stage.shake { animation: none; } }
