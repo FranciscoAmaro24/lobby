@@ -1235,6 +1235,7 @@ try {
       const fits = async where => { await small(); const bad = await p.run(`[...document.querySelectorAll('button')].filter(b => b.checkVisibility() && (b.getBoundingClientRect().right > innerWidth + 1 || b.getBoundingClientRect().height < 32)).map(b => b.textContent).concat(document.documentElement.scrollWidth > innerWidth + 1 ? ['the page is too wide'] : [])`); assert.deepEqual(bad, [], `${where} fits`); };
       const says = async (id, text, why) => assert.equal(await p.run(`${$(id)}.textContent`), text, why);
       await p.go(`/dev/sign-in?user=${phone ? 'kim' : 'lou'}`); await p.go('/horse-court/', `${$('carrots')}?.textContent === '1,000' && document.querySelectorAll('#cases button').length === 5`); await fits('the list'); await look('cases');
+      if (phone) { await p.on('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 2, mobile: true }); assert.ok(await p.run('document.documentElement.scrollWidth <= 320'), 'the list on a small phone'); await small(); }
       assert.deepEqual(await p.run(`[...document.querySelectorAll('#cases button')].map(b => b.disabled)`), [false, true, true, true, true]);
       /** Goes on until a witness can be asked something, or there is a verdict (then false). */
       const listen = () => p.run(`(async () => { for (let i = 0; i < 900 && !${$('court')}.hidden && ${$('press')}.disabled; i++) { ${$('next')}.click(); await new Promise(r => setTimeout(r, 15)); } return !${$('court')}.hidden; })()`);
@@ -1244,6 +1245,13 @@ try {
       const lie = () => p.run(`(async () => { for (let i = 0; i < 9; i++) { const said = ${$('told')}.textContent, s = Cases.CASES.flatMap(c => c.testimonies.flatMap(t => t.statements)).find(x => said.endsWith(': ' + x.text)); if (s?.lie) return [s.lie].flat()[0]; ${$('next')}.click(); ${$('next')}.click(); await new Promise(r => setTimeout(r, 15)); } })()`);
       const win = async () => { while (await listen()) await show(await lie()); }, button = text => p.run(`[...document.querySelectorAll('#after button')].find(b => b.textContent.startsWith('${text}')).click()`);
       await p.run(`document.querySelector('#cases button').click()`); assert.ok(await listen()); await fits('the court');
+      if (phone) for (const [width, height] of [[320, 568], [390, 844], [667, 375], [844, 390], [375, 667]]) {
+        await p.on('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true });
+        const bad = await p.run(`(async () => { await new Promise(r => setTimeout(r, 450)); const box = ${$('box')}, says = ${$('says')}, was = [...says.childNodes], inside = e => { const b = e.getBoundingClientRect(); return b.left >= -1 && b.top >= -1 && b.right <= innerWidth + 1 && b.bottom <= innerHeight + 1; };
+          const bad = [...document.querySelectorAll('#stage, #box, #acts button')].filter(e => !inside(e)).map(e => 'not on the screen: ' + e.id); if (${$('stage')}.clientHeight < 200) bad.push('the room is small');
+          for (const text of Cases.CASES.flatMap(c => [...c.intro, ...c.end, ...c.testimonies.flatMap(t => [...t.before, ...t.right, ['', t.hint], ...t.statements.flatMap(s => [['', s.text], ...s.press])])]).map(l => l[1])) { says.textContent = text; if (says.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom) bad.push('too long: ' + text); }
+          says.replaceChildren(...was); return bad.slice(0, 5); })()`); assert.deepEqual(bad, [], `${width} by ${height}`);
+      }
       await p.run(`${$('press')}.click()`); assert.equal(await p.run(`${$('shout')}.hidden ? '' : ${$('shout')}.textContent.trim()`), 'HOLD IT!'); await listen(); assert.match(await p.run(`${$('topic')}.textContent`), /2 of 4/); await look('statement');
       for (let i = 4; i >= 0; i--) { await show('badge'); if (i === 4) await look('objection'); await listen(); if (i) assert.match(await p.run(`${$('lives')}.getAttribute('aria-label')`), new RegExp(`^${i} of 5`)); }
       assert.match(await p.run(`${$('result')}.textContent`), / is guilty/); await says('carrots', '1,000'); await fits('the verdict'); await look('guilty');

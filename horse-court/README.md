@@ -1,7 +1,8 @@
 # Neigh, Your Honour
 
 A courtroom game in the style of Ace Attorney, with horses, and only the arguing: nothing to investigate, since the court record is there
-from the start and the rest is handed over during the trial. It is a lobby app on the website only (kiko-lobby.dev/horse-court/), and works on a phone.
+from the start and the rest is handed over during the trial. It is a lobby app on the website only (kiko-lobby.dev/horse-court/), and works on a phone, where the trial fills
+the screen, upright or on its side: the room takes the height that the words and the buttons leave, and its sides are left out (`courtroom.js`).
 
 ## How it goes
 

@@ -26,13 +26,13 @@
 
   // ---------- the list of cases ----------
   /** The court and the verdict share one stage: the verdict is read where the trial was. */
-  function go(name) { for (const id of ['docket', 'court', 'verdict']) $(id).hidden = id !== name; $(name === 'verdict' ? 'verdict' : 'court').prepend($('stage')); }
+  function go(name) { for (const id of ['docket', 'court', 'verdict']) $(id).hidden = id !== name; document.body.dataset.at = name; $(name === 'verdict' ? 'verdict' : 'court').prepend($('stage')); }
   function drawDocket() {
     $('cases').replaceChildren(...CASES.map((c, i) => {
       const won = save.won[c.id], open = Docket.open(save, i), b = el('button', { type: 'button', textContent: won ? 'Argue again' : 'Go to court', disabled: !open, className: open && !won ? 'primary' : '' });
       b.setAttribute('aria-label', `${b.textContent}: ${c.title}`); b.onclick = () => begin(c);
       const pays = won ? el('p', { className: 'pays won', textContent: `Won. It paid ${carrots(won)}.` }) : el('p', { className: 'pays', textContent: open ? `Pays up to ${carrots(Docket.most)}.` : 'Opens when you have won the case before it.' });
-      return el('li', {}, el('h3', { textContent: `${i + 1}. ${c.title}` }), el('p', { textContent: c.charge }), pays, b);
+      return el('li', { className: open ? '' : 'locked' }, el('h3', { textContent: `${i + 1}. ${c.title}` }), el('p', { textContent: c.charge }), pays, b);
     }));
   }
   function home() { trial = null; stopTyping(); Sound.music(''); drawDocket(); go('docket'); }
@@ -79,7 +79,8 @@
     $('says').className = cross ? 'statement' : now.text[0] === '(' ? 'thought' : '';
     if (now.who) room.show({ who: now.who, place: now.place, mood: now.mood, hot: hot || now.mood === 'point' });
     if (now.kind === 'shout') {
-      $('shout').querySelector('polygon').setAttribute('points', burst()); $('shout').querySelector('span').textContent = now.text; $('shout').hidden = false;
+      $('shout').querySelector('polygon').setAttribute('points', burst()); const word = $('shout').querySelector('text'); word.textContent = now.text; word.setAttribute('textLength', now.text.length * 38); // as wide in any font
+      $('shout').hidden = false;
       // Shown again from the start, also right after another one.
       $('shout').style.animation = 'none'; void $('shout').offsetWidth; $('shout').style.animation = '';
       $('says').textContent = ''; $('told').textContent = `${CAST[now.who].name}: ${now.text}`; Sound.play('shout', CAST[now.who].voice); Sound.music(now.text === 'HOLD IT!' ? 'cross' : '');
@@ -139,11 +140,11 @@
     const first = won ? (after && !save.won[after.id] ? button(`Next case: ${after.title}`, () => begin(after), true) : null) : button('Try this testimony again', () => begin(c, part), true);
     $('after').replaceChildren(...[first, button('All cases', home, !first)].filter(Boolean));
     $('shout').hidden = $('topic').hidden = true; $('sign').className = 'verdict'; $('sign').textContent = won ? 'NOT GUILTY' : 'GUILTY'; $('sign').hidden = false;
-    go('verdict'); $('result').focus({ preventScroll: true }); Sound.play('gavel'); if (won) { room.carrots(); setTimeout(() => Sound.play('won'), 450); if (paid.carrots) setTimeout(() => Sound.play('coins'), 1700); }
+    go('verdict'); scrollTo(0, 0); $('result').focus({ preventScroll: true }); Sound.play('gavel'); if (won) { room.carrots(); setTimeout(() => Sound.play('won'), 450); if (paid.carrots) setTimeout(() => Sound.play('coins'), 1700); }
   }
 
   // ---------- the rest ----------
-  const drawSound = () => { $('sound').textContent = save.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(save.sound)); };
+  const drawSound = () => { $('sound').querySelector('span').textContent = save.sound ? 'Sound on' : 'Sound off'; $('sound').setAttribute('aria-pressed', String(save.sound)); };
   $('sound').onclick = () => { save.sound = !save.sound; keep(); drawSound(); Sound.set(save.sound); };
   let last = performance.now();
   (function frame(at) { const dt = Math.min(0.05, Math.max(0, (at - last) / 1000)); last = at; if ($('docket').hidden) room.frame(dt); requestAnimationFrame(frame); })(last);
@@ -151,5 +152,5 @@
   window.addEventListener('online', () => purse.sync()); window.addEventListener('focus', () => purse.sync());
   setInterval(() => { if (purse.waiting && !document.hidden) purse.sync(); }, 30_000);
   if (!save.sound) Sound.set(false); // otherwise it starts at the first click
-  drawSound(); drawDocket(); drawPurse(); purse.sync();
+  drawSound(); drawDocket(); go('docket'); drawPurse(); purse.sync();
 })();

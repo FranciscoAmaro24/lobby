@@ -3,6 +3,7 @@
   'use strict';
   const { oval, shape, line, shade, head, carrot, TAU } = root.Draw, { CAST } = root.Cases;
   const W = 640, H = 400, AT = { defence: 0, stand: 1, prosecution: 2 }, DESK = 318;
+  const MIDDLE = { defence: 300, stand: 335, prosecution: 340, judge: 320 }; // what stays in sight on a narrow screen
   const INK = '#1b1412', still = root.matchMedia?.('(prefers-reduced-motion: reduce)');
 
   // ---------- rooms ----------
@@ -89,12 +90,14 @@
   }
 
   function create(canvas) {
-    const c = canvas.getContext('2d'); let now = { place: 'defence', who: 'felix', mood: 'calm' }, cam = 0, goal = 0, t = 0, since = 0, rain = [], talking = false;
+    const c = canvas.getContext('2d'); let now = { place: 'defence', who: 'felix', mood: 'calm' }, cam = 0, goal = 0, view = W, turned = true, t = 0, since = 0, rain = [], talking = false;
     const here = {}; // who was last seen in each place
     function fit() {
-      const wide = Math.round(canvas.clientWidth * Math.min(2, root.devicePixelRatio || 1)); if (!wide) return false;
-      if (canvas.width !== wide) { canvas.width = wide; canvas.height = Math.round(wide * H / W); } return true;
+      const by = Math.min(2, root.devicePixelRatio || 1), wide = Math.round(canvas.clientWidth * by), high = Math.round(canvas.clientHeight * by); if (!wide || !high) return false;
+      if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; turned = true; } return true;
     }
+    /** On a phone the stage is narrower than the room, so the sides are left out: where the picture starts. */
+    const left = place => Math.max(0, Math.min(W - view, MIDDLE[place] - view / 2));
     function streaks(colour) {
       c.fillStyle = colour; c.fillRect(0, 0, W, H);
       for (let i = 0; i < 26; i++) { const y = (i * 53) % H, long = 160 + (i * 97) % 260, x = still?.matches ? (i * 131) % W : ((i * 131 + t * (900 + (i % 5) * 260)) % (W + long)) - long; c.fillStyle = `rgba(255,255,255,${0.1 + (i % 4) * 0.08})`; c.fillRect(now.place === 'prosecution' ? x : W - x - long, y, long, 2 + (i % 3) * 3); }
@@ -111,7 +114,7 @@
       /** Turns to someone. */
       show(next) {
         const same = next.who === now.who && next.place === now.place && next.mood === now.mood;
-        if (next.place !== 'judge') { goal = AT[next.place] * W; if (now.place === 'judge' || still?.matches) cam = goal; here[next.place] = { who: next.who, mood: next.mood }; }
+        if (next.place !== 'judge') { if (now.place === 'judge' || still?.matches) turned = true; here[next.place] = { who: next.who, mood: next.mood }; }
         now = { ...next }; if (!same) since = 0;
       },
       /** A new case: nobody has come in yet. */
@@ -120,14 +123,16 @@
       carrots() { rain = Array.from({ length: still?.matches ? 14 : 60 }, (_, i) => ({ x: Math.random() * W, y: still?.matches ? Math.random() * H : -20 - i * 12, turn: Math.random() * TAU, spin: Math.random() * 4 - 2, v: 130 + Math.random() * 90 })); },
       frame(dt) {
         if (!fit()) return;
-        t += dt; since += dt; const gap = goal - cam; cam = Math.abs(gap) < 5 ? goal : cam + gap * Math.min(1, dt * 13);
-        const k = canvas.width / W; c.setTransform(k, 0, 0, k, 0, 0);
+        t += dt; since += dt;
+        const k = Math.max(canvas.height / H, canvas.width / W); view = canvas.width / k; c.setTransform(k, 0, 0, k, 0, 0);
+        if (now.place !== 'judge') { goal = AT[now.place] * W + left(now.place); if (turned) cam = goal; turned = false; }
+        const gap = goal - cam; cam = Math.abs(gap) < 5 ? goal : cam + gap * Math.min(1, dt * 13);
         const hot = now.place !== 'judge' && cam === goal && (now.mood === 'point' || now.mood === 'slam') && now.hot;
-        if (now.place === 'judge') { high(c); person(now.who, now.mood, 'judge', 0); }
-        else if (hot) { streaks(now.place === 'prosecution' ? '#8c1f34' : now.place === 'stand' ? '#35523f' : '#1f4a9c'); person(now.who, now.mood, now.place, 0, true); }
+        if (now.place === 'judge') { c.save(); c.translate(-left('judge'), 0); high(c); person(now.who, now.mood, 'judge', 0); c.restore(); }
+        else if (hot) { streaks(now.place === 'prosecution' ? '#8c1f34' : now.place === 'stand' ? '#35523f' : '#1f4a9c'); c.save(); c.translate(-left(now.place), 0); person(now.who, now.mood, now.place, 0, true); c.restore(); }
         else {
           c.save(); c.translate(-cam, 0);
-          for (const [place, i] of Object.entries(AT)) if (Math.abs(i * W - cam) < W) { ROOMS[place](c); const p = here[place]; if (p) person(p.who, p.mood, place, i * W); else DESKS[place](c); }
+          for (const [place, i] of Object.entries(AT)) if (i * W < cam + view && (i + 1) * W > cam) { ROOMS[place](c); const p = here[place]; if (p) person(p.who, p.mood, place, i * W); else DESKS[place](c); }
           c.restore();
           if (cam !== goal) for (let i = 0; i < 12; i++) { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(0, (i * 71 + 13) % H, W, 2 + i % 3); }
         }

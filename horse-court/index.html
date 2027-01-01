@@ -10,8 +10,8 @@
 <body>
 <header>
   <h1>Neigh, Your Honour</h1>
-  <button type="button" id="sound"></button>
-  <p id="purse" title="Pretend money: carrots cannot be bought or cashed in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 7h8l-4 16z" fill="#ee7a1d"/><path d="M12 7 8 1M12 7V1M12 7l4-6" stroke="#3f8a3a" stroke-width="2.4" fill="none"/></svg><b id="carrots"></b> carrots</p>
+  <button type="button" id="sound"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path class="on" d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/><path class="off" d="m17 9 5 6M22 9l-5 6"/></svg><span></span></button>
+  <p id="purse" title="Pretend money: carrots cannot be bought or cashed in"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M8 7h8l-4 16z" fill="#ee7a1d"/><path d="M12 7 8 1M12 7V1M12 7l4-6" stroke="#3f8a3a" stroke-width="2.4" fill="none"/></svg><b id="carrots"></b> <span>carrots</span></p>
 </header>
 
 <main id="docket">
@@ -30,7 +30,7 @@
     <canvas id="room" width="640" height="400" aria-hidden="true"></canvas>
     <p id="lives" role="img"></p>
     <p id="topic" hidden></p>
-    <div id="shout" aria-hidden="true" hidden><svg viewBox="0 0 600 300"><polygon/></svg><span></span></div>
+    <div id="shout" aria-hidden="true" hidden><svg viewBox="0 0 600 300"><polygon/><text x="300" y="186" text-anchor="middle" lengthAdjust="spacingAndGlyphs" transform="rotate(-7 300 150)"></text></svg></div>
     <p id="sign" hidden></p>
   </div>
   <div id="box">
@@ -42,9 +42,9 @@
   <div id="acts">
     <button type="button" id="press">HOLD IT!</button>
     <button type="button" id="object">OBJECTION!</button>
-    <button type="button" id="back">Statement before</button>
+    <button type="button" id="back">Previous</button>
     <button type="button" id="open-record">Court record</button>
-    <button type="button" id="leave">Leave the court</button>
+    <button type="button" id="leave">Leave</button>
   </div>
   <p class="keys">Space: next. ← →: between statements. H: hold it. O: objection. R: court record.</p>
 </main>
