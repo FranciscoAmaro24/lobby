@@ -8,7 +8,7 @@ import { digest } from './auth.js';
 import { Problem, reply } from './http.js';
 
 const DAY = 86_400_000, REPO = 'FranciscoAmaro24/lobby', JOB = 'requests.yml';
-export const A_DAY = 5, LONGEST = 2000, LOST = 3 * 3_600_000, ASLEEP = 10 * 60_000; // LOST: a job that says nothing for so long is given up
+export const A_DAY = 5, LONGEST = 2000, LOST = 3 * 3_600_000, ASLEEP = 10 * 60_000, AGAIN = 50_000; // LOST: a job that says nothing for so long is given up. AGAIN: after GitHub refused to start one
 const GOING = "('building', 'checking')", STATES = new Set(['building', 'checking', 'ask', 'live', 'failed', 'declined']);
 const on = env => Boolean(env.GITHUB_TOKEN && env.REQUESTS_KEY);
 const subscriber = (env, username) => Boolean(username) && username === env.SUBSCRIBER;
@@ -18,16 +18,20 @@ const covered = (env, user) => env.REQUESTS_PAID === 'yes' || subscriber(env, us
 async function may(db, user) {
   return Boolean(user.password && (user.owner || await db.prepare('SELECT 1 AS yes FROM request_people WHERE user_id = ?').bind(user.id).first()));
 }
-/** Starts the job. It builds the oldest that waits, so it does no harm to start it once too often. */
+/** What GitHub's refusals mean, for whoever has to mend it. */
+const REFUSED = { 401: 'the GitHub token is wrong or has run out', 403: 'the GitHub token may not start jobs: it needs Actions, read and write', 404: 'the GitHub token does not reach this repository: choose it under Repository access' };
+/** Starts the job. It builds the oldest that waits, so it does no harm to start it once too often. What went wrong is shown with what waits. */
 async function wake(env) {
+  let wrong = '';
   try {
     const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${JOB}/dispatches`, {
       method: 'POST', body: JSON.stringify({ ref: 'main' }), signal: AbortSignal.timeout(10_000),
       headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'lobby', 'X-GitHub-Api-Version': '2022-11-28' },
     });
-    if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
-    return true;
-  } catch (e) { console.error(e); return false; }
+    if (!r.ok) wrong = `GitHub answered ${r.status}${REFUSED[r.status] ? `, ${REFUSED[r.status]}` : ''}`;
+  } catch (e) { wrong = `GitHub could not be reached (${e.name})`; }
+  if (wrong) console.error(`The requests job did not start: ${wrong}`);
+  await env.DB.prepare(`UPDATE requests SET note = ? WHERE state = 'waiting'`).bind(wrong && `The job did not start: ${wrong}. It is tried again every minute while this page is open.`).run();
 }
 const giveUp = (db, now) => db.prepare(`UPDATE requests SET state = 'failed', note = 'The job stopped without a word.', updated = ?1 WHERE state IN ${GOING} AND updated < ?2`).bind(now, now - LOST).run();
 const used = async (db, now) => Number((await db.prepare('SELECT count(*) AS n FROM requests WHERE undoes IS NULL AND created > ?').bind(now - DAY).first()).n);
@@ -38,7 +42,7 @@ async function list(env, user, now) {
   const { results } = await db.prepare(`SELECT r.id, r.text, r.undoes, r.state, r.note, r.pr, r.sha IS NOT NULL AS built, r.created, r.updated, r.user_id, u.username AS by
     FROM requests r LEFT JOIN users u ON u.id = r.user_id ORDER BY r.created DESC, r.rowid DESC LIMIT 50`).all();
   // Starting the job can fail. Whoever looks at the list again later tries once more.
-  const going = results.some(r => ['building', 'checking'].includes(r.state)), slept = results.filter(r => r.state === 'waiting' && r.updated < now - ASLEEP);
+  const going = results.some(r => ['building', 'checking'].includes(r.state)), slept = results.filter(r => r.state === 'waiting' && r.updated < now - (r.note ? AGAIN : ASLEEP));
   if (allowed && on(env) && !going && slept.length) { await db.prepare(`UPDATE requests SET updated = ? WHERE state = 'waiting'`).bind(now).run(); await wake(env); }
   const undoing = new Set(results.filter(r => r.undoes && !['failed', 'declined'].includes(r.state)).map(r => r.undoes));
   const people = user.owner && user.password
@@ -106,7 +110,7 @@ export async function builder(request, env) {
   if (d.act === 'left') return reply({ waiting: await waiting() });
   if (d.act === 'claim') {
     await giveUp(db, now);
-    const r = await db.prepare(`UPDATE requests SET state = 'building', updated = ?1 WHERE id = (SELECT id FROM requests WHERE state = 'waiting' ORDER BY created, rowid LIMIT 1)
+    const r = await db.prepare(`UPDATE requests SET state = 'building', note = '', updated = ?1 WHERE id = (SELECT id FROM requests WHERE state = 'waiting' ORDER BY created, rowid LIMIT 1)
       AND NOT EXISTS (SELECT 1 FROM requests WHERE state IN ${GOING}) RETURNING id, text, undoes, (SELECT username FROM users WHERE id = user_id) AS by`).bind(now).first();
     if (!r) return reply({ request: null });
     const undone = r.undoes && await db.prepare('SELECT sha FROM requests WHERE id = ?').bind(r.undoes).first();
