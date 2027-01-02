@@ -27,8 +27,8 @@
       ...(r.note ? [el('p', { className: 'note', textContent: r.note })] : []), does));
   }
   function draw() {
-    clearTimeout(timer); $('ask').querySelector('button').disabled = !data?.left; if (!data) return;
-    $('ask').hidden = !data.may || !data.on || !data.covered; $('left').textContent = data.left ? `${data.left} of ${data.aDay} left today, for everyone together.` : 'That was all for today. An undo is always possible.';
+    clearTimeout(timer); $('ask').querySelector('button').disabled = !data; if (!data) return;
+    $('ask').hidden = !data.may || !data.on || !data.covered;
     if (!$('says').textContent && !$('ask').checkVisibility()) say(!data.password ? 'To ask for something, set a password on the home page first. Without one, anyone could ask in your name.' : !data.may ? 'To ask for something, an owner of the lobby has to let you first.' : !data.on ? 'Requests are not switched on yet: see web/README.md.' : 'For now only the person whose Claude subscription this runs on can ask.');
     $('list').replaceChildren(...data.requests.map(row)); $('who').hidden = !data.people;
     $('people').replaceChildren(...(data.people || []).map(p => {

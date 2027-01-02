@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker from '../src/worker.js';
-import { A_DAY, LOST } from '../src/requests.js';
+import { LOST } from '../src/requests.js';
 import { free, judge } from '../../.github/requests/rules.mjs';
 import { environment, invite } from './local.mjs';
 
@@ -37,17 +37,17 @@ test('asking takes a password and an owner who lets you', async t => {
   assert.equal((await kiko('PUT', `/api/requests/${ben.id}`, { allowed: true })).status, 400, 'no password');
   assert.equal((await kiko('PUT', `/api/requests/${ann.id}`, { allowed: true })).data.people.find(p => p.username === 'ann').allowed, true);
   assert.equal(calls.length, 0);
-  const r = await ann('POST', '/api/requests', { text: '  a hat shop ' }); assert.equal(r.status, 200); assert.equal(r.data.requests[0].text, 'a hat shop'); assert.equal(r.data.requests[0].state, 'waiting'); assert.equal(r.data.left, A_DAY - 1);
+  const r = await ann('POST', '/api/requests', { text: '  a hat shop ' }); assert.equal(r.status, 200); assert.equal(r.data.requests[0].text, 'a hat shop'); assert.equal(r.data.requests[0].state, 'waiting');
   assert.equal(calls.length, 1); assert.match(calls[0].url, /\/actions\/workflows\/requests\.yml\/dispatches$/); assert.deepEqual(JSON.parse(calls[0].options.body), { ref: 'main' });
   await kiko('PUT', `/api/requests/${ann.id}`, { allowed: false }); assert.equal((await ann('POST', '/api/requests', { text: 'another hat shop' })).status, 403);
   for (const text of ['', 'hm', 7, 'x'.repeat(2001)]) assert.equal((await kiko('POST', '/api/requests', { text })).status, 400);
   delete env.GITHUB_TOKEN; assert.equal((await kiko('POST', '/api/requests', { text: 'a hat shop' })).status, 503); assert.equal((await kiko('GET', '/api/requests')).data.on, false);
 });
 
-test('so many a day for everyone together; one that waits can be withdrawn', async t => {
-  const { env } = site(t), kiko = await person(env, 'kiko', { owner: 1 }), got = await Promise.all(Array.from({ length: A_DAY + 2 }, (_, i) => kiko('POST', '/api/requests', { text: `thing number ${i}` })));
-  assert.deepEqual(got.map(r => r.status).sort(), [...Array(A_DAY).fill(200), 429, 429]);
-  const { requests } = (await kiko('GET', '/api/requests')).data; assert.equal((await kiko('DELETE', `/api/requests/${requests[0].id}`)).data.requests.length, A_DAY - 1);
+test('any number can be asked for in a day; one that waits can be withdrawn', async t => {
+  const { env } = site(t), kiko = await person(env, 'kiko', { owner: 1 }), got = await Promise.all(Array.from({ length: 12 }, (_, i) => kiko('POST', '/api/requests', { text: `thing number ${i}` })));
+  assert.deepEqual(got.map(r => r.status), Array(12).fill(200));
+  const { requests } = (await kiko('GET', '/api/requests')).data; assert.equal((await kiko('DELETE', `/api/requests/${requests[0].id}`)).data.requests.length, 11);
   const { data } = await job(env, { act: 'claim' }); assert.equal((await kiko('DELETE', `/api/requests/${data.request.id}`)).status, 409);
 });
 
