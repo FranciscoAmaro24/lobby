@@ -47,7 +47,7 @@ test('asking takes a password and an owner who lets you', async t => {
 test('any number can be asked for in a day; one that waits can be withdrawn', async t => {
   const { env } = site(t), kiko = await person(env, 'kiko', { owner: 1 }), got = await Promise.all(Array.from({ length: 12 }, (_, i) => kiko('POST', '/api/requests', { text: `thing number ${i}` })));
   assert.deepEqual(got.map(r => r.status), Array(12).fill(200));
-  const { requests } = (await kiko('GET', '/api/requests')).data; assert.equal((await kiko('DELETE', `/api/requests/${requests[0].id}`)).data.requests.length, 11);
+  const { requests, left } = (await kiko('GET', '/api/requests')).data; assert.ok(left > 0, 'pages from before the limit went can still ask'); assert.equal((await kiko('DELETE', `/api/requests/${requests[0].id}`)).data.requests.length, 11);
   const { data } = await job(env, { act: 'claim' }); assert.equal((await kiko('DELETE', `/api/requests/${data.request.id}`)).status, 409);
 });
 
