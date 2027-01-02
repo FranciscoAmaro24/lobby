@@ -88,6 +88,7 @@ Carrots are pretend money: they start at 1,000, and are won and lost in Dead Cer
 on the home page. "I drank it" counts it among their drinks tonight; "Pass" gives the carrots back to the sender, who can also take back a drink that is not answered yet. At most three wait for
 one person. More carrots come from ads (`ads/README.md`), from cases won in Neigh, Your Honour (`horse-court/README.md`) or from a friend. The price is in `src/rounds.js`. The purses are not in the database but with Dead Cert's
 racecourse (`src/purses.js`, `src/track.js`), which does one thing at a time. Races alone are run in the browser, so like the larp meter this can be fooled.
+Harry was given 4,000 carrots, once, and has ∞ cucumbers, which do nothing (`harry` in `src/purses.js`).
 
 ## Requests
 

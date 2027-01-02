@@ -25,7 +25,7 @@ the old number, which no longer changes.
   and stone, on the track and in the cemetery. Both follow from the name, so nothing is saved, children believe what their parents did, and no race or price depends on it. Jewish and Muslim
   horses are always buried, and a Jewish grave gets stones instead of flowers. Jokes are about the race or the horse, never the faith.
 - **Some are known by name:** Mazel Trot wears a kippah. Cristiano Ronaldhoof (CR7) has the hair, and his family shouts SUIIII at every fence he clears. Uncle Sam draws missiles (about one race in seven that he runs), and if one
-  kills him, the Department of Defense bombs everyone still running. They share one funeral, and nobody wins, unless a ghost is in the race or someone was home already. The prices know all this. He is not in career packs.
+  kills him, the Department of Defense bombs everyone still running. They share one funeral, the race is over, and nobody wins, unless a ghost is in the race or someone was home already. A ghost runs on during the funerals, so it is nearly home after them. The prices know all this. He is not in career packs.
 - **Families** watch from a grandstand on rails that keeps up with the race. They cheer more the better their horse is doing, and sit in black after a funeral.
 - **Ads:** as at a football ground, lit boards along the far side show one sponsor at a time, and painted ones stand in front. To add one, add it to `sponsors` or
   `boards` in `words.js`; the companies are made up.

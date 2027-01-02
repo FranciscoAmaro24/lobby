@@ -6,7 +6,7 @@
   const { random, mix, QUIRK, isSam } = inNode ? require('./horses.js') : root.Horses;
 
   const STEP = 1 / 30, LENGTH = 700, FENCES = [110, 225, 340, 455, 570], LEAP = 9, BLAST = 16;
-  const CHEERS = 3, MOST_DEATHS = 3, GIVE_UP = 100;
+  const CHEERS = 3, MOST_DEATHS = 3, GIVE_UP = 100, LATE = 60;
   /** Things that get into a horse. pace multiplies its speed for a while. */
   const MOODS = {
     butterfly: { pace: 0.45, least: 1.1, most: 1.9, weight: 2 },
@@ -133,8 +133,12 @@
       } else if (r.state === 'home') { r.v *= 0.975; r.x += r.v * STEP; }
     }
     // Revenge for Uncle Sam: everyone still running is bombed at once, more than MOST_DEATHS or not. Those who are home are safe, and a ghost does not notice.
-    if (events.some(e => e.type === 'death' && e.how === 'missile' && isSam(runners[e.i].horse.name)))
+    if (events.some(e => e.type === 'death' && e.how === 'missile' && isSam(runners[e.i].horse.name))) {
       runners.forEach((r, i) => { if (r.state === 'running' && r.horse.quirk !== 'ghost') kill(race, r, i, 'bomb', events); });
+      // A ghost cannot lose any more, so nobody has to watch it run all the way: it went on during the funerals, and has LATE metres left.
+      const left = runners.filter(r => r.state === 'running'), on = LENGTH - LATE - Math.max(...left.map(r => r.x));
+      if (on > 0) for (const r of left) { r.x += on; r.jump = null; while (r.fences[r.next]?.x <= r.x) r.next++; }
+    }
     race.over = !runners.some(r => r.state === 'running');
     return events;
   }

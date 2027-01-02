@@ -46,6 +46,18 @@ test('if a missile gets Uncle Sam, all others are bombed: nobody is left but a g
   }
   assert.ok(none && ghosts);
 });
+test('after the bombs it is over at once, and a ghost who is left has only the finish to do', () => {
+  let none = 0, ghosts = 0;
+  for (let seed = 1; seed <= 120; seed++) {
+    const { f, race } = withSam(seed, 20); while (!race.runners.some(r => r.how === 'bomb')) Race.step(race);
+    const t = race.t, ghost = f.findIndex(h => h.quirk === 'ghost'); if (ghost < 0) { assert.ok(race.over); none++; continue; }
+    finish(race); assert.deepEqual(race.order, [ghost]); assert.ok(race.t - t < 8, `${race.t - t} seconds`); ghosts++;
+  }
+  assert.ok(none && ghosts);
+  // Nobody has to be got ready to run again.
+  const s = [...Array(4000).keys()].find(k => { const p = Clock.plan(Horses.field(k), [], k); return !p.order.length; }), p = Clock.plan(Horses.field(s), [], s), last = p.deaths.filter(d => d.how === 'bomb')[0];
+  assert.ok(last); assert.ok(Math.abs(p.stops.at(-1).long - ['missile', 'bomb'].reduce((sum, how) => sum + Clock.dying(how) * Clock.FADE + Clock.FUNERAL, 0)) < 1e-6);
+});
 test('another horse is not avenged, nor is Uncle Sam if it was a piano, and who is home is safe', () => {
   const { race } = withSam(3, 20); race.runners[0].fate.how = 'piano'; assert.ok(!finish(race).some(d => d.how === 'bomb'));
   const other = withSam(4, 20).race; other.runners[0].fate = null; other.runners[1].fate = { x: 20, how: 'missile' }; assert.ok(!finish(other).some(d => d.how === 'bomb'));

@@ -11,7 +11,7 @@ import Words from '../../dead-cert/words.js';
 import Prizes from '../../dead-cert/prizes.js';
 import Toys from '../../dead-cert/toys.js';
 import { Problem } from './http.js';
-import { act, add, seat } from './purses.js';
+import { act, add, harry, seat } from './purses.js';
 
 const MAX_OPEN = 60, MAX_EACH = 4, CLOSE = 30_000, SLACK = 300, FAR = 1000, DEEDS = 40; // DEEDS: from one person at once, and half as many a second after that
 const whole = (n, least, most) => Number.isSafeInteger(n) && n >= least && n <= most;
@@ -32,9 +32,12 @@ export class Track {
     state.blockConcurrencyWhile(async () => {
       this.table = await state.storage.get('table');
       if (!this.table) { this.table = { season: Season.blank(crypto.getRandomValues(new Uint32Array(1))[0]), purses: {} }; this.deal(); }
+      if (this.gift()) await this.keep();
     });
   }
   keep() { return this.state.storage.put('table', this.table); }
+  /** What Harry was given (purses.js). A slip he can no longer pay is torn up. True if it was now. */
+  gift() { const now = harry(this.table), id = this.table.harry; if (now && this.held(id) > this.table.purses[id].carrots) delete this.table.race.bets[id]; return now; }
   /** The next race: nobody has bet, and nobody is ready. */
   deal() {
     const { horses, graves, seed } = Season.next(this.table.season);
@@ -59,7 +62,7 @@ export class Track {
     if (open.length >= MAX_OPEN || open.filter(s => this.me(s)?.id === who.id).length >= MAX_EACH) return new Response('too many open games', { status: 429 });
     const { 0: client, 1: server } = new WebSocketPair();
     this.state.acceptWebSocket(server); server.serializeAttachment({ id: who.id, name: who.name, flowers: 0, tab: crypto.randomUUID().slice(0, 8), at: null });
-    seat(this.table.purses, who);
+    seat(this.table.purses, who); this.gift();
     await this.keep();
     this.send(server, { you: who.id, ...this.card() });
     this.everyone(this.players(), server);
@@ -67,13 +70,13 @@ export class Track {
   }
   /** Someone's carrots, asked for by the worker: people is them, and whoever they give some to. */
   async purse({ people, all, ...what }) {
-    const { purses } = this.table, known = people.every(p => purses[p.id]?.joined), [mine, to] = people.map(p => seat(purses, p)), { id } = people[0];
+    const { purses } = this.table, known = people.every(p => purses[p.id]?.joined), [mine, to] = people.map(p => seat(purses, p)), { id } = people[0], given = this.gift();
     let status = 200, answer;
     try { answer = act(mine, what, { held: this.held(id), now: Track.now(), to }); } catch (e) { if (!(e instanceof Problem)) throw e; status = e.status; answer = { error: e.message }; }
     // Races alone were already run, so they are never refused. A slip here that can no longer be paid is torn up instead.
     if (this.held(id) > mine.carrots) delete this.table.race.bets[id];
-    if (all && status === 200) answer.purses = Object.fromEntries(Object.entries(purses).filter(([, p]) => p.joined).map(([who, p]) => [who, p.carrots]));
-    if (what.act !== 'look' || !known) await this.keep();
+    if (all && status === 200) answer.purses = Object.fromEntries(Object.entries(purses).filter(([, p]) => p.joined).map(([who, p]) => [who, { carrots: p.carrots, ...(p.cucumbers ? { cucumbers: p.cucumbers } : {}) }]));
+    if (what.act !== 'look' || !known || given) await this.keep();
     if (what.act !== 'look') this.everyone(this.players());
     return Response.json(answer, { status });
   }
@@ -112,7 +115,7 @@ export class Track {
   players(but) {
     const { purses, race } = this.table, here = this.here(but);
     const players = Object.entries(purses).filter(([id]) => here.has(id) || race.bets[id]?.length)
-      .map(([id, p]) => ({ id, name: p.name, carrots: p.carrots, best: p.best, begged: p.begged, here: here.has(id), ready: !!race.ready[id], bets: race.bets[id] || [] }));
+      .map(([id, p]) => ({ id, name: p.name, carrots: p.carrots, best: p.best, begged: p.begged, ...(p.cucumbers ? { cucumbers: p.cucumbers } : {}), here: here.has(id), ready: !!race.ready[id], bets: race.bets[id] || [] }));
     return { players: players.sort((a, b) => b.carrots - a.carrots), closes: race.closes === null ? null : Math.max(0, race.closes - Track.now()) };
   }
   card() {

@@ -21,7 +21,7 @@ async function all(env, user) {
   ]);
   const { purses, ...me } = said;
   return reply({ ...me, price: PRICE, waiting: mine, sent: sent.results, recent: recent.results, kinds: kinds.results,
-    people: users.results.map(u => ({ username: u.username, mine: u.id === user.id, carrots: purses[u.id] ?? null })) });
+    people: users.results.map(u => ({ username: u.username, mine: u.id === user.id, carrots: null, ...purses[u.id] })) });
 }
 async function send(env, user, { to, kind }) {
   const db = env.DB, friend = await person(db, to);

@@ -62,6 +62,9 @@
     },
     /** At the funeral of Uncle Sam, just before. */
     sam: 'Somewhere in Washington, a red telephone is ringing about {name}.',
+    /** After the last funeral, when nobody is left to run; and when a ghost is. */
+    empty: ['That was all of them. The track is very quiet.', 'There is nobody left to race. Please take your sandwiches with you.'],
+    alone: ['{name} ran on during the funerals, and has nobody left to beat.'],
     nobody: 'Nobody won. The Department of Defense says it did',
     /** What is said about where the horse goes, when it is not into the ground. */
     ways: {

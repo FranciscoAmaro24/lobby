@@ -24,6 +24,14 @@ export function seat(purses, { id, name, solo }) {
   }
   return purse;
 }
+/** Harry has 4,000 carrots, given once (track.js keeps to whom), and no end of cucumbers, which do nothing. True if it was now. */
+export const CUCUMBERS = '∞';
+export function harry(table) {
+  const [id, purse] = Object.entries(table.purses).find(([, p]) => p.joined && p.name?.toLowerCase() === 'harry') || [];
+  if (table.harry || !purse) return false;
+  table.harry = id; purse.carrots = 4000; purse.best = Math.max(purse.best, 4000); purse.cucumbers = CUCUMBERS;
+  return true;
+}
 export function add(purse, by) {
   purse.carrots = Math.max(0, Math.min(MOST, purse.carrots + by));
   purse.best = Math.max(purse.best, purse.carrots);
@@ -75,5 +83,5 @@ const ACTS = {
 export function act(purse, { act: name, ...what }, { held, now, to }) {
   if (!Object.hasOwn(ACTS, name)) throw new Problem(400, 'bad request');
   const more = ACTS[name](purse, what, { held, now, to });
-  return { carrots: purse.carrots, best: purse.best, begged: purse.begged, ads: { left: adsLeft(purse, now), each: AD }, ...more };
+  return { carrots: purse.carrots, best: purse.best, begged: purse.begged, ads: { left: adsLeft(purse, now), each: AD }, ...(purse.cucumbers ? { cucumbers: purse.cucumbers } : {}), ...more };
 }

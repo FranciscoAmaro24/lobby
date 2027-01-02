@@ -86,7 +86,7 @@
     } catch (e) { $('earn-says').textContent = `That did not work: ${e.message}.`; }
     earning = false;
   });
-  const drawPurse = () => { $('carrots').textContent = count(mode === 'card' ? left() : save.carrots); };
+  const drawPurse = () => { $('cucumbers').textContent = purse.cucumbers ? ` and ${purse.cucumbers} cucumbers` : ''; $('carrots').textContent = count(mode === 'card' ? left() : save.carrots); };
 
   function drawCard() {
     $('race-name').textContent = `Race ${save.races + 1}`;
@@ -312,6 +312,8 @@
     scene.bury({ name: h.name, lane: f.i, x: f.spot }); scene.mood(f.i, { dead: true });
     view.stops[f.i] = f.spot; view.funeral = null; view.away = undefined; view.focus = undefined; view.dim = 0;
     if (waiting.length) { const e = waiting.shift(); return startDeath(e); }
+    if (race.over) { mode = 'race'; banner(race.order.length ? 'That was everyone' : 'Nobody won'); tell(W.empty, f.i, {}, true); return run(0); } // nobody is left to run on
+    const ghost = died.some(d => d.how === 'bomb') ? race.runners.findIndex(r => r.state === 'running') : -1; if (ghost >= 0) tell(W.alone, ghost);
     mode = 'gate'; wait = Clock.AGAIN; banner(f.rushed ? 'Off again' : 'Thank you all for coming'); tell(f.rushed ? W.rushed : W.again, f.i); drawControls();
   }
   $('flower').addEventListener('click', () => { if (shared && mode === 'funeral') house.send({ flower: true }); throwFlower(); });
@@ -420,7 +422,7 @@
     $('table').classList.toggle('idle', closes === null && !lost); // nothing to hurry for: not worth the room while walking around
     $('table').hidden = Boolean(card.running) && !lost; // during a race the cheer button matters more
     if ($('table-says').textContent !== text) $('table-says').textContent = text;
-    $('players').replaceChildren(...players.map(p => el('li', { className: p.id === house.you ? 'you' : '' }, el('b', { textContent: p.name }), ` ${carrots(p.carrots)}`,
+    $('players').replaceChildren(...players.map(p => el('li', { className: p.id === house.you ? 'you' : '' }, el('b', { textContent: p.name }), ` ${carrots(p.carrots)}${p.cucumbers ? `, ${p.cucumbers} cucumbers` : ''}`,
       el('span', { textContent: [p.bets.length ? `${p.bets.length} ${p.bets.length === 1 ? 'bet' : 'bets'}` : '', card.running ? '' : p.ready ? 'ready' : '', p.here ? '' : 'gone'].filter(Boolean).join(', ') }))));
   }
   function join() {

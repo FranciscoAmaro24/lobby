@@ -92,3 +92,16 @@ test('what someone wears is seen, and what they do with a tool is passed on, to 
   await b.say({ do: { hit: { to: a.all('tab')[0], v: [1, 2, 3] } } }); assert.deepEqual(a.all('did')[0].hit.v, [1, 2, 3]); assert.equal(c.all('did').length, 0);
   for (let k = 0; k < 90; k++) await a.say({ do: { toy } }); assert.ok(b.all('did').length <= 41, 'not without end'); now += 2000; const heard = b.all('did').length; await a.say({ do: { toy } }); assert.equal(b.all('did').length, heard + 1);
 });
+test('Harry has 4,000 carrots, once, and no end of cucumbers, which do nothing', async () => {
+  const env = environment(), ann = await sit(env, 'ann'), harry = await sit(env, 'Harry'), look = async (p, path = 'carrots') => (await worker.fetch(new Request(`${SITE}/api/${path}`, { headers: { Cookie: p.cookie } }), env)).json();
+  assert.equal(ann.row('harry').carrots, 4000); assert.equal(ann.row('harry').cucumbers, '∞'); assert.equal(ann.row('ann').carrots, 1000); assert.ok(!('cucumbers' in ann.row('ann')));
+  const me = await look(harry); assert.equal(me.carrots, 4000); assert.equal(me.cucumbers, '∞'); assert.ok(!('cucumbers' in await look(ann)));
+  const { people } = await look(ann, 'rounds'); assert.equal(people.find(p => p.username === 'harry').cucumbers, '∞'); assert.ok(!('cucumbers' in people.find(p => p.username === 'ann')));
+  await worker.fetch(new Request(`${SITE}/api/carrots/gift`, { method: 'POST', headers: { Origin: SITE, Cookie: harry.cookie }, body: JSON.stringify({ to: 'ann', carrots: 1500 }) }), env);
+  harry.leave(); assert.equal((await look(await sit(env, 'Harry', harry.cookie))).carrots, 2500, 'not topped up again');
+});
+test('a Harry who was here before gets his carrots when the racecourse wakes up', async () => {
+  const kept = new Map(), awake = async () => { let begun; const t = new Track({ storage: { get: async k => structuredClone(kept.get(k)), put: async (k, v) => { kept.set(k, structuredClone(v)); } }, getWebSockets: () => [], blockConcurrencyWhile: f => { begun = f(); } }); await begun; return t; };
+  const t = await awake(); t.table.purses = { h: { name: 'harry', carrots: 9000, best: 9000, begged: 0, joined: true }, a: { name: 'ann', carrots: 7, best: 1000, begged: 0, joined: true } }; t.table.race.bets.h = [{ i: 0, kind: 'win', stake: 5000, pays: 2 }]; await t.keep();
+  const { table } = await awake(); assert.equal(table.purses.h.carrots, 4000); assert.equal(table.purses.h.best, 9000); assert.equal(table.purses.a.carrots, 7); assert.ok(!table.race.bets.h, 'a slip that can no longer be paid is torn up'); assert.equal(kept.get('table').purses.h.carrots, 4000);
+});

@@ -28,7 +28,7 @@
       for (const c of cheers) if (c.step === step && !Race.cheer(race, c.i)) refused.push(c);
       const events = Race.step(race), dead = events.filter(e => e.type === 'death');
       if (events.some(e => e.type === 'explode')) stops.push({ step: step + 1, long: SUII });
-      if (dead.length) { deaths.push(...dead); stops.push({ step: step + 1, long: scenes(dead).reduce((sum, d) => sum + dying(d.how) * FADE + FUNERAL, AGAIN) }); }
+      if (dead.length) { deaths.push(...dead); stops.push({ step: step + 1, long: scenes(dead).reduce((sum, d) => sum + dying(d.how) * FADE + FUNERAL, race.over ? 0 : AGAIN) }); } // with nobody left, nobody runs again
     }
     return { order: race.order, deaths, stops, steps: step, refused, seconds: GATE + step * Race.STEP + stops.reduce((sum, s) => sum + s.long, 0) };
   }

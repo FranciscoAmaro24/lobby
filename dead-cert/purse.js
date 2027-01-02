@@ -12,6 +12,7 @@
     const write = kept => store.set(JSON.stringify(kept));
     const purse = {
       ads: null, // { left, each }, once the site has said
+      cucumbers: null, // only Harry has any, and they do nothing
       now() {
         const { known, changes } = read(), base = known || start, carrots = Math.max(0, base.carrots + changes.reduce((sum, c) => sum + c.by, 0));
         return { carrots, best: Math.max(base.best, carrots), begged: base.begged + changes.filter(c => c.beg).length };
@@ -23,7 +24,8 @@
         kept.changes.push({ id, by, ...(beg ? { beg } : {}) }); write(kept); purse.sync();
       },
       /** What the site says there is, not counting what still waits here. */
-      learn({ carrots, best, begged, ads }) {
+      learn({ carrots, best, begged, ads, cucumbers }) {
+        if (cucumbers) purse.cucumbers = cucumbers;
         if (ads) purse.ads = ads;
         const kept = read(), known = { carrots, best, begged };
         if (JSON.stringify(kept.known) !== JSON.stringify(known)) write({ ...kept, known });

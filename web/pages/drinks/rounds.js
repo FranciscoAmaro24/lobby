@@ -7,6 +7,7 @@
   function el(tag, props = {}, ...kids) { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; }
   const picture = id => el('span', { className: 'glass', innerHTML: icons.svg(id) }); // our own drawings only
   const carrots = n => `${n.toLocaleString('en-GB')} ${n === 1 ? 'carrot' : 'carrots'}`;
+  const cucumbers = p => (p.cucumbers ? ` and ${p.cucumbers} cucumbers` : ''); // only Harry has any
   const tell = (text, bad = false) => { $('carrots-say').textContent = text; $('carrots-say').classList.toggle('error', bad); };
   async function api(method, path, body) {
     let r;
@@ -34,7 +35,7 @@
     $('waiting').replaceChildren(...waiting.map(r => el('li', {}, picture(r.icon), el('span', { className: 'what', textContent: `${r.from} sent you: ${r.name}` }),
       el('span', { className: 'answers' }, button('I drank it', `I drank it: ${r.name} from ${r.from}`, () => answer(r, 'drank')), button('Pass', `Pass: ${r.name} from ${r.from}`, () => answer(r, 'passed'))))));
     $('sent').replaceChildren(...sent.map(r => el('li', {}, picture(r.icon), el('span', { className: 'what', textContent: `${r.name} for ${r.to}, not answered yet` }), el('span', { className: 'answers' }, button('Take it back', `Take back: ${r.name} for ${r.to}`, () => answer(r, 'back'))))));
-    $('balance').textContent = carrots(data.carrots);
+    $('balance').textContent = carrots(data.carrots) + cucumbers(data);
     options($('send-to'), others.map(p => [p.username, p.username])); options($('gift-to'), others.map(p => [p.username, p.username]));
     options($('send-kind'), data.kinds.map(k => [k.id, k.name]));
     $('send').textContent = `Send for ${carrots(price)}`; $('send').disabled = data.carrots < price || !data.kinds.length;
@@ -44,7 +45,7 @@
     $('recent-part').hidden = !recent.length;
     $('recent').replaceChildren(...recent.map(r => el('li', { textContent: r.answer === 'drank' ? `${r.to} drank ${r.from}'s round: ${r.name}` : `${r.to} passed on ${r.from}'s round: ${r.name}` })));
     const rich = data.people.filter(p => p.carrots !== null).sort((a, b) => b.carrots - a.carrots || a.username.localeCompare(b.username));
-    $('rich').replaceChildren(...rich.map(p => el('li', { className: p.mine ? 'me' : '' }, el('span', { textContent: p.username }), el('span', { textContent: p.carrots.toLocaleString('en-GB') }))));
+    $('rich').replaceChildren(...rich.map(p => el('li', { className: p.mine ? 'me' : '' }, el('span', { textContent: p.username }), el('span', { textContent: p.carrots.toLocaleString('en-GB') + cucumbers(p) }))));
     $('carrots-body').hidden = false;
   }
   async function load() {
