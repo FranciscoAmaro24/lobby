@@ -3,7 +3,7 @@
   'use strict';
   const $ = id => document.getElementById(id), el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   const STATE = { waiting: 'Waiting', building: 'Building', checking: 'Going live', ask: 'Needs an OK', live: 'Live', failed: 'Did not work', declined: 'Turned down', undone: 'Undone' };
-  const OPEN = new Set(['waiting', 'building', 'checking']), EVERY = 60_000;
+  const OPEN = new Set(['waiting', 'building', 'checking']), EVERY = 60_000, MINE = document.currentScript.getAttribute('src'), DRAFT = 'requests.draft';
   let data = null, at = 0, timer = null, busy = false;
 
   async function api(method, path = '', body) {
@@ -39,8 +39,19 @@
     // Asked again only while something is on its way and somebody is looking.
     if (data.requests.some(r => OPEN.has(r.state))) timer = setTimeout(() => { if (!document.hidden) load(); }, EVERY);
   }
-  async function load() { if (busy) return; try { data = await api('GET'); at = Date.now(); if ($('says').classList.contains('error')) say(''); } catch (e) { say(`The list could not be read: ${e.message}.`, true); } draw(); }
+  async function load() {
+    if (busy) return; const again = at > 0;
+    try { data = await api('GET'); at = Date.now(); if ($('says').classList.contains('error')) say(''); if (again) renew(); } catch (e) { say(`The list could not be read: ${e.message}.`, true); } draw();
+  }
+  /** On a phone a page can stay open for days, while the site changes. When this script is no longer the site's, the page loads again, and what was being written stays. */
+  async function renew() {
+    try {
+      const r = await fetch('/requests/'); if (!r.ok || r.redirected || (await r.text()).includes(`"${MINE}"`) || busy) return;
+      addEventListener('pagehide', () => { try { sessionStorage.setItem(DRAFT, $('text').value); } catch { /* not kept */ } }); location.reload();
+    } catch { /* no connection: the next time */ }
+  }
   $('ask').addEventListener('submit', async e => { e.preventDefault(); const text = $('text').value; if (await act(() => api('POST', '', { text }), 'Noted. You can close this page; it goes on without you.')) $('text').value = ''; });
   addEventListener('focus', () => { if (Date.now() - at > 10_000) load(); }); document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - at > 10_000) load(); });
+  try { $('text').value = sessionStorage.getItem(DRAFT) || ''; sessionStorage.removeItem(DRAFT); } catch { /* nothing kept */ }
   load();
 })();

@@ -48,6 +48,8 @@ async function list(env, user, now) {
     ? (await db.prepare(`SELECT u.id, u.username, u.owner, u.hash <> '' AS password, p.user_id IS NOT NULL AS allowed FROM users u LEFT JOIN request_people p ON p.user_id = u.id ORDER BY u.username`).all()).results
       .map(p => ({ id: p.id, username: p.username, owner: Boolean(p.owner), password: Boolean(p.password), allowed: Boolean(p.owner || p.allowed) })) : null;
   return reply({
+    // There is no limit any more, but a page opened when there was one turns its button off without these two.
+    left: 99, aDay: 99,
     on: on(env), may: allowed, covered: covered(env, user), password: Boolean(user.password), owner: Boolean(user.owner), people,
     requests: results.map(({ user_id: id, built, ...r }) => ({ ...r, link: r.pr ? `https://github.com/${REPO}/pull/${r.pr}` : null,
       undo: allowed && r.state === 'live' && Boolean(built) && !undoing.has(r.id) && (id === user.id || Boolean(user.owner)), withdraw: r.state === 'waiting' && allowed && (id === user.id || Boolean(user.owner)) })),
