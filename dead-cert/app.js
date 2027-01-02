@@ -2,7 +2,7 @@
    All text goes in through textContent, never innerHTML. */
 (function () {
   'use strict';
-  const { pick, fill, QUIRK } = window.Horses, Race = window.Race, Season = window.Season, Clock = window.Clock, W = window.Words, Sound = window.Sound;
+  const { pick, fill, QUIRK } = window.Horses, Race = window.Race, Season = window.Season, Clock = window.Clock, Rites = window.Rites, W = window.Words, Sound = window.Sound;
   const KEY = 'dead-cert.v1', $ = id => document.getElementById(id), KIND = { win: 'Win', place: 'Top 2', funeral: 'Funeral' };
   const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
   const count = n => n.toLocaleString('en-GB'), carrots = n => `${count(n)} ${n === 1 ? 'carrot' : 'carrots'}`, times = p => `${p.toFixed(2).replace(/0$/, '')}×`;
@@ -100,6 +100,8 @@
       picture.setAttribute('aria-hidden', 'true'); window.Scene.portrait(picture, h);
       const about = el('p', {}, el('b', { textContent: q.label }), `. ${h.parent ? `Child of ${h.parent}, who died here.` : q.text}`);
       const on = shared ? house.players.flatMap(p => p.bets.filter(b => b.i === i && p.id !== house.you).map(b => `${p.name} (${KIND[b.kind]})`)) : [];
+      const rite = Rites.of(h.name); about.append(el('span', { className: 'faith', textContent: `${rite.label}. ${fill(rite.wish, h)}` }));
+      if (rite.note) about.append(el('span', { className: 'faith', textContent: fill(rite.note, h) }));
       if (ride) about.append(h.mine ? ' Yours.' : ' Theirs.');
       if (on.length) about.append(el('span', { className: 'others', textContent: `On it: ${on.join(', ')}` }));
       if (stones) about.append(` ${stones === 1 ? 'A gravestone' : `${stones} gravestones`} in this lane.`);
@@ -186,7 +188,7 @@
   function showRide() {
     mode = 'result'; banner(''); Sound.crowd(0); drawPurse();
     const back = el('button', { type: 'button', className: 'primary', textContent: 'Back to your stable' }); back.addEventListener('click', () => { newRace(); go('career'); });
-    $('result').replaceChildren(el('h2', { textContent: `${now.horses[race.order[0]].name} won, and is now ${W.into[now.into]}` }), books, back); show('result'); back.focus({ preventScroll: true });
+    $('result').replaceChildren(el('h2', { textContent: race.order.length ? `${now.horses[race.order[0]].name} won, and is now ${W.into[now.into]}` : W.nobody }), books, back); show('result'); back.focus({ preventScroll: true });
   }
   /** How many cheers you have left in this race. */
   const cheersLeft = () => (shared ? Race.CHEERS - Math.max(asked, house.cheers.filter(c => c.by === house.you).length) : race.cheers);
@@ -194,7 +196,7 @@
     const service = mode === 'funeral' || mode === 'death';
     if (ride) { if (race.runners[view.mine]?.state !== 'running') view.mine = ride.mine.find(i => race.runners[i].state === 'running') ?? view.mine; const at = document.activeElement?.dataset?.mine; drawMine(); if (at) document.querySelector(`[data-mine="${at}"]`)?.focus({ preventScroll: true }); }
     const r = race.runners[view.mine];
-    $('cheer').hidden = service || view.mine < 0; $('flower').hidden = !service; $('rush').hidden = !service || shared; // together, nobody hurries a funeral for the others
+    $('cheer').hidden = service || view.mine < 0; $('flower').hidden = !service; $('flower').textContent = (view.funeral?.rite || (view.death && Rites.of(now.horses[view.death.i].name)))?.tribute === 'stone' ? 'Leave a stone' : 'Throw a flower'; $('rush').hidden = !service || shared; // together, nobody hurries a funeral for the others
     $('flower').disabled = $('rush').disabled = mode !== 'funeral' || view.funeral?.rushed;
     if (view.mine < 0) { $('cheer-note').textContent = bets.length ? 'You only bet on funerals, so nobody wants you to cheer.' : 'You have nothing on this race. Enjoy the hats.'; $('cheer-note').hidden = service; return; }
     const { name } = now.horses[view.mine], can = r.state === 'running' && cheersLeft() > 0 && !race.over;
@@ -212,6 +214,7 @@
   function heard(e) {
     const h = now.horses[e.i];
     if (e.type === 'mood') tell(W.mood[e.mood], e.i);
+    else if (e.type === 'jump') { const { cheers } = Rites.of(h.name); if (cheers) shoutFrom(e.i, cheers); }
     else if (e.type === 'trip') { tell(e.stone ? W.tripStone : W.trip, e.i); shoutFrom(e.i, W.cheer.trip); Sound.play('trip'); }
     else if (e.type === 'explode') {
       scene.explode(e.i, now.into); Sound.play('boom'); tell(W.explode[now.into], e.i); banner(`${h.name} wins`);
@@ -272,28 +275,34 @@
   const epitaph = (h, how) => Clock.epitaph(W, save.fallen, now.seed, h, how);
 
   // ---------- funerals ----------
-  const HEARD = { piano: 'piano', lightning: 'zap', meteor: 'crash', ufo: 'ufo', hole: 'fall' };
+  const HEARD = { piano: 'piano', lightning: 'zap', meteor: 'crash', ufo: 'ufo', hole: 'fall', missile: 'missile', bomb: 'planes' };
   function startDeath(e) {
-    died.push(e); mode = 'death';
-    view.death = { i: e.i, how: e.how, spot: Season.plot(e.x), k: 0, last: Clock.dying(e.how) };
+    // The bombed go together: the one in the middle is buried, with the others around it.
+    const all = e.how === 'bomb' ? [e, ...waiting.filter(o => o.how === 'bomb')] : [e]; waiting = waiting.filter(o => !all.includes(o)); died.push(...all); mode = 'death';
+    e = [...all].sort((a, b) => a.x - b.x)[all.length >> 1];
+    view.death = { i: e.i, how: e.how, spot: Season.plot(e.x), k: 0, last: Clock.dying(e.how), also: all.filter(o => o !== e).map(o => ({ i: o.i, spot: Season.plot(o.x) })) };
     view.frozen = true; view.focus = view.death.spot;
     tell(W.death[e.how], e.i, {}, true); banner('The race has stopped'); Sound.crowd(0); Sound.play('gasp'); Sound.play(HEARD[e.how] || 'crash'); if (e.how !== 'ufo') Sound.play('neigh');
     scene.dust(e.x, e.i); drawControls();
     now.horses.forEach((_, i) => { if (race.runners[i].state !== 'dead') scene.mood(i, { burst: 0 }); });
     scene.hush(); scene.say(e.i, W.one(['NO!', 'OH NO', 'NOT AGAIN', 'NOOOO']), 1.4);
   }
+  const MUSIC = { jewish: 'fiddle', muslim: 'quiet', buddhist: 'bowl', shinto: 'flute' };
   function startFuneral() {
-    const { i, how, spot } = view.death, h = now.horses[i], speaker = h.family[0], other = now.horses[(i + 1) % 6].number, against = bets.some(b => b.i === i && b.kind === 'funeral'), on = bets.some(b => b.i === i && b.kind !== 'funeral');
-    const lines = [fill(W.one(W.priest), h, { other }), `${fill(W.one(W.eulogy[speaker.role]), h)} (${speaker.role})`, against ? W.betAgainst : on ? fill(W.betOn, h) : fill(W.acts[how] || W.one(W.second), h)];
-    view.funeral = { i, how, spot, t: 0, bury: 7.4, leave: 9.2, end: Clock.FUNERAL, corpse: how !== 'ufo' && how !== 'hole', flowers: [], lines, line: -1, rushed: false };
+    const { i, how, spot, also } = view.death, h = now.horses[i], speaker = h.family[0], other = now.horses[(i + 1) % 6].number, against = bets.some(b => b.i === i && b.kind === 'funeral'), on = bets.some(b => b.i === i && b.kind !== 'funeral');
+    const rite = Rites.of(h.name);
+    const lines = [fill(W.one(W.rites[rite.faith]), h, { other }), `${fill(W.one(W.eulogy[speaker.role]), h)} (${speaker.role})`, window.Horses.isSam(h.name) && how === 'missile' ? fill(W.sam, h) : against ? W.betAgainst : on ? fill(W.betOn, h) : fill(W.acts[how] || W.one(W.ways[rite.way] || W.second), h)];
+    view.funeral = { i, how, spot, t: 0, bury: 7.4, leave: 9.2, end: Clock.FUNERAL, corpse: how !== 'ufo' && how !== 'hole', flowers: [], rite, lines, line: -1, rushed: false };
+    for (const o of also) { scene.bury({ name: now.horses[o.i].name, lane: o.i, x: o.spot }); scene.mood(o.i, { dead: true }); view.stops[o.i] = o.spot; }
     view.death = null; view.away = i; mode = 'funeral'; banner('');
-    const s = $('service'); s.className = i % 6 >= 3 ? 'left' : 'right'; s.hidden = false; s.querySelector('.who').textContent = h.name; s.querySelector('.line').textContent = '';
-    Sound.play('march'); drawControls();
+    const s = $('service'); s.className = i % 6 >= 3 ? 'left' : 'right'; s.hidden = false; s.querySelector('.small').textContent = also.length ? 'A joint service, in memory of' : `${rite.title}, in memory of`; s.querySelector('.who').textContent = also.length ? `${h.name} and ${also.length} ${also.length === 1 ? 'other' : 'others'}` : h.name; s.querySelector('.line').textContent = '';
+    Sound.play(MUSIC[rite.faith] || 'march'); drawControls();
   }
   function funeral(dt) {
     const f = view.funeral, before = f.t; f.t += dt;
     view.dim = Math.min(1, f.t / 0.6, Math.max(0, (f.end - f.t) / 0.6));
     if (before < 1.8 && f.t >= 1.8) Sound.play('thud');
+    if (f.rite.way !== 'burial' && before < f.bury && f.t >= f.bury) Sound.play(f.rite.way === 'science' ? 'wheels' : 'fire');
     if (before < f.bury + 0.7 && f.t >= f.bury + 0.7) Sound.play('thud');
     const line = f.rushed ? f.line : f.t < 1.3 ? -1 : Math.min(f.lines.length - 1, Math.floor((f.t - 1.3) / 2.15));
     if (line !== f.line) { f.line = line; $('service').querySelector('.line').textContent = f.lines[line]; log(f.lines[line]); }
@@ -331,17 +340,25 @@
     if (settled.length) columns.append(el('div', {}, el('h3', { textContent: 'Your bets' }), el('ul', {}, ...settled.map(b => { const li = row(horses[b.i], `${horses[b.i].name}, ${KIND[b.kind]} at ${times(b.pays)}`, b.back ? `+${count(b.back)}` : `−${count(b.stake)}`); li.lastChild.className = b.back ? 'up' : 'down'; return li; }))));
     columns.append(el('div', {}, el('h3', { textContent: 'Finish' }), el('ol', {}, ...order.map((i, k) => row(horses[i], horses[i].name, k ? ['', '2nd', '3rd', '4th', '5th', '6th'][k] : '1st, exploded')), ...deaths.map(d => row(horses[d.i], horses[d.i].name, `killed by ${W.how[d.how]}`)))));
     if (everyone?.length) columns.append(el('div', {}, el('h3', { textContent: 'Everyone' }), el('ol', {}, ...everyone.map(b => { const n = b.back - b.staked, li = el('li', {}, el('span', { textContent: b.name }), el('span', { textContent: n > 0 ? `+${count(n)}` : n < 0 ? `−${count(-n)}` : '0' })); li.lastChild.className = n < 0 ? 'down' : 'up'; return li; }))));
-    const heirs = deaths.length ? el('p', { textContent: deaths.length === 1 ? `${horses[deaths[0].i].name}'s gravestone stays on the track, and a relative wants revenge.` : `${deaths.length} new gravestones stay on the track, and their relatives want revenge.` }) : '';
-    $('result').replaceChildren(...(away ? [el('p', { textContent: 'You left during the race, so it finished without you.' })] : []), el('h2', { textContent: `${winner.name} won, and is now ${W.into[into]}` }), money, ...(prize ? [window.Bag.card(prize, walk ? null : () => { if (!walk) comeIn(); })] : []), ...(xp ? [xp] : []), next, columns, heirs);
+    const heirs = deaths.length ? el('p', { textContent: deaths.length === 1 ? `${horses[deaths[0].i].name}'s ${Rites.of(horses[deaths[0].i].name).memorial} stays on the track, and a relative wants revenge.` : `${deaths.length} new gravestones stay on the track, and their relatives want revenge.` }) : '';
+    $('result').replaceChildren(...(away ? [el('p', { textContent: 'You left during the race, so it finished without you.' })] : []), el('h2', { textContent: winner ? `${winner.name} won, and is now ${W.into[into]}` : W.nobody }), money, ...(prize ? [window.Bag.card(prize, walk ? null : () => { if (!walk) comeIn(); })] : []), ...(xp ? [xp] : []), next, columns, heirs);
     show('result'); if (net > 0) Sound.play('coins');
     next.focus({ preventScroll: true });
   }
 
+  /** One grave in the cemetery, in the shape of its faith, with the urn beside it if there is one. */
+  function grave(f) {
+    const rite = Rites.of(f.name), science = rite.way === 'science', sign = science ? 'flask' : rite.symbol, top = el('canvas', { width: 128, height: 88 }), c = top.getContext('2d'); top.setAttribute('aria-hidden', 'true'); c.scale(2, 2);
+    if (sign) window.Draw.symbol(c, sign, 32, 23, 17, science ? '#1f4fb4' : rite.faith === 'shinto' ? '#a83222' : '#30363c');
+    else { c.fillStyle = '#30363c'; c.font = '700 24px Rockwell, Georgia, serif'; c.textAlign = 'center'; c.fillText('RIP', 32, 32); }
+    if (rite.way === 'cremation') window.Draw.urn(c, 56, 43, 1.05);
+    return el('li', { className: science ? 'science' : rite.faith }, top, el('h3', { textContent: f.name }), el('p', {}, el('q', { textContent: f.words })), el('p', { textContent: `Race ${f.race}, ${W.how[f.how] || 'the track'}` }), el('p', { textContent: rite.label + ({ cremation: ', cremated', science: ', given to science' }[rite.way] || ', buried') }));
+  }
   function drawCemetery() {
     const { fallen, hall } = save, graves = [...fallen].reverse(), jars = [...hall].reverse();
     $('cemetery').replaceChildren(
       el('h2', { textContent: 'Cemetery' }), el('p', { textContent: fallen.length ? 'The newest eight stones are still on the track. Please jump over them.' : 'Nobody has died yet. Give it a race or two.' }),
-      el('ul', { className: 'graves' }, ...graves.map(f => el('li', {}, el('h3', { textContent: f.name }), el('p', {}, el('q', { textContent: f.words })), el('p', { textContent: `Race ${f.race}, ${W.how[f.how] || 'the track'}` })))),
+      el('ul', { className: 'graves' }, ...graves.map(grave)),
       el('h2', { textContent: 'Winners, in jars' }), el('p', { textContent: hall.length ? 'Every winner explodes. The family gets the jar.' : 'No winners yet. The jars are ready.' }),
       el('ul', { className: 'jars' }, ...jars.map(h => el('li', {}, h.name, el('span', { textContent: ` won race ${h.race}. The jar holds ${W.into[h.into] || h.into}.` })))),
       el('h2', { textContent: 'Your record' }), el('p', { textContent: `${count(save.races)} ${save.races === 1 ? 'race' : 'races'}. Most carrots at once: ${count(save.best)}. Times found looking behind the stables: ${count(save.begged)}.` }));

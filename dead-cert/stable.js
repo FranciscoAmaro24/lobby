@@ -4,7 +4,7 @@
 (root => {
   'use strict';
   const inNode = typeof module !== 'undefined' && module.exports;
-  const { random, mix, pick, family, NAMES, QUIRKS, QUIRK, CLOTHS, COATS, RUNNERS } = inNode ? require('./horses.js') : root.Horses;
+  const { random, mix, pick, family, isSam, NAMES, QUIRKS, QUIRK, CLOTHS, COATS, RUNNERS } = inNode ? require('./horses.js') : root.Horses;
   const { run, CHEERS } = inNode ? require('./race.js') : root.Race;
   const Prizes = inNode ? require('./prizes.js') : root.Prizes;
 
@@ -126,7 +126,7 @@
   /** The horses in a pack, the best last. */
   function contents(seed, id, kind) {
     const rng = random(mix(seed, hash(id), hash(kind))), { size, floor } = PACKS.get(kind), odds = DRAWN.get(kind), taken = new Set();
-    const free = () => NAMES.filter(n => !taken.has(n)), keep = card => { taken.add(card.name); return card; };
+    const free = () => NAMES.filter(n => !taken.has(n) && !isSam(n)), keep = card => { taken.add(card.name); return card; };
     // The first race must be a fair one, so the starter pack is dealt and not drawn.
     if (kind === 'starter') return [34, 38, 42, 48].map((want, k) => keep(make(rng, want + rng() * 4 - 2, k < 3 ? 'common' : 'uncommon', free())));
     const kinds = Array.from({ length: size }, () => roll(rng, odds));

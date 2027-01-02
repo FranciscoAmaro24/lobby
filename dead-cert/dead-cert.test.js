@@ -16,11 +16,11 @@ test('a field is six different horses with a family of four each, the same for t
 test('names still run out gracefully, when everyone has been used', () => {
   assert.equal(new Set(Horses.field(1, { used: Horses.NAMES }).map(h => h.name)).size, 6);
 });
-test('every race ends: each horse finishes once or dies once, at most three die, and the winner explodes', () => {
+test('every race ends: each horse finishes once or dies once, at most three die unless Uncle Sam is avenged, and the winner explodes', () => {
   for (const { order, deaths, race } of races(500)) {
     assert.deepEqual([...order, ...deaths.map(d => d.i)].sort(), [0, 1, 2, 3, 4, 5]);
-    assert.ok(deaths.length <= Race.MOST_DEATHS); assert.equal(race.runners[order[0]].state, 'exploded');
-    assert.equal(race.runners.filter(r => r.state === 'exploded').length, 1); assert.ok(race.t < 100);
+    assert.ok(deaths.filter(d => d.how !== 'bomb').length <= Race.MOST_DEATHS); if (!deaths.some(d => d.how === 'bomb')) assert.ok(order.length);
+    if (order.length) assert.equal(race.runners[order[0]].state, 'exploded'); assert.equal(race.runners.filter(r => r.state === 'exploded').length, order.length ? 1 : 0); assert.ok(race.t < 100);
   }
 });
 test('most races have a funeral, but not all', () => {
@@ -110,7 +110,7 @@ test('every line can be filled in, for every way to go and every mood', () => {
   const h = field(1)[0], all = [], walk = v => (typeof v === 'string' ? all.push(v) : v && typeof v === 'object' ? Object.values(v).forEach(walk) : null); walk(Words);
   assert.ok(all.length > 120); for (const t of all) assert.doesNotMatch(Horses.fill(t, h, { other: 2, place: 3 }), /[{}]|undefined/);
   assert.equal(Horses.fill('{He} fell, {name}. {his}', { name: 'Kevin', sex: 'f' }), 'She fell, Kevin. her');
-  for (const how of ['fence', 'stone', ...Race.ACTS]) { assert.ok(Words.death[how]); assert.ok(Words.how[how]); assert.ok(Words.epitaphs(how).length > 5); }
+  for (const how of ['fence', 'stone', 'bomb', ...Race.ACTS]) { assert.ok(Words.death[how]); assert.ok(Words.how[how]); assert.ok(Words.epitaphs(how).length > 5); }
   for (const m of [...Object.keys(Race.MOODS), 'rocket']) assert.ok(Words.mood[m].length);
   for (const into of Object.keys(Words.into)) assert.ok(Words.explode[into]);
   for (const s of Words.sponsors) { assert.ok(s.text.length <= 16 && s.small.length <= 26, `${s.text} fits its board`); for (const k of ['back', 'ink']) assert.match(s[k], /^#[0-9a-f]{6}$/); }
@@ -152,17 +152,17 @@ test('some of what the wizard says is wrong and some is useless, for every race,
   }
   assert.equal(Object.keys(first).length, 3, 'any kind may come first'); assert.ok(said.size >= Wizard.USELESS.length + 8);
 });
-test('what the wizard says about cheering is true: after the last fence it helps, and costs nobody their life', () => {
-  const wins = [0, 0, 0], died = [0, 0, 0], last = Race.FENCES.at(-1) + Race.LEAP; // no cheers, cheers after the last fence, cheers from the start
+test('what the wizard says about cheering is true: after the last fence it helps, before one it makes a horse stumble, and it costs nobody their life', () => {
+  const wins = [0, 0, 0], died = [0, 0, 0], trips = [0, 0, 0], last = Race.FENCES.at(-1) + Race.LEAP; // no cheers, cheers after the last fence, cheers from the start
   for (let k = 0; k < 900; k++) {
     const horses = field(k % 30 + 1), i = k % 6;
     for (const [n, from] of [Infinity, last, 0].entries()) {
       const race = Race.create(horses, [], k), r = race.runners[i]; let next = 0;
-      while (!race.over) { if (r.state === 'running' && r.x > from && race.t >= next && Race.cheer(race, i)) next = race.t + 1.5; for (const e of Race.step(race)) if (e.type === 'death' && e.i === i) died[n]++; }
+      while (!race.over) { if (r.state === 'running' && r.x > from && race.t >= next && Race.cheer(race, i)) next = race.t + 1.5; for (const e of Race.step(race)) if (e.i === i) { if (e.type === 'death') died[n]++; else if (e.type === 'trip') trips[n]++; } }
       if (race.order[0] === i) wins[n]++;
     }
   }
-  assert.ok(wins[1] > wins[0] * 1.05, `wins ${wins}`); assert.ok(died[1] <= died[0] + 3 && died[2] > died[0], `deaths ${died}`);
+  assert.ok(wins[1] > wins[0] * 1.05, `wins ${wins}`); assert.ok(Math.max(died[1], died[2]) <= died[0] + 3, `deaths ${died}`); assert.ok(trips[2] > trips[0] * 1.1, `stumbles ${trips}`);
 });
 
 const Prizes = require('./prizes.js'), Toys = require('./toys.js'), open = { block: (x, z) => ({ x, z }) };

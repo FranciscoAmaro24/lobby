@@ -45,6 +45,7 @@
     zap() { burst(0, 0.5, { from: 9000, to: 300, volume: 0.8 }); tone(1400, 0, 0.35, { type: 'square', volume: 0.1, to: 60 }); },
     ufo() { for (let i = 0; i < 6; i++) tone(500 + (i % 2) * 260, i * 0.2, 0.22, { type: 'sine', volume: 0.14, to: 760 - (i % 2) * 260 }); },
     fall() { tone(900, 0, 1.2, { type: 'sine', volume: 0.16, to: 90 }); burst(1.25, 0.3, { from: 500, volume: 0.4 }); },
+    missile() { tone(1500, 0, 0.42, { type: 'sine', volume: 0.15, to: 420 }); burst(0, 0.42, { from: 700, to: 3000, volume: 0.22 }); burst(0.44, 1.2, { from: 3000, to: 50, volume: 0.9 }); tone(110, 0.44, 0.9, { type: 'sine', volume: 0.5, to: 30 }); },
     neigh() { for (let i = 0; i < 9; i++) tone(900 - i * 55 + (i % 2) * 130, i * 0.06, 0.08, { type: 'sawtooth', volume: 0.07 }); },
     snort() { burst(0, 0.16, { from: 900, to: 250, volume: 0.3 }); burst(0.2, 0.3, { from: 700, to: 160, volume: 0.35 }); },
     gasp() { burst(0, 0.5, { from: 500, to: 4000, volume: 0.25 }); },
@@ -73,6 +74,14 @@
     wind() { burst(0, 0.22, { from: 1500, to: 900, volume: 0.13 }); },
     flower() { tone(880, 0, 0.12, { type: 'sine', volume: 0.08, to: 1175 }); },
     coins() { for (let i = 0; i < 8; i++) tone(1050 + i * 90, i * 0.06, 0.1, { type: 'square', volume: 0.04 }); },
+    quiet() { march = []; },
+    planes() { burst(0, 1.3, { from: 200, to: 1600, volume: 0.45 }); tone(90, 0, 1.3, { type: 'sawtooth', volume: 0.12, to: 200 }); for (let i = 0; i < 6; i++) { burst(0.68 + i * 0.13, 0.8, { from: 2400, to: 50, volume: 0.6 }); tone(100, 0.68 + i * 0.13, 0.5, { type: 'sine', volume: 0.3, to: 30 }); } },
+    fire() { burst(0, 1.6, { from: 900, to: 300, volume: 0.35 }); for (let i = 0; i < 9; i++) burst(0.1 + i * 0.15 + Math.random() * 0.1, 0.05, { from: 4000, to: 900, volume: 0.25 }); },
+    wheels() { for (let i = 0; i < 9; i++) tone(620 + (i % 2) * 190, i * 0.14, 0.1, { type: 'triangle', volume: 0.05 }); burst(0, 1.3, { from: 400, to: 250, volume: 0.25 }); },
+    /** Slow and quiet, each its own; hush() stops these as well. */
+    bowl() { march = []; for (const at of [0.3, 3.1, 5.9]) for (const [f, v] of [[196, 0.16], [392, 0.07], [587, 0.04]]) march.push(tone(f, at, 2.7, { type: 'sine', volume: v, attack: 0.02 })); },
+    flute() { march = []; let t = 0.4; for (const [f, l] of [[440, 1.3], [466, 0.5], [587, 1.4], [523, 0.4], [466, 0.5], [440, 1.6], [349, 1.5]]) { march.push(tone(f, t, l * 1.05, { type: 'sine', volume: 0.1, attack: 0.12 })); t += l; } },
+    fiddle() { march = []; let t = 0.4; for (const [f, l] of [[293.7, 0.9], [311.1, 0.45], [370, 0.9], [392, 0.45], [440, 1.3], [392, 0.45], [370, 0.45], [311.1, 0.9], [293.7, 1.6]]) { march.push(tone(f, t, l * 1.08, { type: 'triangle', volume: 0.12, attack: 0.09 }), tone(f / 2, t, l, { type: 'sine', volume: 0.06, attack: 0.09 })); t += l; } },
     /** Chopin's, for organ and horse. */
     march() {
       let t = 0.3; const beat = 0.72; march = [];

@@ -26,7 +26,7 @@
     'Moist Thunder', 'Unread Emails', 'Oat Dealer', 'Falafel Emergency', 'Bad Decision', 'Gluten', 'Rental Car', 'Midlife Crisis',
     'Third Wheel', 'Expired Yoghurt', 'Pony Soprano', 'Al Capony', 'Usain Colt', 'Hay Fever', 'Maple Stirrup', 'Trotsky',
     'No Refunds', 'Suspicious Mole', 'Karaoke Night', 'Professor Biscuit', 'Damp Handshake', 'Wrong Meeting', 'Duke of Gravy', 'Password123',
-    'Sad Trombone', 'Airport Sandwich', 'Lord Farquine', 'Clip Clopatra', 'Seabiscoff', 'Nacho Horse', 'Unskippable Ad', 'Budget Airline'];
+    'Sad Trombone', 'Airport Sandwich', 'Lord Farquine', 'Clip Clopatra', 'Seabiscoff', 'Nacho Horse', 'Unskippable Ad', 'Budget Airline', 'Mazel Trot', 'Uncle Sam', 'Cristiano Ronaldhoof'];
 
   /** What is odd about a horse. speed is metres a second; trip and die multiply the chances at a fence; moods are weights. */
   const QUIRKS = [
@@ -116,7 +116,10 @@
     return horses.map((h, i) => ({ ...h, number: i + 1, cloth: CLOTHS[i] }));
   }
 
-  const api = { random, mix, pick, fill, field, family, heirName, NAMES, QUIRKS, QUIRK, CLOTHS, COATS, RUNNERS };
+  /** Uncle Sam and his children: missiles find them, and if one does, the Department of Defense takes it out on everybody else (race.js). */
+  const isSam = name => /^Uncle Sam\b/.test(name);
+
+  const api = { isSam, random, mix, pick, fill, field, family, heirName, NAMES, QUIRKS, QUIRK, CLOTHS, COATS, RUNNERS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Horses = api;
 })(typeof window !== 'undefined' ? window : globalThis);

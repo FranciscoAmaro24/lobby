@@ -9,7 +9,7 @@ import { serve } from './dev-server.mjs';
 import { invite } from './local.mjs';
 import { Track } from '../src/track.js';
 
-// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | career | yard | court | toys | ads | moreads | offline | rest]: without the last word, everything.
+// node tests/browser.mjs [folder for pictures] [pages | watashiwa | phone | races | career | funerals | yard | court | toys | ads | moreads | offline | rest]: without the last word, everything.
 // Each has its own site and browser, so they can run at the same time, which is much quicker. rest is pages and watashiwa in one.
 const [, , shots, part = 'all'] = process.argv, dir = mkdtempSync(join(tmpdir(), 'lobby-'));
 const { server, env, requests } = await serve(0), SITE = `http://localhost:${server.address().port}`;
@@ -1265,6 +1265,51 @@ try {
       await p.go('/dead-cert/', `${$('carrots')}?.textContent === '1,450'`);
     }));
     step('the horse court: pressing, objecting, a case lost and then won, and carrots for it');
+  }
+  if (part === 'all' || part === 'funerals') {
+    // One funeral of each kind, staged: the horses get names with a known faith and wish, and the race only hands out accidents. On the course, then in 3D.
+    const CASES = [['Gerald', 'A Christian burial'], ['Mazel Trot', 'A Jewish burial'], ['Kevin', 'A Muslim burial'], ['Left on Read', 'A Buddhist cremation'], ['Slightly Damp', 'A Shinto cremation'], ['Divorce Lawyer', 'Given to science']];
+    for (const kind of ['flat', 'phone', '3d']) {
+      const p = await device(), D = 'window.DeadCert', size = kind === 'phone' ? [375, 740] : [1100, 760], wait = ms => new Promise(r => setTimeout(r, ms));
+      await p.on('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: kind === 'phone' }); await p.on('Emulation.setFocusEmulationEnabled', { enabled: true });
+      const picture = async what => { if (shots) writeFileSync(join(shots, `funeral-${kind}-${what}.png`), Buffer.from((await p.on('Page.captureScreenshot')).data, 'base64')); };
+      await p.go(`/dev/sign-in?user=${{ flat: 'gus', phone: 'hal', '3d': 'ida' }[kind]}`); await p.go('/dead-cert/', `document.querySelector('#runners button:not(:disabled)')`);
+      assert.match(await p.run(`document.querySelector('#runners .faith').textContent`), /^(Christian|Jewish|Muslim|Buddhist|Shinto|Not religious)\. (Wants to be (buried|cremated)|Leaves (his|her) body to science)\.$/);
+      await p.run(`(names => { ${D}.now.horses.forEach((h, i) => { h.name = names[i]; }); ${D}.now.graves = []; })(${JSON.stringify(CASES.map(c => c[0]))})`);
+      if (kind === '3d') { await p.run(`document.getElementById('walk').click()`); await p.until(`${D}.walk && ${D}.walk.renderer.info.render.frame > 2`, 'the 3D place'); await p.run(`document.querySelector('.cart').click()`); }
+      await p.run(`(Race => { const real = Race.step, todo = [0, 1, 2, 3, 4, 5]; let calm = 120; window.__real = () => { Race.step = real; }; Race.step = r => { if (calm-- > 0) { r.runners.forEach((o, i) => { o.x = 290 - calm * 0.2; }); return []; } if (!todo.length) return real(r); const i = todo.shift(), x = 300 + i * 9, how = ['missile', 'piano', 'missile', 'meteor', 'lightning', 'missile'][i]; Object.assign(r.runners[i], { state: 'dead', v: 0, jump: null, mood: null, how, x }); r.deaths++; return [{ type: 'death', i, how, x }]; }; })(window.Race)`);
+      await p.run(`document.getElementById('start').click()`);
+      // On in small steps, as the 3D view needs to see things happen, until s seconds into the funeral (or the death).
+      const until = (test, what) => p.until(`(() => { for (let i = 0; i < 4 && !(${test}); i++) ${D}.tick(0.05); return ${test}; })()`, what);
+      for (const [i, [name, title]] of CASES.entries()) {
+        await until(`${D}.mode === 'death' && ${D}.view.death.i === ${i} && ${D}.view.death.k > 0.14`, `${name} in trouble`); if (i < 3) await picture(`${i}-a-dying`);
+        if (!i) { await until(`${D}.view.death.k > 0.25`); await picture('0-b-hit'); }
+        await until(`${D}.mode === 'funeral' && ${D}.view.funeral.t > 4`, `the funeral of ${name}`);
+        assert.equal(await p.run(`document.querySelector('#service .small').textContent`), `${title}, in memory of`); assert.equal(await p.run(`document.getElementById('flower').textContent`), name === 'Mazel Trot' ? 'Leave a stone' : 'Throw a flower');
+        await p.run(`for (let k = 0; k < 4; k++) document.getElementById('flower').click()`); await until(`${D}.view.funeral.t > 5.5`); await picture(`${i}-c-service`);
+        await until(`${D}.view.funeral.t > 7.9`); await picture(`${i}-d-goodbye`); await until(`${D}.view.funeral.t > 9.4`); await picture(`${i}-e-after`);
+      }
+      await until(`${D}.mode === 'result' || ${D}.mode === 'after'`, 'the end'); await wait(300); await picture('f-graves');
+      await until(`${D}.mode === 'result'`, 'the result'); await p.run('window.__real()');
+      assert.match(await p.run(`document.querySelector('#result h2').textContent`), /^Nobody won\./);
+      // Uncle Sam, and what the Department of Defense thinks of it. A missile, his funeral, then the planes, and one service for the other five.
+      await p.run(`document.querySelector('#result .primary').click()`); await p.until(`document.querySelector('#runners button:not(:disabled)')`, 'the next card');
+      await p.run(`(names => { ${D}.now.horses.forEach((h, i) => { h.name = names[i]; }); ${D}.now.horses[2].quirk = 'plain'; })(['Cristiano Ronaldhoof', 'Mazel Trot', 'Uncle Sam', 'Kevin', 'Left on Read', 'Slightly Damp'])`); if (kind === '3d') { await p.run(`document.getElementById('walk').click()`); await p.until(`!${D}.walk`); await p.run(`document.getElementById('walk').click()`); await p.until(`${D}.walk && ${D}.walk.renderer.info.render.frame > 2`, 'the 3D place'); await p.run(`document.querySelector('.cart').click()`); }
+      await p.run(`(Race => { const real = Race.step; let calm = 120; window.__real = () => { Race.step = real; }; Race.step = r => { if (r.runners[2].state === 'dead') return real(r); r.runners.forEach((o, i) => { o.x = 290 + i * 8; o.fences = []; }); if (calm-- > 0) return []; r.runners[2].fate = { x: 1, how: 'missile' }; return real(r); }; })(window.Race)`); await p.run(`document.getElementById('start').click()`);
+      await until(`${D}.mode === 'death' && ${D}.view.death.k > 0.15`, 'the missile'); await picture('h-sam'); await until(`${D}.mode === 'funeral' && ${D}.view.funeral.t > 7`, 'his funeral'); await picture('i-sam-service');
+      assert.equal(await p.run(`${D}.view.funeral.lines[2]`), 'Somewhere in Washington, a red telephone is ringing about Uncle Sam.');
+      await until(`${D}.mode === 'death' && ${D}.view.death.how === 'bomb' && ${D}.view.death.k > 0.26`, 'the planes'); await picture('j-planes'); await until(`${D}.view.death.k > 0.48`); await picture('k-bombs');
+      assert.equal(await p.run(`${D}.view.death.also.length + ${D}.now.horses.filter(h => h.quirk === 'ghost').length`), 4); await until(`${D}.mode === 'funeral' && ${D}.view.funeral.t > 5`, 'the joint service'); await picture('l-joint');
+      assert.match(await p.run(`document.querySelector('#service .who').textContent`), / and [34] others$/); await until(`${D}.mode === 'result'`, 'the result'); await p.run('window.__real()'); await wait(300); await picture('m-result'); assert.ok(await p.run(`${D}.save.pending === null && ${D}.save.races === 2`));
+      if (kind !== '3d') {
+        await p.run(`${D}.go('cemetery')`); await p.until(`document.querySelectorAll('.graves li').length >= 11`, 'the graves');
+        assert.deepEqual([...new Set(await p.run(`[...document.querySelectorAll('.graves li')].map(l => l.className)`))].filter(f => f !== 'none').sort(), ['buddhist', 'christian', 'jewish', 'muslim', 'science', 'shinto']);
+        assert.ok(await p.run('document.documentElement.scrollWidth <= innerWidth'), 'the cemetery fits'); await p.run(`document.querySelector('.graves').scrollIntoView()`); await picture('g-cemetery');
+      } else {
+        await p.run(`document.querySelector('#result .primary').click()`); await wait(800); await p.run(`document.querySelector('.cart').click()`); await p.run(`(w => { const s = w.course.graves(${D}.save.fallen.length).slice(0, 6), x = s.reduce((a, g) => a + g.x, 0) / 6, z = s.reduce((a, g) => a + g.z, 0) / 6, g = s[0]; Object.assign(w.you, { x: x + Math.sin(g.yaw + Math.PI / 2) * 6, z: z + Math.cos(g.yaw + Math.PI / 2) * 6, yaw: g.yaw + Math.PI / 2, tilt: -0.1 }); })(${D}.walk)`); await wait(900); await picture('g-cemetery');
+      }
+    }
+    step('Dead Cert: a funeral of every kind, on the course, a phone and in 3D, and a cemetery with a stone for each');
   }
   if (part === 'all' || part === 'yard') {
     // Behind the races, in 3D: nothing of it is fetched before someone goes in; then the horses, the fans, a bet, a race seen from the stand, and out again.

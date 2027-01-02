@@ -2,7 +2,7 @@
    The grandstand is on rails and keeps up with the race, so every family sees all of it. */
 (root => {
   'use strict';
-  const { TAU, shade, oval, shape, line, head, horse, coffin, stone, fence, carrot, duck, piano, flower } = root.Draw;
+  const { TAU, shade, oval, shape, line, head, horse, vessel, pebble, missile, plane, bomb, stone, fence, carrot, duck, piano, flower } = root.Draw, { Rites } = root;
   const { LENGTH, FENCES, LEAP } = root.Race, Words = root.Words;
   const SKIES = [
     { top: '#6fb7e6', low: '#d8eef7', hill: '#8dbf86', hill2: '#6fa86c', turf: ['#5aa04e', '#529647'], cloud: 'rgba(255,255,255,.85)' },
@@ -131,22 +131,32 @@
         if (go < 0.999) { oval(c, sx, sy - 8, 15, 12, '#bfe8f5'); oval(c, sx, sy, 38, 9, '#8d95a3'); for (const d of [-22, 0, 22]) oval(c, sx + d, sy + 2, 3, 3, Math.sin(t * 12 + d) > 0 ? '#f4c61e' : '#d3222a'); } return;
       }
       if (how === 'hole') { oval(c, x, y - 4, 40, 10, '#1a130d'); if (go < 0.75) { c.save(); c.beginPath(); c.rect(x - 90, 0, 180, y - 3); c.clip(); horse(c, x, y + ease((go - 0.2) / 0.5) * 80, 1, { ...look, gallop: go < 0.2 ? 0 : 0.7, phase: t * 16 }); c.restore(); } return; }
-      if (how === 'lightning' || how === 'meteor') {
+      if (how === 'lightning' || how === 'meteor' || how === 'missile') {
         const hit = go > 0.22, burnt = { ...still, coat: ['#2b2727', '#141212'], cloth: look.cloth, quirk: look.quirk === 'guys' ? 'guys' : 'plain', turn: Math.PI * ease((go - 0.35) / 0.35) };
         if (how === 'meteor' && !hit) { const p = go / 0.22; for (let q = 0; q < 5; q++) oval(c, x + 220 * (1 - p) + q * 9, y - 30 - 260 * (1 - p) - q * 10, 13 - q * 2, 13 - q * 2, ['#5b4a40', '#e8551e', '#f4a01e', '#f8d060', '#fff0b0'][q]); }
-        if (how === 'meteor' && hit) oval(c, x, y - 2, 46, 10, '#3b2c20'); if (hit) horse(c, x, y - (burnt.turn > 2.4 ? 0 : 0), 1, burnt); else horse(c, x, y, 1, { ...look, gallop: 0 });
+        // It comes in low from behind, and turns up at the last moment to look where it is.
+        if (how === 'missile' && !hit) { const p = 1 - go / 0.22; missile(c, x - 24 - 430 * p, y - 44 - 120 * p * p, 1, 0.5 * p, t); }
+        if (how === 'missile' && hit && go < 0.5) { const b = (go - 0.22) / 0.28; c.save(); c.globalAlpha *= 1 - b; oval(c, x, y - 30 - b * 24, 30 + b * 70, 26 + b * 56, '#e8551e'); oval(c, x, y - 30 - b * 24, 22 + b * 46, 19 + b * 38, '#f8d060'); c.restore(); }
+        if (how !== 'lightning' && hit) oval(c, x, y - 2, 46, 10, '#3b2c20'); if (hit) horse(c, x, y - (burnt.turn > 2.4 ? 0 : 0), 1, burnt); else horse(c, x, y, 1, { ...look, gallop: 0, look: how === 'missile' ? -2 : 0 });
         if (how === 'lightning' && go > 0.14 && go < 0.36) { line(c, '#fff6b0', 7, [x + 30, -10, x - 14, y - 190, x + 22, y - 150, x, y - 40]); line(c, '#fff', 3, [x + 30, -10, x - 14, y - 190, x + 22, y - 150, x, y - 40]); } if (hit && Math.random() < 0.3) puff(x / L.ppm + cam, y - 40, '#55504c'); return;
+      }
+      if (how === 'bomb') {
+        // All of them at about the same time. Only the middle one brings the planes: drawn once, in drawPlanes.
+        const at = 0.34 + (i * 7 % 6) * 0.03; if (go < at) { const p = 1 - go / at; horse(c, x, y, 1, { ...look, gallop: 0, look: -2 }); if (p < 0.5) bomb(c, x - 40 * p, y - 50 - 420 * p, 1); return; }
+        const b = clamp((go - at) / 0.22, 0, 1); oval(c, x, y - 2, 46, 10, '#3b2c20'); horse(c, x, y - Math.sin(clamp((go - at) / 0.4, 0, 1) * Math.PI) * 70, 1, { ...still, coat: ['#2b2727', '#141212'], quirk: look.quirk === 'guys' ? 'guys' : 'plain', turn: ease((go - at) / 0.4) * Math.PI * 3 });
+        if (b < 1) { c.save(); c.globalAlpha *= 1 - b; oval(c, x, y - 30 - b * 24, 30 + b * 64, 26 + b * 52, '#e8551e'); oval(c, x, y - 30 - b * 24, 22 + b * 42, 19 + b * 36, '#f8d060'); c.restore(); } if (Math.random() < 0.3) puff(x / L.ppm + cam, y - 40, '#55504c'); return;
       }
       // Head over hooves, and to rest with the legs in the air.
       const spin = ease(go / 0.7) * Math.PI * 3, bounce = Math.abs(Math.sin(go * 9)) * 46 * (1 - ease(go / 0.8)); horse(c, x, y - bounce, 1, { ...still, turn: spin, eyes: go > 0.3 ? 'dead' : 'open' });
     }
-    const lookOf = (h, i) => ({ coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number, t: t + i, alpha: h.quirk === 'ghost' ? 0.62 : 1 });
+    const lookOf = (h, i) => ({ hat: Rites.of(h.name).hat, coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number, t: t + i, alpha: h.quirk === 'ghost' ? 0.62 : 1 });
     function drawRunner(i, view, dt) {
       const h = field[i], r = view.race?.runners[i], y = footing(i), look = lookOf(h, i);
       if (!r) { const x = X(0); shadow(x, y); horse(c, x, y, 1, { ...look, gallop: 0.05 + 0.05 * Math.sin(t * 2 + i), phase: t * 6 + i, bow: Math.max(0, Math.sin(t * 0.7 + i * 2)) * 0.35 }); return; }
       if (r.state === 'exploded') return; // before that it is in front of everything: drawSuii
-      if (view.death?.i === i || (r.state === 'dead' && view.stops[i] === undefined)) { const d = view.death; if (d) drawDying(i, d.k, X(lerp(r.x, d.spot, ease(d.k / 0.7))), y, d.how, look); return; }
-      if (r.state === 'dead') return;
+      const d = view.death, mine = d && (d.i === i ? d : d.also.find(o => o.i === i));
+      if (mine) { drawDying(i, d.k, X(lerp(r.x, mine.spot, ease(d.k / 0.7))), y, d.how, look); return; }
+      if (r.state === 'dead' && (view.stops[i] !== undefined || view.away === i)) return; // otherwise its turn has not come yet, and it stands there
       let lift = 0, tuck = 0, turn = 0;
       if (r.jump) { const p = clamp((r.x - r.jump.from) / LEAP, 0, 1); lift = Math.sin(p * Math.PI) * 34; tuck = Math.sin(p * Math.PI); }
       if (r.thrown > 0) { const p = 1 - r.thrown / 0.9; lift = Math.sin(p * Math.PI) * 60; turn = p * TAU; tuck = 0.8; }
@@ -209,21 +219,38 @@
     }
 
     // ---------- the funeral ----------
+    function drawFire(x, y, k) {
+      if (k <= 0) return; c.save(); c.globalAlpha *= Math.min(1, k * 1.5);
+      for (const [hex, wide, high] of [['#e8551e', 1, 1], ['#f4a01e', 0.72, 0.74], ['#fff0a8', 0.42, 0.45]]) for (let i = 0; i < 6; i++) { const fx = x + (i - 2.5) * 14 * wide, top = (46 + Math.sin(t * 13 + i * 2.3) * 14) * high * k; shape(c, hex, [fx - 11 * wide, y, fx + Math.sin(t * 9 + i) * 5, y - top, fx + 11 * wide, y]); }
+      c.restore();
+    }
+    /** A soft light that rises, and small ones after it. */
+    function drawLight(x, y, up, hex) {
+      c.save(); const ly = lerp(y - 20, L.track - 150, up), k = Math.min(1, up * 5) * Math.min(1, (1 - up) * 2.5), g = c.createRadialGradient(x, ly, 2, x, ly, 46); g.addColorStop(0, hex); g.addColorStop(0.25, hex); g.addColorStop(1, `${hex}00`); c.globalAlpha = k; c.fillStyle = g; c.fillRect(x - 50, ly - 50, 100, 100);
+      for (let i = 0; i < 12; i++) { const at = clamp(up * 1.5 - i * 0.045, 0, 1); if (at > 0 && at < 1) { c.globalAlpha = k * (1 - at); oval(c, x + Math.sin(i * 2.4 + up * 6) * (14 + i * 3), lerp(y - 14, L.track - 120, at), 3.4, 2.4, hex, i + up * 5); } }
+      c.restore();
+    }
     function drawFuneral(f) {
-      const h = field[f.i], y = footing(f.i), x = X(f.spot), s = f.t, b = L.box(f.i), quick = L.wide ? 1 : 0.8; c.save(); c.fillStyle = `rgba(9,10,30,${0.6 * f.dim})`; c.fillRect(0, 0, L.W, L.H - 19);
+      const h = field[f.i], y = footing(f.i), x = X(f.spot), s = f.t, b = L.box(f.i), quick = L.wide ? 1 : 0.8, rite = Rites.of(h.name), { leader, way } = rite; c.save(); c.fillStyle = `rgba(9,10,30,${0.6 * f.dim})`; c.fillRect(0, 0, L.W, L.H - 19);
       const g = c.createRadialGradient(x, y - 24, 20, x, y - 24, 190); g.addColorStop(0, `rgba(255,244,205,${0.42 * f.dim})`); g.addColorStop(1, 'rgba(255,244,205,0)'); c.fillStyle = g; c.fillRect(0, 0, L.W, L.H - 19);
       const lower = ease((s - f.bury) / 1.1), coffinX = x - 6, black = '#15151a', gone = ease((s - f.leave) / 1.5), come = ease(s / 1.7), k = come * (1 - gone), going = (s < 1.7 || s > f.leave) ? 1 : 0;
       const places = [[-78, 0], [-112, 5], [74, 2], [108, -3]].map(([dx, dy]) => [dx * quick, dy]);
-      if (f.corpse && s < 1.5) drawDying(f.i, 1, x, y, f.how, f.look = f.look || { coat: h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number });
+      if (f.corpse && s < 1.5) drawDying(f.i, 1, x, y, f.how, f.look = f.look || { hat: rite.hat, coat: h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number });
       if (s > 2.2) for (let q = 0; q < f.flowers.length; q++) { const w = f.flowers[q]; if (w.y < y + 8) w.y = Math.min(y + 4 + (q % 3) * 3, w.y + 7); }
-      // The priest stands at the back.
-      const px = x + lerp(L.W, 34, ease(s / 1.8)) + gone * L.W; horse(c, px, y - 12, 0.92, { coat: ['#4a4a52', '#1d1d22'], t, hat: 'priest', collar: true, flip: s <= f.leave, gallop: s < 1.8 || gone > 0 ? 0.9 : 0, phase: t * 17, mouth: s > 1.8 && s < f.bury && Math.sin(t * 11) > 0, bow: 0.12 });
-      if (s > 1.5 && lower < 1) { const drop = clamp((s - 1.5) / 0.3, 0, 1); c.save(); c.beginPath(); c.rect(0, 0, L.W, y + 1); c.clip(); coffin(c, coffinX, y - (1 - drop * drop) * 240 + lower * 46, 1.15, h.cloth, h.number); c.restore(); }
-      if (lower > 0) { oval(c, coffinX, y + 1, 42, 6, '#3b2c20'); stone(c, coffinX, y, 1.15, h.name, ease((s - f.bury - 0.6) / 0.7)); }
-      for (const w of f.flowers) flower(c, x + w.dx, w.y, w.colour);
+      // Whoever leads it stands at the back.
+      const px = x + lerp(L.W, 34, ease(s / 1.8)) + gone * L.W; horse(c, px, y - 12, 0.92, { ...leader, t, flip: s <= f.leave, gallop: s < 1.8 || gone > 0 ? 0.9 : 0, phase: t * 17, mouth: s > 1.8 && s < f.bury && Math.sin(t * 11) > 0, bow: 0.12 });
+      if (s > 1.5 && lower < 1) { const drop = clamp((s - 1.5) / 0.3, 0, 1); const fall = y - (1 - drop * drop) * 240, size = 1.15; c.save();
+        if (way === 'science') vessel(c, coffinX + lower * lower * L.W, fall, size, rite, h.cloth, h.number); // off it rolls
+        else if (way === 'cremation') { c.globalAlpha = 1 - ease((lower - 0.5) * 2); vessel(c, coffinX, fall, size, rite, h.cloth, h.number); }
+        else { c.beginPath(); c.rect(0, 0, L.W, y + 1); c.clip(); vessel(c, coffinX, fall + lower * 46, size, rite, h.cloth, h.number); } c.restore();
+      }
+      if (way === 'cremation') drawFire(coffinX, y, ease((s - f.bury + 0.5) / 0.5) * (1 - ease((s - f.bury - 0.7) / 0.7)));
+      if (lower > 0) { if (way !== 'science') oval(c, coffinX, y + 1, 42, 6, way === 'burial' ? '#3b2c20' : '#57524e'); stone(c, coffinX, y, 1.15, h.name, ease((s - f.bury - 0.6) / 0.7)); }
+      for (const w of f.flowers) rite.tribute === 'stone' ? pebble(c, x + w.dx, w.y, 1.5) : flower(c, x + w.dx, w.y, w.colour);
       h.family.forEach((m, q) => { const [dx, dy] = places[q], fromX = b.x + 22 + q * 32, fromY = b.y + b.h, hx = lerp(fromX, x + dx, k), hy = lerp(fromY, y + dy, k), hop = going ? Math.abs(Math.sin(t * 9 + q)) * 8 : 0; horse(c, hx, hy - hop, 0.86 * m.size, { coat: m.coat, t: t + q, hat: q === 0 ? 'none' : m.hat, veil: q === 0, scarf: black, tears: k > 0.9, seed: q * 0.27, gallop: going ? 1 : 0, phase: t * 18 + q, flip: gone > 0 ? fromX < x + dx : k > 0.98 ? dx > 0 : fromX > x + dx, bow: going ? 0 : 0.5 + Math.sin(t * 1.6 + q) * 0.12, eyes: going ? 'open' : 'shut' }); });
-      // Up it goes, with a harp.
-      const up = clamp((s - f.bury - 1) / 3, 0, 1); if (up > 0 && up < 1) { const gx = coffinX + Math.sin(up * 7) * 16, gy = lerp(y - 20, L.track - 190, up); c.save(); c.globalAlpha = Math.min(1, up * 5) * (1 - up) * 1.1; const flap = Math.sin(t * 9) * 0.4; for (const w of [-0.5, 0.2]) { c.save(); c.translate(gx - 4, gy - 44); c.rotate(w + flap - 0.8); oval(c, -4, -18, 8, 20, '#fff'); c.restore(); } horse(c, gx, gy, 0.95, { coat: ['#eef4ff', '#cfdcf2'], t, gallop: 0.25, phase: t * 4, eyes: 'shut' }); c.strokeStyle = '#ffd95a'; c.lineWidth = 3; c.beginPath(); c.ellipse(gx + 30, gy - 78, 13, 4, 0, 0, TAU); c.stroke(); line(c, '#e2b84d', 3, [gx + 38, gy - 14, gx + 38, gy - 40, gx + 56, gy - 34, gx + 50, gy - 14, gx + 38, gy - 14]); for (const d of [42, 46, 50]) line(c, '#fff', 1, [gx + d, gy - 15, gx + d, gy - 37]); c.restore(); }
+      // Up it goes: with a harp, with a degree, as it was, or as a light.
+      const up = clamp((s - f.bury - 1) / 3, 0, 1); if (up > 0 && up < 1 && rite.rise[0] === '#') drawLight(coffinX, y, up, rite.rise);
+      else if (up > 0 && up < 1) { const angelic = rite.rise === 'angel'; const gx = coffinX + Math.sin(up * 7) * 16, gy = lerp(y - 20, L.track - 190, up); c.save(); c.globalAlpha = Math.min(1, up * 5) * (1 - up) * 1.1; const flap = Math.sin(t * 9) * 0.4; if (angelic) for (const w of [-0.5, 0.2]) { c.save(); c.translate(gx - 4, gy - 44); c.rotate(w + flap - 0.8); oval(c, -4, -18, 8, 20, '#fff'); c.restore(); } horse(c, gx, gy, 0.95, { coat: ['#eef4ff', '#cfdcf2'], t, gallop: 0.25, phase: t * 4, eyes: 'shut', hat: rite.rise === 'scholar' ? 'scholar' : undefined }); if (angelic) { c.strokeStyle = '#ffd95a'; c.lineWidth = 3; c.beginPath(); c.ellipse(gx + 30, gy - 78, 13, 4, 0, 0, TAU); c.stroke(); line(c, '#e2b84d', 3, [gx + 38, gy - 14, gx + 38, gy - 40, gx + 56, gy - 34, gx + 50, gy - 14, gx + 38, gy - 14]); for (const d of [42, 46, 50]) line(c, '#fff', 1, [gx + d, gy - 15, gx + d, gy - 37]); } c.restore(); }
       c.restore();
     }
 
@@ -254,6 +281,7 @@
         for (const g of graves) if (g.lane === i) { const x = X(g.x); if (x > -40 && x < L.W + 40) stone(c, x, y + 2, 1, g.name); }
         drawRunner(i, view, dt);
       }
+      if (view.death?.how === 'bomb') for (let q = 0; q < 3; q++) plane(c, lerp(-140, L.W + 500, view.death.k / 0.6) - q * 110, L.track - 74 + q * 24, L.wide ? 1.1 : 0.8);
       drawBits(view.frozen ? dt * 0.5 : dt); drawFront(); if (view.suii) drawSuii(view.suii); if (view.funeral) drawFuneral({ ...view.funeral, dim: view.dim, flowers: view.funeral.flowers }); drawBubbles(dt, view); drawMap(view);
     }
     function set(horses, stones, skyNumber) {
@@ -272,7 +300,7 @@
   /** One horse, still, for the race card. */
   function portrait(canvas, h) {
     const c = canvas.getContext('2d'), k = canvas.width / 92; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, 92, 80);
-    horse(c, 39, 75, 1, { coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number, t: 0.4 });
+    horse(c, 39, 75, 1, { coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number, hat: Rites.of(h.name).hat, t: 0.4 });
   }
   root.Scene = { create, portrait };
 })(window);

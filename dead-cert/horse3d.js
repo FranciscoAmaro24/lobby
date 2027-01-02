@@ -180,6 +180,15 @@
       for (const [x, y, z, r] of [[0.26, -0.42, 0, 0.13], [0.25, -0.55, 0.05, 0.11], [0.25, -0.57, -0.05, 0.11], [0.23, -0.7, 0, 0.09], [0.21, -0.85, 0.01, 0.055]]) K.ball(g, [r * 0.8, r * 1.5, r], [x, y, z], '#f3f1ea', null, 8);
     },
     propeller(g, n) { surf(g, n > 9 ? 4 : 3, 12, (u, v) => { const a = u * PI / 2; return [cos(v * TAU) * sin(a) * 0.16, cos(a) * 0.15, sin(v * TAU) * sin(a) * 0.155]; }, (u, v) => ['#d3222a', '#f4c61e', '#1f4fb4'][Math.floor(v * 6) % 3], { round: true, crisp: true }); K.ball(g, [0.1, 0.014, 0.1], [0.15, 0.01, 0], '#d3222a', [0, 0, -0.1], n > 9 ? 10 : 6); K.post(g, 0.01, 0.01, 0.08, [0, 0.18, 0], '#333333', null, 4); const b = bone(g, [0, 0.21, 0]); for (const s of SIDES) K.ball(b, [0.11, 0.01, 0.035], [s * 0.1, 0, 0], '#1f4fb4', [s * 0.5, 0, 0], n > 9 ? 7 : 5); return b; },
+    /** A small round cap, flat on the crown. */
+    kippah(g, n) { dome(g, [0.125, 0.06, 0.125], [-0.04, 0.012, 0], '#2f5fb3', [0, 0, 0.12], n); ring(g, 0.122, 0.01, [-0.04, 0.016, 0], '#f6f4ec', [PI / 2, 0.12, 0], 16, 5); },
+    /** Hair with a great deal of gel in it, and a band in red and green. */
+    cr7(g, n) { const ink = '#17120f'; K.ball(g, [0.17, 0.11, 0.15], [-0.02, 0.06, 0], ink, [0, 0, 0.15], n); for (const z of [-0.08, -0.027, 0.027, 0.08]) lock(g, [0.1, 0.09, z], [0.05, 0.25, z], [-0.14, 0.17, z * 1.1], 0.045, n > 9 && Math.abs(z) < 0.05 ? '#33261f' : ink, 5); K.post(g, 0.162, 0.166, 0.055, [0, 0.02, 0], '#16743a', null, n); surf(g, 1, 8, (u, v) => { const a = (v - 0.5) * PI; return [cos(a) * 0.169, -0.008 + u * 0.056, sin(a) * 0.169]; }, '#d3222a', { both: true }); for (const s of SIDES) K.ball(g, [0.03, 0.03, 0.012], [0, 0.02, s * 0.168], GOLD, null, 7); },
+    unclesam(g, n) { const blue = '#1f3f8f'; K.post(g, 0.26, 0.26, 0.02, [0, 0.015, 0], blue, null, n); surf(g, 1, 24, (u, v) => [cos(v * TAU) * 0.15, 0.03 + u * 0.4, sin(v * TAU) * 0.15], (u, v) => (Math.floor(v * 12) % 2 ? '#d3222a' : '#f6f4ec'), { round: true, crisp: true }); K.post(g, 0.152, 0.152, 0.02, [0, 0.43, 0], '#f6f4ec', null, n); K.post(g, 0.158, 0.16, 0.1, [0, 0.08, 0], blue, null, n); for (let i = 0; i < 8; i++) K.ball(g, [0.02, 0.02, 0.02], [cos(i * TAU / 8) * 0.16, 0.08, sin(i * TAU / 8) * 0.16], '#ffffff', null, 5); for (const [y, r] of [[-0.44, 0.09], [-0.55, 0.07], [-0.64, 0.035]]) K.ball(g, [r * 0.8, r * 1.3, r], [0.25, y, 0], '#f3f1ea', null, 8); },
+    rabbi(g, n) { const black = '#17171c'; K.post(g, 0.27, 0.27, 0.02, [0, 0.015, 0], black, null, n); K.post(g, 0.125, 0.15, 0.17, [0, 0.1, 0], black, null, n); K.post(g, 0.151, 0.153, 0.035, [0, 0.042, 0], '#3a3a44', null, n); for (const [y, r] of [[-0.42, 0.12], [-0.54, 0.1], [-0.65, 0.06]]) K.ball(g, [r * 0.8, r * 1.3, r], [0.24, y, 0], '#4a3324', null, 8); },
+    kufi(g, n) { K.post(g, 0.14, 0.152, 0.13, [0, 0.07, 0], '#f6f4ec', null, n); K.post(g, 0.149, 0.151, 0.025, [0, 0.05, 0], '#c9b98c', null, n); },
+    eboshi(g, n) { const black = '#17171c'; K.limb(g, [0, 0, 0], [-0.02, 0.24, 0], 0.145, 0.125, black, n); K.limb(g, [-0.02, 0.23, 0], [-0.07, 0.4, 0], 0.125, 0.06, black, n); K.post(g, 0.15, 0.152, 0.025, [0, 0.04, 0], '#3a3a44', null, n); },
+    scholar(g, n) { K.post(g, 0.14, 0.15, 0.1, [0, 0.06, 0], '#26262f', null, n); K.box(g, [0.4, 0.02, 0.4], [0, 0.12, 0], '#17171c', [0, PI / 4, 0]); K.limb(g, [0, 0.135, 0], [0.2, 0.135, 0.06], 0.008, 0.008, '#f4c61e', 4); K.limb(g, [0.2, 0.135, 0.06], [0.22, -0.02, 0.065], 0.012, 0.02, '#f4c61e', 5); },
     priest(g, n) { K.post(g, 0.24, 0.24, 0.02, [0, 0.015, 0], '#1d1d22', null, n); K.post(g, 0.125, 0.135, 0.25, [0, 0.14, 0], '#1d1d22', null, n); K.post(g, 0.138, 0.14, 0.03, [0, 0.045, 0], '#5a3a7a', null, n); },
   };
 
@@ -364,6 +373,24 @@
   const number = (g, text, w, h, { back, ink }) => { g.fillStyle = back; g.fillRect(0, 0, w, h); g.strokeStyle = shade(back, back === '#1b1b1b' ? 2 : 0.7); g.lineWidth = 4; g.strokeRect(2, 2, w - 4, h - 4); write(g, text, w / 2, h / 2 + 2, w - 12, h - 10, ink); };
   /** A flat shape pushed out along z: points go anticlockwise. */
   function slab(parent, points, deep, at, paint, turn) { const s = new T.Shape(points.map(p => new T.Vector2(...p))); return K.solid(parent, new T.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2), at, paint, turn); }
+  /** The sign of the faith over the name, on both faces of a stone whose front is at x = deep: from z = half to -half, and from low up to high. */
+  function engrave(g, { deep, half, low, high }, back, name, kind, ink = '#40464d') {
+    const w = 256, h = Math.round(w * (high - low) / (half * 2));
+    picture(g, w, h, c => { c.fillStyle = back; c.fillRect(0, 0, w, h); const r = Math.min(w * 0.3, h * 0.27); root.Draw.symbol(c, kind, w / 2, h * 0.06 + r, r, ink); write(c, name, w / 2, h * 0.8, w - 16, h * 0.34, '#40464d', 58); },
+      [flat([deep, low, half], [0, 0, -2 * half], [0, high - low, 0]), flat([-deep, low, -half], [0, 0, 2 * half], [0, high - low, 0])]);
+  }
+  /** A flat stone: points [z, y] of its outline, with a darker, larger one behind. */
+  function standing(g, points, hex, dark, deep = 0.2) { const turn = [0, PI / 2, 0]; slab(g, points, deep, [0, 0.08, 0], hex, turn); slab(g, points.map(([x, y]) => [x * 1.09, y * 1.03]), deep * 0.6, [0, 0.08, 0], dark, turn); K.box(g, [0.42, 0.14, 1.3], [0, 0.07, 0], dark); }
+  const rounded = (w, y) => { const out = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI; out.push([cos(a) * w, y + sin(a) * w]); } return [...out, [-w, 0], [w, 0]]; };
+  const STONES = {
+    christian(g, name) { const grey = '#a3aab1'; standing(g, rounded(0.52, 0.8), grey, '#7f858c'); K.box(g, [0.14, 0.75, 0.14], [0, 1.68, 0], grey); K.box(g, [0.14, 0.14, 0.5], [0, 1.8, 0], grey); engrave(g, { deep: 0.103, half: 0.42, low: 0.3, high: 1.12 }, grey, name, 'cross'); },
+    jewish(g, name) { const sand = '#c4bca9'; standing(g, rounded(0.54, 1), sand, '#9a9382'); engrave(g, { deep: 0.103, half: 0.43, low: 0.3, high: 1.36 }, sand, name, 'star'); [[-0.2, 1.57, 1], [0.02, 1.63, 1.2], [0.22, 1.56, 0.9], [0.1, 1.72, 0.7]].forEach(([z, y, k], i) => K.ball(g, [0.08 * k, 0.05 * k, 0.07 * k], [0, y, z], ['#8b9198', '#a89c88', '#6f757c'][i % 3], null, 7)); },
+    muslim(g, name) { const pale = '#dfe3df'; standing(g, [[0.46, 0], [0.46, 1.1], [0.36, 1.35], [0.17, 1.5], [0.08, 1.6], [0, 1.85], [-0.08, 1.6], [-0.17, 1.5], [-0.36, 1.35], [-0.46, 1.1], [-0.46, 0]], pale, '#aeb5ae'); engrave(g, { deep: 0.103, half: 0.35, low: 0.3, high: 1.32 }, pale, name, 'crescent', '#2f6b4a'); },
+    buddhist(g, name) { const s = '#b6b2a6', d = '#938f83'; K.box(g, [0.95, 0.2, 1.2], [0, 0.1, 0], d); K.box(g, [0.7, 0.75, 0.94], [0, 0.57, 0], s); K.box(g, [0.82, 0.1, 1.06], [0, 0.98, 0], d); K.ball(g, [0.33, 0.36, 0.4], [0, 1.1, 0], s, null, 14); K.box(g, [0.24, 0.12, 0.28], [0, 1.5, 0], d); for (let i = 0; i < 4; i++) K.post(g, 0.11 - i * 0.024, 0.13 - i * 0.024, 0.07, [0, 1.61 + i * 0.09, 0], s, null, 12); K.ball(g, [0.04, 0.07, 0.04], [0, 1.98, 0], GOLD, null, 7); engrave(g, { deep: 0.354, half: 0.42, low: 0.22, high: 0.92 }, s, name, 'wheel', '#7a3a14'); },
+    shinto(g, name) { const s = '#b9bec2', d = '#90969b', red = '#c8402c'; K.box(g, [0.95, 0.16, 1.1], [0, 0.08, 0], d); K.box(g, [0.72, 0.16, 0.84], [0, 0.24, 0], s); K.box(g, [0.44, 1.2, 0.6], [0, 0.9, 0], s); K.solid(g, new T.ConeGeometry(0.37, 0.3, 4).rotateY(PI / 4), [0, 1.65, 0], s, null, [0.84, 1, 1.15]); engrave(g, { deep: 0.224, half: 0.28, low: 0.36, high: 1.44 }, s, name, 'torii', red); },
+  };
+  /** Nobody is under it. */
+  function plaque(g, name) { const blue = '#1f4fb4'; K.post(g, 0.05, 0.05, 0.7, [0, 0.35, 0], '#6a7077'); K.box(g, [0.1, 0.92, 1.16], [0, 1.1, 0], blue); engrave(g, { deep: 0.054, half: 0.53, low: 0.69, high: 1.51 }, '#f6f8fc', name, 'flask', blue); }
   const PROPS = {
     piano(g) {
       const black = '#17171c', soft = '#2b2b33'; K.box(g, [2.1, 1.25, 0.6], [0, 0.85, -0.15], black); K.box(g, [2.2, 0.06, 0.7], [0, 1.5, -0.15], soft); K.box(g, [2.2, 0.12, 0.52], [0, 0.78, 0.36], soft); K.box(g, [1.96, 0.05, 0.36], [0, 0.86, 0.42], '#fffdf4');
@@ -377,7 +404,47 @@
       const w = 0.62, a = 0.02, side = s => (u, v) => { const x = 0.27 + s * (u - 0.5) * w; return [x, 0.16 + v * 0.58, s * (0.52 - (x + 0.72) * 0.08 + 0.04)]; }; picture(g, 64, 64, (c, x, y) => number(c, n, x, y, cloth), [side(1), side(-1)]); surf(g, 1, 1, (u, v) => { const x = 0.27 + (u - 0.5) * w; return [x, 0.797, (v * 2 - 1) * (0.52 - (x + 0.72) * 0.08 + 0.04)]; }, cloth.back); for (const s of SIDES) surf(g, 1, 1, (u, v) => { const x = 0.27 + s * (u - 0.5) * w; return [x, 0.797 - v * (0.057 + a), s * (0.52 - (x + 0.72) * 0.08 + 0.04)]; }, cloth.back, { both: true });
       for (let i = 0; i < 7; i++) { const b = K.joint(g, [-0.55 + cos(i * 0.9) * 0.16 * (i ? 1 : 0), 0.83, sin(i * 0.9) * 0.16 * (i ? 1 : 0)]); b.rotation.set(sin(i) * 0.4, 0, cos(i) * 0.4); blossom(b, ['#ffffff', '#f3c5d8', '#e8a0b8'][i % 3], 0.085); }
     },
+    /** What the dead are carried in, by faith and wish (rites.js): the coffin above for some, and these for the others. */
+    vessel(g, { rite, cloth, number: n } = {}) {
+      if (rite.way !== 'science' && (rite.faith === 'christian' || rite.faith === 'none')) return PROPS.coffin(g, { cloth, number: n });
+      const sign = (draw, x, y, z, w, h) => picture(g, 128, 128, draw, [flat([x - w / 2, y, z], [w, 0, 0], [0, h, 0]), flat([x + w / 2, y, -z], [-w, 0, 0], [0, h, 0])]);
+      const painted = (kind, back, ink) => c => { c.fillStyle = back; c.fillRect(0, 0, 128, 128); root.Draw.symbol(c, kind, 64, 64, 50, ink); };
+      if (rite.way === 'science') {
+        for (let i = 0; i < 4; i++) K.box(g, [2.5, 0.22, 1], [0, 0.36 + i * 0.24, 0], i % 2 ? '#c79a5e' : '#dcb277'); for (const x of [-1.15, 1.15]) for (const z of SIDES) K.box(g, [0.14, 1, 0.06], [x, 0.72, z * 0.52], '#a87c44'); for (const x of [-0.9, 0.9]) for (const z of SIDES) K.post(g, 0.15, 0.15, 0.1, [x, 0.15, z * 0.42], '#26262b', [PI / 2, 0, 0], 12);
+        picture(g, 256, 128, (c, w, h) => { c.fillStyle = '#f6f8fc'; c.fillRect(0, 0, w, h); root.Draw.symbol(c, 'flask', 44, 64, 34, '#1f4fb4'); write(c, 'SCIENCE', 162, 66, 150, 60, '#17171c'); }, [flat([-0.65, 0.42, 0.545], [1.3, 0, 0], [0, 0.62, 0]), flat([0.65, 0.42, -0.545], [-1.3, 0, 0], [0, 0.62, 0])]); return;
+      }
+      if (rite.faith === 'muslim') { // white cloth, tied in three places, on a bier
+        K.box(g, [2.9, 0.08, 0.95], [0, 0.34, 0], WOOD); for (const z of SIDES) K.limb(g, [-1.75, 0.34, z * 0.42], [1.75, 0.34, z * 0.42], 0.045, 0.045, '#6a4325', 7); for (const x of [-1.2, 1.2]) for (const z of SIDES) K.post(g, 0.04, 0.04, 0.32, [x, 0.16, z * 0.42], '#6a4325', null, 7);
+        loft(g, [[-1.28, 0.58, 0, 0.03, 0.05], [-1.12, 0.6, 0, 0.16, 0.2], [-0.5, 0.66, 0, 0.27, 0.37], [0.35, 0.66, 0, 0.27, 0.37], [0.8, 0.62, 0, 0.17, 0.22], [1.08, 0.62, 0, 0.19, 0.22], [1.25, 0.6, 0, 0.05, 0.06]], 14, WHITE); for (const [x, r] of [[-1.02, 0.2], [0, 0.36], [0.8, 0.2]]) { const t = ring(g, r, 0.022, [x, 0.64, 0], '#d8d1bf', [0, PI / 2, 0], 16, 5); t.scale.y = 0.78; } return;
+      }
+      const [body, lid] = { jewish: ['#c99f66', '#d9b27c'], buddhist: ['#e4d8bc', '#f3ead6'], shinto: ['#e6d2a6', '#f0dfb8'] }[rite.faith]; K.box(g, [2.5, 0.62, 0.95], [0, 0.34, 0], body); K.box(g, [2.6, 0.1, 1.04], [0, 0.7, 0], lid);
+      if (rite.faith === 'jewish') sign(painted('star', '#c99f66', '#6a4325'), 0, 0.1, 0.48, 0.5, 0.5);
+      else if (rite.faith === 'buddhist') { K.box(g, [0.85, 0.02, 1.08], [0, 0.765, 0], '#d9a72e'); for (const z of SIDES) K.box(g, [0.85, 0.6, 0.02], [0, 0.46, z * 0.53], '#d9a72e'); sign(painted('wheel', '#d9a72e', '#7a3a14'), 0, 0.2, 0.545, 0.46, 0.46); for (const x of [-0.95, 0.95]) blossom(K.joint(g, [x, 0.78, 0]), '#f3c5d8', 0.13); }
+      else { for (const z of SIDES) { K.limb(g, [-1.28, 0.5, z * 0.5], [1.28, 0.5, z * 0.5], 0.03, 0.03, WHITE, 6); for (const x of [-0.8, 0, 0.8]) for (let i = 0; i < 3; i++) K.box(g, [0.12, 0.12, 0.012], [x + (i % 2 ? 0.05 : -0.05), 0.42 - i * 0.11, z * 0.51], WHITE, [0, 0, 0.5]); } }
+    },
+    cap(g) { HATS.scholar(g, 14); },
+    urn(g) { const violet = '#7c5a8f'; surf(g, 6, 14, (u, v) => { const [r, y] = [[0.11, 0], [0.12, 0.03], [0.21, 0.24], [0.2, 0.34], [0.11, 0.43], [0.13, 0.46], [0.01, 0.47]][Math.round(u * 6)]; return [cos(v * TAU) * r, y, sin(v * TAU) * r]; }, violet, { round: true, both: true }); ring(g, 0.2, 0.014, [0, 0.2, 0], GOLD, [PI / 2, 0, 0], 16, 5); K.post(g, 0.13, 0.145, 0.05, [0, 0.48, 0], GOLD, null, 12); K.ball(g, [0.04, 0.05, 0.04], [0, 0.53, 0], GOLD, null, 7); },
+    bomb(g) { K.ball(g, [0.28, 0.62, 0.28], [0, 0, 0], '#33382f', null, 10); K.post(g, 0.26, 0.08, 0.3, [0, 0.7, 0], '#46523f', null, 6); },
+    plane(g) {
+      const green = '#5d6b58', dark = '#46523f'; loft(g, [[-4.6, 0, 0, 0.3, 0.3], [-2, 0, 0, 0.7, 0.7], [2, 0, 0, 0.75, 0.75], [3.6, -0.1, 0, 0.5, 0.5], [4.8, -0.2, 0, 0.03, 0.03]], 12, green); K.ball(g, [1, 0.45, 0.42], [2.1, 0.6, 0], '#8fd3f0', null, 9);
+      for (const s of SIDES) { surf(g, 1, 1, (u, v) => [lerp(1.4, -1.6, u) - v * 2.2, -0.1, s * (0.5 + v * 4.4)], dark, { both: true }); surf(g, 1, 1, (u, v) => [lerp(-3.2, -4.4, u) - v * 0.9, 0.1, s * (0.2 + v * 1.7)], dark, { both: true }); K.ball(g, [0.5, 0.03, 0.5], [-1.2, -0.16, s * 3], '#1f3f8f', null, 10); K.ball(g, [0.25, 0.04, 0.25], [-1.2, -0.17, s * 3], '#ffffff', null, 5); } surf(g, 1, 1, (u, v) => [lerp(-2.9, -4.4, u) - v * 1, 0.2 + v * 1.9, 0], dark, { both: true });
+    },
+    pebble(g) { K.ball(g, [0.1, 0.065, 0.085], [0, 0.05, 0], '#9aa1a8', null, 7); },
+    missile(g) {
+      const red = '#d3222a'; loft(g, [[-1.1, 0, 0, 0.14, 0.14], [-1, 0, 0, 0.2, 0.2], [0.55, 0, 0, 0.2, 0.2], [0.8, 0, 0, 0.16, 0.16], [1.15, 0, 0, 0.01, 0.01]], 14, (u, v, p) => (p.x > 0.5 ? red : '#d9dde2')); K.post(g, 0.206, 0.206, 0.12, [0.3, 0, 0], red, [0, 0, PI / 2], 14);
+      for (let i = 0; i < 4; i++) { const f = K.joint(g); f.rotation.x = PI / 4 + i * PI / 2; surf(f, 1, 1, (u, v) => [lerp(-0.6, -1.05, u) - v * 0.18, lerp(0.17, 0.5, v), 0], '#8c1218', { both: true }); }
+      for (const [r, long, hex] of [[0.17, 1.5, '#e8551e'], [0.13, 1.05, '#f4a01e'], [0.08, 0.6, '#fff0a8']]) loft(g, [[-1.08, 0, 0, r, r], [-1.1 - long * 0.3, 0, 0, r * 1.2, r * 1.2], [-1.1 - long, 0, 0, 0.01, 0.01]], 9, '#ffffff').material = K.glow(hex);
+    },
+    /** A grave: the stone its faith has, a plaque if the rest went to science, and the urn beside it if there are ashes. */
     stone(g, { name = '', words = '' } = {}) {
+      const rite = root.Rites.of(name), science = rite.way === 'science';
+      if (science || rite.faith !== 'none') (science ? plaque : STONES[rite.faith])(g, name, rite);
+      if (rite.way === 'cremation') { const u = K.joint(g, [0.5, 0, 0.72]); PROPS.urn(u); }
+      if (!science && rite.faith === 'none') return PROPS.plain(g, { name, words });
+      for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, z = -0.62 + i * 0.113; lock(g, [s * 0.3, 0, z], [s * 0.32, 0.1, z], [s * 0.36, 0.16 + (i % 4) * 0.04, z + 0.05], 0.022, i % 3 ? '#4c8f45' : '#5ea355', 3); }
+      if (rite.tribute === 'flower' && !science) { const f = K.joint(g, [0.42, 0, 0.4]); PROPS.flower(f, { colour: rite.faith === 'shinto' ? '#f6f4ec' : rite.faith === 'buddhist' ? '#e8a0b8' : '#d3222a' }); f.scale.setScalar(0.9); }
+    },
+    plain(g, { name = '', words = '' } = {}) {
       const w = 0.52, arch = []; for (let i = 0; i <= 14; i++) { const a = i / 14 * PI; arch.push([cos(a) * w, 0.95 + sin(a) * w]); } arch.push([-w, 0], [w, 0]); slab(g, arch, 0.2, [0, 0.08, 0], '#a3aab1', [0, PI / 2, 0]); slab(g, arch.map(([x, y]) => [x * 1.09, y * 1.03]), 0.12, [0, 0.08, 0], '#7f858c', [0, PI / 2, 0]); K.box(g, [0.42, 0.14, 1.3], [0, 0.07, 0], '#8b9198');
       picture(g, 256, 256, c => { c.fillStyle = '#a3aab1'; c.fillRect(0, 0, 256, 256); write(c, 'RIP', 128, 46, 150, 74, '#40464d'); c.fillStyle = '#6a7077'; c.fillRect(58, 88, 140, 4); write(c, name, 128, words ? 136 : 160, 236, words ? 82 : 120, '#40464d', 58); if (words) write(c, words, 128, 216, 232, 66, '#565c63', 30); }, [flat([0.103, 0.3, 0.46], [0, 0, -0.92], [0, 0.98, 0]), flat([-0.103, 0.3, -0.46], [0, 0, 0.92], [0, 0.98, 0])]);
       for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1, z = -0.62 + i * 0.113; lock(g, [s * 0.24, 0, z], [s * 0.26, 0.1, z], [s * 0.3, 0.16 + (i % 4) * 0.04, z + 0.05], 0.022, i % 3 ? '#4c8f45' : '#5ea355', 3); } const f = K.joint(g, [0.33, 0, 0.4]); PROPS.flower(f, { colour: '#d3222a' }); f.scale.setScalar(0.9);

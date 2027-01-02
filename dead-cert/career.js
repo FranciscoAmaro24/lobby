@@ -29,7 +29,7 @@
   /** The horse alone, its stud's initial on the cloth. */
   function picture(c) {
     const canvas = el('canvas', { width: 276, height: 240 }); canvas.setAttribute('aria-hidden', 'true');
-    root.Scene.portrait(canvas, { coat: c.coat, quirk: c.quirk, cloth: { back: '#fbfbf8', ink: INK }, number: studOf(c).replace(/^The /, '')[0] || '' }); return canvas;
+    root.Scene.portrait(canvas, { name: c.name, coat: c.coat, quirk: c.quirk, cloth: { back: '#fbfbf8', ink: INK }, number: studOf(c).replace(/^The /, '')[0] || '' }); return canvas;
   }
   const stats = c => el('dl', { className: 'career-stats' }, ...[['Speed', c.speed], ['Footing', c.footing], ['Heart', c.heart]].map(([name, v]) => el('div', {}, el('dt', { textContent: name }), el('dd', { textContent: Math.round(v) }))));
   const numbers = c => `Speed ${Math.round(c.speed)}, footing ${Math.round(c.footing)}, heart ${Math.round(c.heart)}`;

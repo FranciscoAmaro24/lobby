@@ -1,4 +1,4 @@
-/* The show in 3D: the runners, their families, the seven ways to go, the funerals and the winner's explosion. It is the twin of
+/* The show in 3D: the runners, their families, the eight ways to go, the funerals and the winner's explosion. It is the twin of
    scene.js: it shows what the race (race.js) and the funeral (app.js) say, and decides nothing itself. Everything is worked out
    again from `view` on every frame, so a page may open it in the middle of a race or a funeral. */
 (root => {
@@ -12,10 +12,10 @@
   const swing = (from, to, k) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
   const spread = by => (Math.random() - 0.5) * by;
 
-  const BLACKENED = ['#2b2727', '#141212'], ANGEL = ['#eef4ff', '#cfdcf2'], PRIEST = { coat: ['#4a4a52', '#1d1d22'], hat: 'priest', collar: true, size: 0.92 };
+  const BLACKENED = ['#2b2727', '#141212'], ANGEL = ['#eef4ff', '#cfdcf2'], { Rites } = root;
   // Where the family stands round the grave: beside it and before the head of the coffin, so that nobody hides the stone.
   const PLACES = [[-2.9, 0.75], [-2.7, -1.15], [2.8, -0.9], [2.9, 1]];
-  const SKID = { piano: 0.3, lightning: 0.14, meteor: 0.2, ufo: 0, hole: 0 };
+  const SKID = { bomb: 0.3, piano: 0.3, lightning: 0.14, meteor: 0.2, missile: 0.2, ufo: 0, hole: 0 };
   // How many of each kind of bit there may be, and what each does. up: speed upwards; g: gravity; life in seconds.
   const BITS = {
     puff: { most: 240 }, fire: { most: 130 }, streak: { most: 18 }, shade: { most: 16 },
@@ -46,7 +46,7 @@
   /** course: what Course3D.create gave. calm: this person has asked for less movement. */
   function create(scene, course, { calm = false } = {}) {
     const { Horse3D } = root, M = new T.Matrix4(), Q = new T.Quaternion(), P = new T.Vector3(), S = new T.Vector3(), E = new T.Euler(), C = new T.Color(), LAID = new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), -Math.PI / 2), STRAIGHT = new T.Quaternion();
-    let field = null, t = 0, n = 0, last = null, before = null, pinned = false, railed = 0, priest = null, angel = null, burnt = null;
+    let field = null, t = 0, n = 0, last = null, before = null, pinned = false, railed = 0, planesAt = -1, leader = null, angel = null, burnt = null;
     const horses = [], fans = [], bars = [], speech = [], stones = [], bits = {}, props = {}, flowers = new Map(), fall = [], look = {};
     const api = { set, frame, say, explode, hush, mood, bury, dust, pat, horses, fans, speech, focus: { x: 0, z: 0 }, shake: 0, dim: 0 };
 
@@ -65,7 +65,8 @@
     const shoes = joint(stage); for (let k = 0; k < 4; k++) solid(shoes, new T.TorusGeometry(0.15, 0.035, 6, 14, Math.PI * 1.45), [k * 0.55 - 0.8, 0.05, (k % 2) * 0.6 - 0.3], '#8d95a3', [Math.PI / 2, 0, k * 1.3 + 2.4]); fuse(shoes);
     function soft() { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(1, '#000'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); }
     /** A prop, made the first time it is asked for. It is seen only in the frames that ask for it. */
-    function use(name, data) { const p = props[name] || (props[name] = Horse3D.prop(name, data)); if (!p.parent) stage.add(p); p.visible = true; return p; }
+    /** A number at the end of a name is for one more of the same. */
+    function use(name, data) { const p = props[name] || (props[name] = Horse3D.prop(name.replace(/\d+$/, ''), data)); if (!p.parent) stage.add(p); p.visible = true; return p; }
     function forget(name) { if (props[name]) { remove(props[name]); delete props[name]; } }
 
     // One row of six for each place, so that only the rows one can see are drawn.
@@ -150,7 +151,7 @@
     }
     function build() {
       field.forEach((h, i) => {
-        const m = Horse3D.make({ coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number }); scene.add(m.group);
+        const m = Horse3D.make({ coat: h.quirk === 'ghost' ? ['#dfe9f5', '#b8c8de'] : h.coat, quirk: h.quirk, cloth: h.cloth, number: h.number, hat: Rites.of(h.name).hat }); scene.add(m.group);
         horses.push({ group: m.group, pose: m.pose, i, home: true, x: 0, seen: false, stride: i * 1.7, yaw: 0, go: 0, stroked: 0, nod: 0 });
         h.family.forEach((member, k) => { const f = Horse3D.make({ coat: member.coat, hat: member.hat, scarf: h.cloth.back, sign: member.sign, size: member.size, simple: true }); scene.add(f.group); fans.push({ group: f.group, pose: f.pose, i, k, member, board: member.sign ? boardOf(f.group) : null, yaw: 0, x: 0, y: 0, z: 0 }); });
       });
@@ -167,7 +168,7 @@
       speech.length = 0; ring.userData.age = 1; api.shake = api.dim = 0; before = null;
     }
     /** What was made for one dead horse only. */
-    function forgetDead() { forget('coffin'); forget('stone'); if (burnt) { remove(burnt.group); burnt = null; } for (const list of flowers.values()) drop(list.meshes); flowers.clear(); fall.length = 0; }
+    function forgetDead() { forget('vessel'); forget('stone'); if (leader) { remove(leader.group); leader = null; } if (burnt) { remove(burnt.group); burnt = null; } for (const list of flowers.values()) drop(list.meshes); flowers.clear(); fall.length = 0; }
     function bury({ name, lane, x }) {
       if (stones.some(s => s.lane === lane && s.x === x)) return;
       const group = Horse3D.prop('stone', { name }); group.position.set(x, 0, course.laneZ(lane)); group.rotation.y = NORTH; scene.add(group); stones.push({ lane, x, group });
@@ -215,9 +216,14 @@
         const pit = pits.hole; pit.visible = true; pit.position.set(x, 0, z); pit.scale.setScalar(1.75 * ease(go / 0.1)); if (go >= 0.75) { g.visible = false; return null; }
         g.position.y = -ease((go - 0.2) / 0.5) * 3.2; o.gallop = go < 0.2 ? 0 : 0.7; o.phase = t * 16; o.mouth = go > 0.2; return o;
       }
-      if (how === 'lightning' || how === 'meteor') {
+      if (how === 'lightning' || how === 'meteor' || how === 'missile') {
         const hit = go > 0.22, first = fresh && hit && before.k <= 0.22;
-        if (how === 'meteor') {
+        if (how === 'missile') {
+          // Low over the grass from behind, smoking, and a little lost.
+          const pit = pits.crater; if (hit) { pit.visible = true; pit.position.set(x, 0, z); pit.scale.setScalar(2.1); }
+          else { const p = 1 - go / 0.22, m = use('missile'); m.position.set(x - 1.4 - 48 * p, 1.5 + 9 * p * p, z - Math.sin(p * 9) * 0.5); m.rotation.set(t * 5, 0, -0.35 * p); o.look = 1; puff(m.position.x - 2.4, m.position.y, m.position.z, '#d8d2c8', 2.4); }
+          if (first) { boom(x, 1, z, 60, 3); for (let q = 0; q < 16; q++) puff(x + spread(4), 0.4 + Math.random() * 2, z + spread(3), '#55504c', 3.4); if (!calm) api.shake = Math.max(api.shake, 0.6); }
+        } else if (how === 'meteor') {
           const pit = pits.crater; if (hit) { pit.visible = true; pit.position.set(x, 0, z); pit.scale.setScalar(1.9); }
           else { const p = 1 - go / 0.22, m = use('meteor'); m.position.set(x + 22 * p, 1 + 27 * p, z - 6 * p); m.rotation.set(0, 0, 0); puff(m.position.x + 1, m.position.y + 1.2, m.position.z, '#55504c', 2.6); }
           if (first) boom(x, 1, z, 36, 2.2);
@@ -227,6 +233,14 @@
         if (!burnt) { const { cloth, number, quirk } = field[h.i]; burnt = Horse3D.make({ coat: BLACKENED, quirk: quirk === 'guys' ? 'guys' : 'plain', cloth, number }); scene.add(burnt.group); }
         burnt.group.visible = true; burnt.group.position.copy(g.position); g.visible = false; o.eyes = 'dead'; o.stiff = true; o.turn = Math.PI * ease((go - 0.35) / 0.35); burnt.pose(o);
         if (Math.random() < 0.3) puff(x + spread(1.4), 0.9, z + spread(0.6), '#55504c', 1.4); return null;
+      }
+      if (how === 'bomb') {
+        // The planes come over once, for all of them; each has its own bomb, and its own moment.
+        const at = 0.34 + (h.i * 7 % 6) * 0.03, hit = go >= at, b = use(`bomb${h.i}`); b.visible = !hit && go > at - 0.2; b.position.set(x - 12 * (at - go), 1.5 + 130 * (at - go), z);
+        if (planesAt !== t) { planesAt = t; for (let q = 0; q < 3; q++) { const p = use(`plane${q}`); p.visible = go < 0.75; p.position.set(api.focus.x - 90 + go * 260 - q * 9, 19 + q * 1.5, course.laneZ(2.5) + (q - 1) * 9); } }
+        if (!hit) { o.look = -1; shade(x, z, 0); return o; }
+        if (fresh && before.k < at) { boom(x, 1, z, 30, 2.4); for (let q = 0; q < 9; q++) puff(x + spread(4), 0.4 + Math.random() * 2, z + spread(2), '#55504c', 3); if (!calm) api.shake = Math.max(api.shake, 0.6); }
+        const up = clamp((go - at) / 0.4, 0, 1); g.position.y = Math.sin(up * Math.PI) * 3; o.stiff = true; o.eyes = 'dead'; o.turn = ease(up) * Math.PI * 3; if (Math.random() < 0.2) puff(x + spread(1.4), 0.9, z, '#55504c', 1.4); shade(x, z, g.position.y); return o;
       }
       // Head over hooves, and to rest with the legs in the air.
       const bounce = Math.abs(Math.sin(go * 9)) * 1.7 * (1 - ease(go / 0.8)); g.position.y = bounce; o.stiff = true; o.turn = ease(go / 0.7) * Math.PI * 3; if (go > 0.3) o.eyes = 'dead'; shade(x, z, bounce); return o;
@@ -255,14 +269,14 @@
       return o;
     }
     function drawHorse(h, view, dt) {
-      const r = view.race?.runners[h.i], d = view.death?.i === h.i ? view.death : null, f = view.funeral?.i === h.i ? view.funeral : null, g = h.group; let o = null;
+      const r = view.race?.runners[h.i], v = view.death, d = v && (v.i === h.i ? v : v.also.find(o => o.i === h.i)), f = view.funeral?.i === h.i ? view.funeral : null, g = h.group; let o = null;
       if (!r) o = atHome(h, view, dt);
       else {
         h.home = false;
         // The race moves in steps of a thirtieth of a second. Between them the horse runs on by itself, so it does not jerk.
         const was = h.x; if (!h.seen || Math.abs(r.x - h.x) > 4) { h.x = r.x; h.seen = true; h.go = view.frozen || view.race.over ? 0 : clamp(Math.abs(r.v) / 18, 0, 1.15); } else { if (!view.frozen && !view.race.over && (r.state === 'running' || r.state === 'home')) h.x += r.v * dt; h.x += (r.x + (r.state === 'running' || r.state === 'home' ? r.v * (view.late || 0) : 0) - h.x) * Math.min(1, dt * 12); h.stride += Math.abs(h.x - was) * 0.95; }
         // To the place of its grave it tumbles, or skids before it is hit, so that a crater does not slide along. A saucer or a hole takes it where it is.
-        if (d) o = dying(h, d.k, SKID[d.how] === 0 ? r.x : lerp(r.x, d.spot, ease(d.k / (SKID[d.how] || 0.7))), course.laneZ(h.i), d.how, before && before.i === h.i);
+        if (d) o = dying(h, v.k, SKID[v.how] === 0 ? r.x : lerp(r.x, d.spot, ease(v.k / (SKID[v.how] || 0.7))), course.laneZ(h.i), v.how, before && before.i === v.i);
         // It lies there until the coffin has landed on it.
         else if (f) { g.visible = false; if (f.corpse && f.t < 1.78) o = dying(h, 1, f.spot, course.laneZ(h.i), f.how, false); }
         else if (view.suii?.i === h.i) o = suii(h, view.suii);
@@ -304,31 +318,37 @@
 
     // ---------- the funeral ----------
     function drawFuneral(f) {
-      const h = field[f.i], x = f.spot, z = course.laneZ(f.i), s = f.t, lower = ease((s - f.bury) / 1.1), gone = ease((s - f.leave) / 1.5), late = s - f.bury; api.dim = last.dim || 0;
+      const h = field[f.i], rite = Rites.of(h.name), x = f.spot, z = course.laneZ(f.i), s = f.t, lower = ease((s - f.bury) / 1.1), gone = ease((s - f.leave) / 1.5), late = s - f.bury; api.dim = last.dim || 0;
       warm.visible = api.dim > 0; warm.position.x = x; warm.position.z = z; warm.material.opacity = 0.3 * api.dim;
-      // The priest stands behind the grave, as seen from the stand; for the last lane that is on this side, as there is a rail behind it.
+      // Whoever leads it stands behind the grave, as seen from the stand; for the last lane that is on this side, as there is a rail behind it.
       const side = f.i < 5 ? 1 : -1, come = ease(s / 1.8), px = x + lerp(45, 0.2, come) + gone * 55, pz = z + side * 2.3, moving = s < 1.8 || s > f.leave;
-      if (!priest) { priest = Horse3D.make(PRIEST); priest.yaw = Math.PI; scene.add(priest.group); }
-      const o = still(t); o.gallop = moving ? 0.9 : 0; o.phase = t * 17; o.mouth = s > 1.8 && s < f.bury && Math.sin(t * 11) > 0; o.bow = 0.12; priest.yaw = swing(priest.yaw, s < 1.6 ? Math.PI : s > f.leave ? 0 : side * Math.PI / 2, Math.min(1, last.dt * 10));
-      priest.group.visible = s < f.leave + 1.5; priest.group.position.set(px, moving ? Math.abs(Math.sin(t * 9)) * 0.15 : 0, pz); priest.group.rotation.set(0, priest.yaw, 0); priest.pose(o); if (priest.group.visible) shade(px, pz, 0, 0.9);
-      if (s > 1.5 && lower < 1) { const c = use('coffin', { cloth: h.cloth, number: h.number }), d = clamp((s - 1.5) / 0.3, 0, 1); c.position.set(x, (1 - d * d) * 14 - lower * 1.7, z); if (last.landed < 1.8 && s >= 1.8 && last.landed > 0) dust(x, f.i); }
+      if (!leader) { leader = Horse3D.make({ ...rite.leader, size: 0.92 }); leader.yaw = Math.PI; scene.add(leader.group); }
+      const o = still(t); o.gallop = moving ? 0.9 : 0; o.phase = t * 17; o.mouth = s > 1.8 && s < f.bury && Math.sin(t * 11) > 0; o.bow = 0.12; leader.yaw = swing(leader.yaw, s < 1.6 ? Math.PI : s > f.leave ? 0 : side * Math.PI / 2, Math.min(1, last.dt * 10));
+      leader.group.visible = s < f.leave + 1.5; leader.group.position.set(px, moving ? Math.abs(Math.sin(t * 9)) * 0.15 : 0, pz); leader.group.rotation.set(0, leader.yaw, 0); leader.pose(o); if (leader.group.visible) shade(px, pz, 0, 0.9);
+      if (s > 1.5 && lower < 1) { const c = use('vessel', { rite, cloth: h.cloth, number: h.number }), d = clamp((s - 1.5) / 0.3, 0, 1), y = (1 - d * d) * 14;
+        // Into the ground, off on its wheels, or up in flames until only the ashes are left.
+        if (rite.way === 'science') c.position.set(x + lower * lower * 60, y, z); else if (rite.way === 'cremation') { c.position.set(x, y, z); c.scale.setScalar(Math.max(0.01, 1 - ease((lower - 0.45) / 0.5))); } else c.position.set(x, y - lower * 1.7, z); if (last.landed < 1.8 && s >= 1.8 && last.landed > 0) dust(x, f.i); }
       last.landed = s;
-      if (late > -0.25) { const pit = pits.grave; pit.visible = true; pit.position.set(x, 0, z); const wide = ease((late + 0.25) / 0.25); pit.scale.set(1.75 * wide, 1, 1.05 * wide); }
-      const rise = ease((late - 0.6) / 0.7); if (rise > 0) { const g = use('stone', { name: h.name }); g.position.set(x, (rise - 1) * 1.6, z); g.rotation.y = NORTH; }
-      drawFlowers(f, x, z, s);
-      // Up it goes, with a harp.
-      const up = clamp((late - 1) / 3, 0, 1); if (up > 0 && up < 1) {
-        if (!angel) { angel = Horse3D.make({ coat: ANGEL, quirk: 'ghost' }); scene.add(angel.group); angel.wings = Horse3D.prop('wings'); angel.wings.position.set(0.35, 1.5, 0); const halo = Horse3D.prop('halo'), harp = Horse3D.prop('harp'); halo.position.set(1.08, 2.42, 0); harp.position.set(1.75, 0.35, 0); harp.scale.setScalar(0.85); angel.group.add(angel.wings, halo, harp); }
+      if (rite.way === 'cremation' && late > -0.5 && late < 1) for (let k = 0; k < 3; k++) { const b = bit('fire', x + spread(2.2), 0.3 + Math.random() * 0.5, z + spread(0.8)); if (b) { b.vy = 1.8 + Math.random() * 2; b.life = 0.6; b.size = 0.16 + Math.random() * 0.14; b.colour.set(['#e8551e', '#f4a01e', '#fff0a8'][k]); } }
+      if (late > -0.25 && rite.way !== 'science') { const pit = pits[rite.way === 'burial' ? 'grave' : 'crater']; pit.visible = true; pit.position.set(x, 0, z); const wide = ease((late + 0.25) / 0.25); pit.scale.set(1.75 * wide, 1, 1.05 * wide); }
+      const rise = ease((late - 0.6) / 0.7); if (rise > 0) { const g = use('stone', { name: h.name }); g.position.set(x, (rise - 1) * 2.1, z); g.rotation.y = NORTH; }
+      drawFlowers(f, x, z, s, rite);
+      // Up it goes: with a harp, with a degree, as it was, or as a light.
+      const up = clamp((late - 1) / 3, 0, 1); if (up > 0 && up < 1 && rite.rise[0] === '#') {
+        for (let k = 0; k < 2; k++) { const b = bit('fire', x + Math.sin(up * 7 + k * 3) * 0.5 * (1 + up) + spread(0.3), 1 + up * 10, z + Math.cos(up * 7 + k * 3) * 0.5); if (b) { b.vy = -0.5; b.vx = spread(0.8); b.vz = spread(0.8); b.life = 1.3; b.size = 0.07 + Math.random() * 0.07; b.colour.set(rite.rise); } }
+      } else if (up > 0 && up < 1) {
+        if (!angel) { angel = Horse3D.make({ coat: ANGEL, quirk: 'ghost' }); scene.add(angel.group); angel.wings = Horse3D.prop('wings'); angel.wings.position.set(0.35, 1.5, 0); const halo = Horse3D.prop('halo'), harp = Horse3D.prop('harp'); halo.position.set(1.08, 2.42, 0); harp.position.set(1.75, 0.35, 0); harp.scale.setScalar(0.85); const cap = Horse3D.prop('cap'); cap.position.set(1.08, 2.14, 0); angel.holy = [angel.wings, halo, harp]; angel.cap = cap; angel.group.add(...angel.holy, cap); }
+        for (const p of angel.holy) p.visible = rite.rise === 'angel'; angel.cap.visible = rite.rise === 'scholar';
         const a = angel.group, big = Math.min(1, up * 6, (1 - up) * 4, Math.max(0.001, (f.end - s) * 2.5)) * 0.95, w = still(t); a.visible = true; a.scale.setScalar(big); a.position.set(x + Math.sin(up * 7) * 0.8, 0.8 + up * 12, z); a.rotation.set(0, Math.sin(up * 5) * 0.5, 0.12);
         angel.wings.userData.wings?.forEach((g, q) => { g.rotation.x = (q ? 1 : -1) * Math.sin(t * 9) * 0.4; }); w.gallop = 0.25; w.phase = t * 4; w.eyes = 'shut'; angel.pose(w);
       }
     }
     /** Each flower has a fall of its own, kept here: the ones in view.funeral belong to the page. */
-    function drawFlowers(f, x, z, s) {
+    function drawFlowers(f, x, z, s, { tribute }) {
       for (const list of flowers.values()) list.count = 0;
       f.flowers.forEach((w, q) => {
         if (fall[q] === undefined) fall[q] = pinned && last.funeral === f ? 5.5 - w.y / 40 : 0; if (s > 2.2) fall[q] = Math.max(0, fall[q] - last.dt * 6);
-        let list = flowers.get(w.colour); if (!list) flowers.set(w.colour, list = { count: 0, meshes: many(scene, parts(Horse3D.prop('flower', { colour: w.colour })), 48) }); if (list.count >= 48) return;
+        const kind = tribute === 'stone' ? 'pebble' : w.colour; let list = flowers.get(kind); if (!list) flowers.set(kind, list = { count: 0, meshes: many(scene, parts(Horse3D.prop(kind === 'pebble' ? 'pebble' : 'flower', { colour: w.colour })), 48) }); if (list.count >= 48) return;
         put(list.meshes, list.count++, x + w.dx / 34, fall[q], z - 0.6 - (q * 0.37) % 1, Q.setFromEuler(E.set(0.25, q * 1.7, fall[q] > 0 ? fall[q] * 3 : 0.3 * Math.sin(q * 5))), 1.2, 1.2, 1.2);
       });
       for (const list of flowers.values()) done(list.meshes, list.count); last.funeral = f;
@@ -347,7 +367,7 @@
     /** view: as for scene.js, and { visitor: { x, z } }, where the person stands, and late: the seconds since the race's last step. */
     function frame(dt, view) {
       if (!field) return; t += dt; n++; shades = streaks = 0; if (!last) last = { landed: 0, funeral: null, gone: -1, dt: 0, dim: 0 }; last.dt = dt; last.dim = view.dim;
-      for (const name in props) props[name].visible = false; for (const name in pits) pits[name].visible = false; bolt.visible = warm.visible = false; if (priest) priest.group.visible = false; if (angel) angel.group.visible = false; if (burnt) burnt.group.visible = false;
+      for (const name in props) props[name].visible = false; for (const name in pits) pits[name].visible = false; bolt.visible = warm.visible = false; if (leader) leader.group.visible = false; if (angel) angel.group.visible = false; if (burnt) burnt.group.visible = false;
       api.shake = Math.max(0, api.shake - dt * 1.3); api.dim = view.dim || 0;
       // One funeral can follow the last without a race between them, so what is kept goes by whose it is.
       const gone = (view.death || view.funeral)?.i ?? -1; if (gone !== last.gone) { forgetDead(); last.gone = gone; last.funeral = null; last.landed = 0; }

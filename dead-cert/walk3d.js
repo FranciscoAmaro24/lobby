@@ -141,7 +141,7 @@
         parts.push(el('p', { className: 'tip', textContent: racing ? 'Not now. I am watching it happen. I knew it would, whatever it is.' : tips?.length ? tips[k] : 'The mist is thick. Give it a moment.' }));
         if (!racing && tips?.length) action = [`Ask more, ${k + 1} of ${tips.length}`, () => { told++; say3(p.key, w.lines[w.next++ % w.lines.length], p); look(p); }];
       } else if (p.kind === 'other') { parts.push(el('h3', { textContent: p.other.name }), el('p', { textContent: fill(pick(random(mix(seed, p.other.name.length, p.other.next)), Words.bios), p.other) })); action = ['Talk', () => { const c = p.other; say3(p.key, fill(c.lines[c.next++ % c.lines.length], c), p); }]; }
-      else if (p.kind === 'stone') parts.push(el('h3', { textContent: p.stone.name }), el('p', {}, el('q', { textContent: p.stone.words })), el('p', { textContent: `Race ${p.stone.race}, ${Words.how[p.stone.how] || 'the track'}` }));
+      else if (p.kind === 'stone') parts.push(el('h3', { textContent: p.stone.name }), el('p', {}, el('q', { textContent: p.stone.words })), el('p', { textContent: `Race ${p.stone.race}, ${Words.how[p.stone.how] || 'the track'}. ${root.Rites.of(p.stone.name).title}.` }));
       else parts.push(el('h3', { textContent: p.spot.title }), el('p', { textContent: p.spot.text }));
       const does = [];
       if (action) does.push(button(coarse ? action[0] : `${action[0]} (E)`, action[1]));
