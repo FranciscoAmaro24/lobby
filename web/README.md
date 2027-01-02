@@ -92,7 +92,7 @@ racecourse (`src/purses.js`, `src/track.js`), which does one thing at a time. Ra
 ## Requests
 
 At `/requests/` people ask for changes in words, and get them without anyone at a computer: Claude builds it on GitHub, it is tested, and it goes online. Each can be
-undone from the same page. Owners choose there who may ask. It takes a password, since anyone can choose the name of someone without one. Five a day, for everyone together (`src/requests.js`).
+undone from the same page. Owners choose there who may ask. It takes a password, since anyone can choose the name of someone without one. There is no limit to how many a day; they are built one at a time.
 
 1. The site keeps the list (`requests` in the database) and starts `.github/workflows/requests.yml`, which fetches the oldest one. Nothing else can be built: an issue or a comment on GitHub starts nothing.
 2. `build`: Claude changes the code and mends what the tests find, twice at most. It uses at most what would cost $8 with an API key (`DOLLARS` and `MENDING` in the workflow).

@@ -7,8 +7,8 @@
 import { digest } from './auth.js';
 import { Problem, reply } from './http.js';
 
-const DAY = 86_400_000, REPO = 'FranciscoAmaro24/lobby', JOB = 'requests.yml';
-export const A_DAY = 5, LONGEST = 2000, LOST = 3 * 3_600_000, ASLEEP = 10 * 60_000, AGAIN = 50_000; // LOST: a job that says nothing for so long is given up. AGAIN: after GitHub refused to start one
+const REPO = 'FranciscoAmaro24/lobby', JOB = 'requests.yml';
+export const LONGEST = 2000, LOST = 3 * 3_600_000, ASLEEP = 10 * 60_000, AGAIN = 50_000; // LOST: a job that says nothing for so long is given up. AGAIN: after GitHub refused to start one
 const GOING = "('building', 'checking')", STATES = new Set(['building', 'checking', 'ask', 'live', 'failed', 'declined']);
 const on = env => Boolean(env.GITHUB_TOKEN && env.REQUESTS_KEY);
 const subscriber = (env, username) => Boolean(username) && username === env.SUBSCRIBER;
@@ -34,7 +34,6 @@ async function wake(env) {
   await env.DB.prepare(`UPDATE requests SET note = ? WHERE state = 'waiting'`).bind(wrong && `The job did not start: ${wrong}. It is tried again every minute while this page is open.`).run();
 }
 const giveUp = (db, now) => db.prepare(`UPDATE requests SET state = 'failed', note = 'The job stopped without a word.', updated = ?1 WHERE state IN ${GOING} AND updated < ?2`).bind(now, now - LOST).run();
-const used = async (db, now) => Number((await db.prepare('SELECT count(*) AS n FROM requests WHERE undoes IS NULL AND created > ?').bind(now - DAY).first()).n);
 
 async function list(env, user, now) {
   const db = env.DB, allowed = await may(db, user);
@@ -49,7 +48,7 @@ async function list(env, user, now) {
     ? (await db.prepare(`SELECT u.id, u.username, u.owner, u.hash <> '' AS password, p.user_id IS NOT NULL AS allowed FROM users u LEFT JOIN request_people p ON p.user_id = u.id ORDER BY u.username`).all()).results
       .map(p => ({ id: p.id, username: p.username, owner: Boolean(p.owner), password: Boolean(p.password), allowed: Boolean(p.owner || p.allowed) })) : null;
   return reply({
-    on: on(env), may: allowed, covered: covered(env, user), password: Boolean(user.password), owner: Boolean(user.owner), left: Math.max(0, A_DAY - await used(db, now)), aDay: A_DAY, people,
+    on: on(env), may: allowed, covered: covered(env, user), password: Boolean(user.password), owner: Boolean(user.owner), people,
     requests: results.map(({ user_id: id, built, ...r }) => ({ ...r, link: r.pr ? `https://github.com/${REPO}/pull/${r.pr}` : null,
       undo: allowed && r.state === 'live' && Boolean(built) && !undoing.has(r.id) && (id === user.id || Boolean(user.owner)), withdraw: r.state === 'waiting' && allowed && (id === user.id || Boolean(user.owner)) })),
   });
@@ -57,10 +56,7 @@ async function list(env, user, now) {
 async function add(env, user, { text }, now) {
   if (typeof text !== 'string' || text.trim().length < 5) throw new Problem(400, 'say a little more about what you want');
   if (text.trim().length > LONGEST) throw new Problem(400, `a request has at most ${LONGEST} characters`);
-  // Counted in the same statement, so two at the same moment cannot both be the last.
-  const { meta } = await env.DB.prepare(`INSERT INTO requests (id, user_id, text, created, updated) SELECT ?1, ?2, ?3, ?4, ?4
-    WHERE (SELECT count(*) FROM requests WHERE undoes IS NULL AND created > ?5) < ?6`).bind(crypto.randomUUID(), user.id, text.trim(), now, now - DAY, A_DAY).run();
-  if (!meta.changes) throw new Problem(429, `that is all for now: ${A_DAY} requests a day, for everyone together`);
+  await env.DB.prepare('INSERT INTO requests (id, user_id, text, created, updated) VALUES (?1, ?2, ?3, ?4, ?4)').bind(crypto.randomUUID(), user.id, text.trim(), now).run();
 }
 async function undo(env, user, id, now) {
   const r = await env.DB.prepare('SELECT user_id, text, state, sha FROM requests WHERE id = ?').bind(id).first();
