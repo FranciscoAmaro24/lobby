@@ -68,7 +68,7 @@
       save.fallen = [...save.fallen, { name: h.name, how: d.how, race, words: epitaph(h, d.how) }].slice(-REMEMBER);
       save.heirs = [...save.heirs, { name: heirName(h.name), parent: h.name, coat: h.coat }].slice(-RUNNERS);
     }
-    save.hall = [...save.hall, { name: horses[order[0]].name, into, race }].slice(-REMEMBER);
+    if (order.length) save.hall = [...save.hall, { name: horses[order[0]].name, into, race }].slice(-REMEMBER);
     save.races = race;
     save.pending = null;
     return { settled, back, staked: settled.reduce((sum, b) => sum + b.stake, 0) };

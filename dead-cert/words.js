@@ -20,8 +20,10 @@
     death: {
       fence: '{name} did not clear the fence.', stone: '{name} tripped over a gravestone, and will need one.', piano: 'A piano has fallen on {name}. Nobody ordered a piano.',
       lightning: '{name} was struck by lightning.', meteor: 'A small meteor has found {name}.', ufo: '{name} was taken by a flying saucer. They say it counts.', hole: '{name} fell down a hole that was not there yesterday.',
+      missile: '{name} was hit by a missile. It was looking for a shed.',
+      bomb: 'The Department of Defense has identified everyone else as responsible. {name} included.',
     },
-    how: { fence: 'a fence', stone: 'someone else\'s gravestone', piano: 'a piano', lightning: 'lightning', meteor: 'a small meteor', ufo: 'a flying saucer', hole: 'a hole' },
+    how: { fence: 'a fence', stone: 'someone else\'s gravestone', piano: 'a piano', lightning: 'lightning', meteor: 'a small meteor', ufo: 'a flying saucer', hole: 'a hole', missile: 'a lost missile', bomb: 'the Department of Defense' },
     /** What the winner does first. */
     suii: ['{name} is first, and is not done yet.', '{name} wins! {He} takes a run-up. Oh no.', '{name} wins, and has clearly practised this.'],
     explode: {
@@ -49,14 +51,30 @@
     },
 
     // ---------- funerals ----------
-    priest: ['We are gathered here quickly, because there is a race on.', 'Dearly beloved, and also number {other}.', 'We commit {name} to the turf. The turf started it.', 'Let us bow our heads. Mind the traffic.'],
+    /** Whoever leads it, by faith (rites.js). The joke is always the race or the horse, never the faith. */
+    rites: {
+      christian: ['We are gathered here quickly, because there is a race on.', 'Dearly beloved, and also number {other}.', 'We commit {name} to the turf. The turf started it.'],
+      jewish: ['The rabbi says: may {his} memory be a blessing. It is already quite a story.', 'We leave a stone, so that {name} knows we came. Number {other}, do not trip over it.', 'A plain box, as is right. {name} never won anything to put in it.'],
+      muslim: ['The imam asks for a quiet moment for {name}. Even number {other} stops chewing.', 'In plain white, like everyone. {name} ran better without the silks anyway.', 'The whole stand lines up, shoulder to shoulder. {name} never saw a start this straight.'],
+      buddhist: ['Everything passes, says the monk. {name} mostly passed on the outside.', 'Nothing lasts, says the monk. The lead {name} had certainly did not.', 'The monk rings a bell. Number {other} thinks it is the start.'],
+      shinto: ['The priest waves white paper over {name}, who would have shied at it.', 'Two claps without a sound, as is done at a funeral. {name} hated loud noises.', 'A bow for {name}. Number {other} bows too, but was eating grass.'],
+      none: ['{name} believed in nothing, except breakfast.', 'No hymns, as {he} asked. Just everyone in a field, feeling awkward.', 'Let us have a moment of silence. Mind the traffic.'],
+    },
+    /** At the funeral of Uncle Sam, just before. */
+    sam: 'Somewhere in Washington, a red telephone is ringing about {name}.',
+    nobody: 'Nobody won. The Department of Defense says it did',
+    /** What is said about where the horse goes, when it is not into the ground. */
+    ways: {
+      cremation: ['{He} asked for a warm send-off.', 'The ashes go in the urn. The urn goes in the grass. Gran gets the hat.', '{He} never finished this fast.'],
+      science: ['{He} goes to science. Science has been told to bring a bigger van.', 'The university is grateful. It would like to know what those legs were doing.', '{He} finally got into university.'],
+    },
     eulogy: {
       wife: ['"{He} was a good husband. {He} always came home, except today."', '"{He} said {he} would be back in a minute. {He} was always an optimist."'],
       husband: ['"I told {him} to call in sick."', '"We met at a fence. It wasn\'t this fence. I am suing this fence."'],
     },
     second: ['Gran would like it known that she said this would happen.', 'The children will take over. That is not a figure of speech.', '{He} is survived by four relatives and a parking fine.', '{He} is running in a better place. It has no fences.', 'In place of flowers, the family asks for carrots.', '{His} last words were "watch this".'],
     acts: {
-      piano: 'The piano will be missed as well.', ufo: 'The coffin is empty. Please don\'t shake it.', hole: 'On the bright side, the digging was already done.',
+      piano: 'The piano will be missed as well.', ufo: 'The coffin is empty. Please don\'t shake it.', hole: 'On the bright side, the digging was already done.', missile: 'Somebody, somewhere, is filling in a form about this.', bomb: 'The Department of Defense calls the operation a success. Nobody has asked at what.',
       lightning: '{He} lit up every room, and once a field.', meteor: 'The dinosaurs send their regards.', stone: 'It is what {he} would have tripped over.',
     },
     betAgainst: 'The family knows you bet on this.',
@@ -65,7 +83,8 @@
     epitaph: {
       any: ['{He} did {his} best. This was it.', 'Told you I was tired.', 'Neigh more.', 'Finally in a stable condition.', 'Please jump over.', 'Did not finish.', '{He} came, {he} saw, {he} fell over.', 'Resting. Do not feed.'],
       fence: ['The fence won.', 'It was a small fence.'], piano: ['B flat.', 'Killed by a piano. Forte.'], stone: ['Watch out for this stone.'], ufo: ['Not actually here.'],
-      lightning: ['Well done.'], meteor: ['Wrong place. Wrong time. Wrong rock.'], hole: ['Still falling, probably.'],
+      lightning: ['Well done.'], meteor: ['Wrong place. Wrong time. Wrong rock.'], hole: ['Still falling, probably.'], missile: ['It was only a test.', 'Return to sender.'], bomb: ['Was standing near Uncle Sam.', 'Collateral.', 'Mission accomplished.', 'Had an oat, which looked like a weapon.'],
+      cremation: ['Smaller than you remember.', 'Went out in a blaze.'], science: ['Now a diagram.', 'Second floor, third cupboard.'],
     },
 // ---------- behind the races, in 3D ----------
     /** What you see of a relative, before they speak. */
@@ -110,7 +129,7 @@
     last.set(options, i);
     return options[i];
   }
-  const api = { ...WORDS, one, epitaphs: how => [...WORDS.epitaph.any, ...(WORDS.epitaph[how] || []), ...(WORDS.epitaph[how] || [])] };
+  const api = { ...WORDS, one, epitaphs: (how, way) => [...WORDS.epitaph.any, ...(WORDS.epitaph[how] || []), ...(WORDS.epitaph[how] || []), ...(WORDS.epitaph[way] || [])] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Words = api;
 })(typeof window !== 'undefined' ? window : globalThis);

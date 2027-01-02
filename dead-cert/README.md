@@ -16,10 +16,16 @@ the old number, which no longer changes.
 
 - **Bets:** Win, Top 2, or Funeral (the horse dies on the way). The stake comes back times the price. With nothing left, there are 200
   carrots behind the stables.
-- **Cheering:** three times a race, for the horse you have most on. It runs faster for a moment and is careless at the next fence.
+- **Cheering:** three times a race, for the horse you have most on. It runs faster for a moment and is careless at the next fence: it
+  stumbles more, but never dies more, or a few cheers would make a bet on its funeral pay.
 - **The winner jumps, spins, lands and shouts SUIIII**, while the race waits, and then **explodes**, into confetti, carrots, popcorn, ducks or two dozen smaller horses, and whoever is close behind is blown over the line.
-- **Death stops the race.** The family gallops out of the stand, there is a priest, a coffin, a few words and a gravestone,
-  and then the race goes on. About six races in ten have a funeral; three is the most in one race. "Get on with it" cuts it short, and is held against you.
+- **Death stops the race.** The family gallops out of the stand, there is a funeral, and then the race goes on. About six races in ten have one; three is the most in one race,
+  unless Uncle Sam is in it. "Get on with it" cuts it short, and is held against you.
+- **Every horse has a faith and a wish** (`rites.js`): Christian, Jewish, Muslim, Buddhist, Shinto or not religious; buried, cremated, or given to science. Each has its own leader, music, words
+  and stone, on the track and in the cemetery. Both follow from the name, so nothing is saved, children believe what their parents did, and no race or price depends on it. Jewish and Muslim
+  horses are always buried, and a Jewish grave gets stones instead of flowers. Jokes are about the race or the horse, never the faith.
+- **Some are known by name:** Mazel Trot wears a kippah. Cristiano Ronaldhoof (CR7) has the hair, and his family shouts SUIIII at every fence he clears. Uncle Sam draws missiles (about one race in seven that he runs), and if one
+  kills him, the Department of Defense bombs everyone still running. They share one funeral, and nobody wins, unless a ghost is in the race or someone was home already. The prices know all this. He is not in career packs.
 - **Families** watch from a grandstand on rails that keeps up with the race. They cheer more the better their horse is doing, and sit in black after a funeral.
 - **Ads:** as at a football ground, lit boards along the far side show one sponsor at a time, and painted ones stand in front. To add one, add it to `sponsors` or
   `boards` in `words.js`; the companies are made up.
@@ -92,6 +98,7 @@ cart and not twice in a row. Nothing gets onto the track, and the race does not 
 ## Files
 
 - `horses.js`: names, quirks, families and random numbers from a seed. To add a quirk, add it to `QUIRKS`, and its looks to `draw.js`.
+- `rites.js`: faiths, wishes, and horses known by name. To add a faith, add it to `FAITHS` and `MEMBERS`, its words to `rites` in `words.js`, and its vessel and stone to `draw.js`, `horse3d.js` and `style.css`.
 - `race.js`: the race, one thirtieth of a second at a time, and the prices, which come from running the race 600 times with other luck.
 - `season.js`: what is saved (`dead-cert.v1`) and what follows from it: the next field, graves, heirs, payouts.
 - `purse.js`: your carrots, and what the site has not heard of yet.
@@ -100,8 +107,8 @@ cart and not twice in a row. Nothing gets onto the track, and the race does not 
 - `levels.js`: XP and rewards. `levelup.js`: the badge, the page, and what the results say. `stable.js` and `career.js`: the career.
 - `app.js`: the page.
 
-`horses.js`, `race.js`, `season.js`, `purse.js`, `words.js`, `clock.js`, `levels.js` and `stable.js` have no DOM and are tested with `node --test`. The same horses, graves, seed and cheers always give the same race. So a race left half way is
+`horses.js`, `rites.js`, `race.js`, `season.js`, `purse.js`, `words.js`, `clock.js`, `levels.js` and `stable.js` have no DOM and are tested with `node --test`. The same horses, graves, seed and cheers always give the same race. So a race left half way is
 finished from its seed on the next visit, and reloading does not get a stake back. Two devices that disagree keep the later copy whole.
 Looking at the cemetery or another tab stops the race, so nobody misses a funeral.
 
-After changing speeds or chances, check that a random bet still returns a bit less than its stake, and one with cheers a bit more.
+After changing speeds or chances, check that a random bet still returns a bit less than its stake, and one with cheers a bit more, but never one on a funeral (`rites.test.js`).

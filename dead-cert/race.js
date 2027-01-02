@@ -3,7 +3,7 @@
 (root => {
   'use strict';
   const inNode = typeof module !== 'undefined' && module.exports;
-  const { random, mix, QUIRK } = inNode ? require('./horses.js') : root.Horses;
+  const { random, mix, QUIRK, isSam } = inNode ? require('./horses.js') : root.Horses;
 
   const STEP = 1 / 30, LENGTH = 700, FENCES = [110, 225, 340, 455, 570], LEAP = 9, BLAST = 16;
   const CHEERS = 3, MOST_DEATHS = 3, GIVE_UP = 100;
@@ -16,7 +16,7 @@
     beans: { pace: 1.5, least: 0.6, most: 0.9, weight: 0 },
   };
   /** Ways to go that have nothing to do with fences. */
-  const ACTS = ['piano', 'lightning', 'meteor', 'ufo', 'hole'];
+  const ACTS = ['piano', 'lightning', 'meteor', 'ufo', 'hole', 'missile'], FATES = [...ACTS, 'missile']; // a missile comes twice as often as each of the others
 
   const NO_QUIRK = { id: 'plain', label: '', text: '', weight: 1, speed: 0, trip: 1, die: 1, act: 1, moods: null, cheer: 1, nose: 0 };
   const between = (rng, a, b) => a + rng() * (b - a);
@@ -27,23 +27,24 @@
     return {
       rng, t: 0, over: false, deaths: 0, order: [], cheers: CHEERS, turn: horses.map((_, i) => i),
       runners: horses.map((horse, i) => {
-        const q = { ...NO_QUIRK, ...QUIRK.get(horse.quirk) }, act = rng() < 0.028 * q.act;
+        const q = { ...NO_QUIRK, ...QUIRK.get(horse.quirk) }, sam = isSam(horse.name), act = rng() < (sam && q.act ? 0.15 : 0.028 * q.act);
         return {
           horse, q, x: 0, v: 0, drift: 0, state: 'running', place: 0, jump: null, mood: null, trip: 0, boost: 0, thrown: 0, nerves: 1,
           base: 20 + (horse.speed - 3) * 0.33 + q.speed + between(rng, -0.25, 0.25),
           fences: [...FENCES.map(x => ({ x, stone: false })), ...graves.filter(g => g.lane === i).map(g => ({ x: g.x, stone: true }))].sort((a, b) => a.x - b.x),
           next: 0,
-          fate: act ? { x: between(rng, 60, LENGTH - 60), how: ACTS[Math.floor(rng() * ACTS.length)] } : null,
+          fate: act ? { x: between(rng, 60, LENGTH - 60), how: sam ? 'missile' : FATES[Math.floor(rng() * FATES.length)] } : null,
           rocket: horse.quirk === 'rocket' ? between(rng, 0.35, 0.85) * LENGTH : Infinity,
         };
       }),
     };
   }
 
-  /** How a jump will go, decided as the horse takes off. Speeding makes it worse, which is the price of cheering. */
+  /** How a jump will go, decided as the horse takes off. Speeding makes it stumble more, which is the price of cheering, but never die more:
+      otherwise the best bet is a funeral, with a few cheers to help it along. */
   function attempt(race, r) {
     const f = r.horse.footing, rush = r.nerves * (r.boost > 0 ? 1.4 : 1);
-    const die = (0.052 - 0.0072 * f) * r.q.die * rush, trip = (0.15 - 0.022 * f) * r.q.trip * rush, roll = race.rng();
+    const die = (0.052 - 0.0072 * f) * r.q.die, trip = (0.15 - 0.022 * f) * r.q.trip * rush + die * (rush - 1), roll = race.rng();
     if (roll < die) return race.deaths < MOST_DEATHS ? 'die' : 'trip';
     return roll < die + trip ? 'trip' : 'clear';
   }
@@ -124,20 +125,21 @@
       for (; j > 0 && runners[turn[j - 1]].x < runners[i].x; j--) turn[j] = turn[j - 1];
       turn[j] = i;
     }
-    let left = 0;
     for (const i of turn) {
       const r = runners[i];
       if (r.state === 'running') {
         moveOne(race, r, i, events);
         if (r.state === 'running' && race.t > GIVE_UP) finish(race, r, i, events);
-        if (r.state === 'running') left++;
       } else if (r.state === 'home') { r.v *= 0.975; r.x += r.v * STEP; }
     }
-    race.over = left === 0;
+    // Revenge for Uncle Sam: everyone still running is bombed at once, more than MOST_DEATHS or not. Those who are home are safe, and a ghost does not notice.
+    if (events.some(e => e.type === 'death' && e.how === 'missile' && isSam(runners[e.i].horse.name)))
+      runners.forEach((r, i) => { if (r.state === 'running' && r.horse.quirk !== 'ghost') kill(race, r, i, 'bomb', events); });
+    race.over = !runners.some(r => r.state === 'running');
     return events;
   }
 
-  /** Shouting for a horse: faster for a while, and more likely to come to grief at the next fence. */
+  /** Shouting for a horse: faster for a while, and more likely to stumble at the next fence. */
   function cheer(race, i) {
     const r = race.runners[i];
     if (race.over || race.cheers < 1 || !r || r.state !== 'running') return false;
@@ -171,7 +173,7 @@
       more(count) {
         for (const end = Math.min(runs, k + count); k < end; k++) {
           const { order, deaths } = run(horses, graves, mix(seed, 303, k));
-          n[order[0]].win++;
+          if (order.length) n[order[0]].win++; // after a bombing there may be no winner
           for (const i of order.slice(0, PLACES)) n[i].place++;
           for (const d of deaths) n[d.i].funeral++;
         }
